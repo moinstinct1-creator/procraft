@@ -1628,7 +1628,7 @@ A separate one-tap Hide sliders / Show sliders button beside it hides or restore
 sliders, keeping Modify, Undo and Redo available. That choice persists across app restarts and
 the restore button remains available even when no plugin is enabled.
 
-`plugins/nib-angle` is a small installable example: open its card, change Angle from 0 to 360 degrees,
+`plugins/nib-angle` is a small installable example: open its card, change Angle from 0 to 90 degrees,
 release, then Done to return to drawing. Reopen it to read the newly active brush's angle.
 
 ### What a plugin keeps

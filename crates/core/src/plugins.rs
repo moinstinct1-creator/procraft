@@ -5167,9 +5167,12 @@ mod tests {
         assert!(plugins.run_action(format!("{ID}.open"), Arc::clone(&s)));
         let panel = plugins.panel().unwrap();
         assert!(matches!(panel.rows[0], crate::PanelRow::Slider { value, .. } if (value - 90.0).abs() < 1e-4));
-        plugins.panel_touched(0, 180.0, Arc::clone(&s));
-        assert!((s.brush_shape_angle() - 0.5).abs() < 1e-6);
+        plugins.panel_touched(0, 45.0, Arc::clone(&s));
+        assert!((s.brush_shape_angle() - 0.125).abs() < 1e-6);
         assert!(s.take_brushes_changed());
+        // past the slider's reach the angle is held at its top, a quarter turn of the tip
+        plugins.panel_touched(0, 180.0, Arc::clone(&s));
+        assert!((s.brush_shape_angle() - 0.25).abs() < 1e-6);
         assert!(plugins.set_on(ID.to_owned(), false));
         assert!(!plugins.actions_in(PluginPlace::Canvas).iter().any(|a| a.key == format!("{ID}.open")));
         let _ = std::fs::remove_dir_all(&dir);
