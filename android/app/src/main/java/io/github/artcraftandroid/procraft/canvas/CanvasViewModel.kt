@@ -628,6 +628,15 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         interfacePrefs.edit().putBoolean(LIGHT_INTERFACE, on).apply()
     }
 
+    /** Whether the canvas turns with the screen, rather than being turned back to keep its place on the glass. */
+    var canvasTurnsWithScreen by mutableStateOf(interfacePrefs.getBoolean(CANVAS_TURNS_WITH_SCREEN, true))
+        private set
+
+    fun changeCanvasTurnsWithScreen(on: Boolean) {
+        canvasTurnsWithScreen = on
+        interfacePrefs.edit().putBoolean(CANVAS_TURNS_WITH_SCREEN, on).apply()
+    }
+
     /** The plugins, their values kept with the interface settings, and what their page draws; the folders picked for them reached through the system's document trees, files made for them in the cache first. */
     val plugins = keptPlugins(app, interfacePrefs).also { it.useFolderAccess(SystemFolders(app), File(app.cacheDir, "folders").path) }
     var pluginList by mutableStateOf(plugins.plugins())
@@ -10382,6 +10391,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         const val PAD_3D = "pad_3d_preview"
         const val RAPID_UNDO_DELAY = "rapid_undo_delay"
         const val LIGHT_INTERFACE = "light_interface"
+        const val CANVAS_TURNS_WITH_SCREEN = "canvas_turns_with_screen"
         const val BRUSH_CURSOR = "brush_cursor"
         const val CURSOR_SHOWS = "cursor_shows"
         const val CURSOR_STYLE = "cursor_style"

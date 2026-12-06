@@ -22,6 +22,12 @@ import kotlin.math.atan2
 import io.github.artcraftandroid.procraft.core.Adjustment
 
 /**
+ * Whether the canvas is turned back when the display turns from rotation [from] to [to]: not while it is
+ * set to turn with the screen, and never when the display hasn't turned at all.
+ */
+internal fun followsTurn(from: Int, to: Int, turnsWithScreen: Boolean): Boolean = !turnsWithScreen && from != to
+
+/**
  * The canvas: a surface the Rust renderer draws into, and the touch input that drives it.
  *
  * One pen or finger paints. A second finger turns a finger stroke into a gesture (the stroke is
@@ -67,7 +73,7 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
         val s = vm.session ?: return
         val rotation = display?.rotation ?: Surface.ROTATION_0
         if (attached && session === s) {
-            if (rotation != windowRotation) followTurn(s, windowRotation, rotation)
+            if (followsTurn(windowRotation, rotation, vm.canvasTurnsWithScreen)) followTurn(s, windowRotation, rotation)
             s.resizeWindow(width.toUInt(), height.toUInt())
             vm.refreshView()
             remember(width, height, rotation)
@@ -83,7 +89,7 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
             s.setDisplayScale(resources.displayMetrics.density)
             // the display turned while there was no window (the app away, the upright lock screen):
             // the view follows now, as it would have then, so the canvas stays put on the glass
-            if (session === s && windowWidth > 0 && rotation != windowRotation) followTurn(s, windowRotation, rotation)
+            if (session === s && windowWidth > 0 && followsTurn(windowRotation, rotation, vm.canvasTurnsWithScreen)) followTurn(s, windowRotation, rotation)
             session = s
             attached = true
             vm.refreshView()

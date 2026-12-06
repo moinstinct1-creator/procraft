@@ -313,6 +313,7 @@ fun ActionsPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier)
             listOf(
                 Toggle("Light interface", vm.lightInterface) { vm.changeLightInterface(it) },
                 Toggle("Right-hand interface", vm.rightHanded) { vm.changeRightHanded(it) },
+                Toggle("Canvas turns with the screen", vm.canvasTurnsWithScreen) { vm.changeCanvasTurnsWithScreen(it) },
                 Act("Brush scaling", value = if (vm.brushOnScreen) "Screen" else "Canvas") { scalingMenu = true },
                 Toggle("Project canvas", vm.projectCanvas) { vm.changeProjectCanvas(it) },
                 Toggle("Brush cursor", vm.brushCursorOn) { vm.changeBrushCursor(it) },
