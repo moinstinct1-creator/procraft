@@ -50,6 +50,12 @@ val appVersionCode: Int = run {
 val releaseKeystore: String? = providers.environmentVariable("PROCRAFT_KEYSTORE").orNull
 val unsignedRelease: Boolean = providers.gradleProperty("procraft.unsigned").orNull == "true"
 
+// A local release must use the same stable identity too, never a fresh debug key by accident.
+if (gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) } && !unsignedRelease) {
+    require(releaseKeystore != null) { "Set PROCRAFT_KEYSTORE to this fork's stable release keystore; debug signing a release is disabled." }
+}
+
+
 /** rustup's `cargo` (Android Studio may not see rustup's PATH), else `cargo` from PATH; `CARGO` overrides. */
 val cargoExecutable: String = run {
     val exe = if (System.getProperty("os.name").lowercase().startsWith("windows")) "cargo.exe" else "cargo"

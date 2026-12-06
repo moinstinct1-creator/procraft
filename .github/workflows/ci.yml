@@ -69,7 +69,21 @@ jobs:
       - name: Clippy for Android
         run: cargo ndk -t arm64-v8a --platform 26 clippy -p procraft-core --lib -- -D warnings
       - uses: gradle/actions/setup-gradle@v4
+      - name: Stable release signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PROCRAFT_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Stable signing key is required for release APK builds"
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d >"$RUNNER_TEMP/release.p12"
+          echo "PROCRAFT_KEYSTORE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
       - name: Release APK and lint
+        env:
+          PROCRAFT_KEYSTORE_PASSWORD: ${{ secrets.PROCRAFT_KEYSTORE_PASSWORD }}
+          PROCRAFT_KEY_ALIAS: ${{ secrets.PROCRAFT_KEY_ALIAS }}
+          PROCRAFT_KEY_PASSWORD: ${{ secrets.PROCRAFT_KEY_PASSWORD }}
         working-directory: android
         run: ./gradlew --no-daemon :app:assembleRelease :app:lintRelease
       - name: Unit tests
@@ -92,3 +106,7 @@ jobs:
             done
           done
           echo "every library's segments are aligned to 16 KB"
+
+      - name: Remove the release key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.p12"
