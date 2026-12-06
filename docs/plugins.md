@@ -1624,6 +1624,9 @@ one action it opens directly; with several, Plugins opens a list. It uses the sa
 permission checks as Actions > Canvas. It disappears with no available actions or during another
 panel/tool. A plugin's slider card still applies a change on release, not continuously during drag.
 This is a reusable launcher, not arbitrary code injection into the Size/Opacity sidebar.
+A separate one-tap Hide sliders / Show sliders button beside it hides or restores both brush
+sliders, keeping Modify, Undo and Redo available. That choice persists across app restarts and
+the restore button remains available even when no plugin is enabled.
 
 `plugins/nib-angle` is a small installable example: open its card, change Angle from 0 to 360 degrees,
 release, then Done to return to drawing. Reopen it to read the newly active brush's angle.

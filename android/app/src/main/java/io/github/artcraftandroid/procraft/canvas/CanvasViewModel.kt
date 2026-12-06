@@ -325,6 +325,16 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     private val interfacePrefs = app.getSharedPreferences("interface", android.content.Context.MODE_PRIVATE)
 
+    var brushSlidersShown by mutableStateOf(interfacePrefs.getBoolean("brush_sliders_shown", true))
+        private set
+
+    fun toggleBrushSliders() {
+        brushSlidersShown = !brushSlidersShown
+        sliderPanel = null
+        interfacePrefs.edit().putBoolean("brush_sliders_shown", brushSlidersShown).apply()
+    }
+
+
     /** Whether a mask is current, the colour then the one masks paint with. */
     private var onMask = false
 

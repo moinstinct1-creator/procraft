@@ -3,6 +3,8 @@ package io.github.artcraftandroid.procraft.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
@@ -32,9 +34,15 @@ import io.github.artcraftandroid.procraft.core.PluginPlace
 @Composable
 internal fun CanvasPluginLauncher(vm: CanvasViewModel, modifier: Modifier = Modifier) {
     val actions = remember(vm.pluginList) { vm.plugins.actionsIn(PluginPlace.CANVAS) }
-    if (actions.isEmpty()) return
     var expanded by remember(actions) { mutableStateOf(false) }
-    Box(modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.sizeIn(minWidth = 64.dp, minHeight = 48.dp)
+            .clip(RoundedCornerShape(14.dp)).background(Pc.ActionsGroup)
+            .semantics { contentDescription = if (vm.brushSlidersShown) "Hide Size and Opacity" else "Show Size and Opacity" }
+            .clickable { vm.toggleBrushSliders() }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+            Text(if (vm.brushSlidersShown) "Hide sliders" else "Show sliders", color = Pc.Accent, fontSize = 14.sp)
+        }
+        if (actions.isNotEmpty()) Box {
         Box(Modifier.sizeIn(minWidth = 64.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(14.dp)).background(Pc.ActionsGroup)
             .semantics { contentDescription = "Canvas plugins" }
@@ -51,6 +59,7 @@ internal fun CanvasPluginLauncher(vm: CanvasViewModel, modifier: Modifier = Modi
                     vm.runPluginAction(action.key)
                 })
             }
+        }
         }
     }
 }

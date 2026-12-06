@@ -333,6 +333,7 @@ fun SideBar(
     // shorter tracks bring what is under each up with them
     val shorter = Pc.SliderHeight - trackHeight
     val opacityTop = OpacityTrackTop - shorter
+    val sliders = vm.brushSlidersShown
     // its glass slides out with it as the interface hides, its screen side's corners off the screen
     val aside = with(androidx.compose.ui.platform.LocalDensity.current) { Pc.SideBarWidth.toPx() } * (1f - shown) * if (right) 1f else -1f
     val moved = Offset(aside, 0f)
@@ -347,7 +348,7 @@ fun SideBar(
     val track = BarGlass(shown, moved, window = true).takeIf { Pc.sliderLook.frosted != true }
     Box(
         // (its glass where it is drawn: laid down, across, not standing where it was laid out)
-        turn.then(rememberFrost(Pc.SideBarCorner, body)).then(modifier).size(Pc.SideBarWidth, Pc.SideBarHeight - shorter * 2)
+        turn.then(rememberFrost(Pc.SideBarCorner, body)).then(modifier).size(Pc.SideBarWidth, if (sliders) Pc.SideBarHeight - shorter * 2 else 135.dp)
             // a touch on it keeps a slider's panel up
             .onGloballyPositioned { vm.sideBarOnWindow = it.boundsInWindow() }
             .drawBehind {
@@ -355,7 +356,7 @@ fun SideBar(
                 val r = Pc.SideBarCorner.toPx()
                 val track = Size(Pc.SliderWidth.toPx(), trackHeight.toPx())
                 val trackR = CornerRadius(Pc.SliderCorner.toPx())
-                val windows = listOf(SizeTrackTop, opacityTop).map { top ->
+                val windows = (if (sliders) listOf(SizeTrackTop, opacityTop) else emptyList()).map { top ->
                     val o = Offset(x(SliderLeft, Pc.SliderWidth).toPx(), top.toPx())
                     RoundRect(o.x, o.y, o.x + track.width, o.y + track.height, trackR)
                 }
@@ -387,12 +388,12 @@ fun SideBar(
                 drawPath(ring, Pc.SliderEdge)
             },
     ) {
-        BrushSlider(vm.size, vm::changeSize, Modifier.offset(x(SliderLeft, Pc.SliderWidth), SizeTrackTop).then(track?.let { rememberFrost(Pc.SliderCorner, it) } ?: Modifier), panel(vm, CanvasViewModel.SliderPanel.SIZE), vm.sizeNotches, trackHeight)
+        if (sliders) BrushSlider(vm.size, vm::changeSize, Modifier.offset(x(SliderLeft, Pc.SliderWidth), SizeTrackTop).then(track?.let { rememberFrost(Pc.SliderCorner, it) } ?: Modifier), panel(vm, CanvasViewModel.SliderPanel.SIZE), vm.sizeNotches, trackHeight)
         // the modify button: the next touch on the canvas picks a colour
         // (where it is on the window as a touch goes on: the bar may move under the finger)
         val placed = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
         Box(
-            Modifier.offset(x(5.dp, 40.dp), 191.dp - shorter).size(40.dp, 41.dp).onPlaced { placed[0] = it }.pointerInput(Unit) {
+            Modifier.offset(x(5.dp, 40.dp), if (sliders) 191.dp - shorter else 6.dp).size(40.dp, 41.dp).onPlaced { placed[0] = it }.pointerInput(Unit) {
                 // held, it changes what a canvas touch does; tapped, it does what Tap □ is set to;
                 // dragged out from the bar's edge and then up or down, it moves the bar
                 awaitEachGesture {
@@ -439,14 +440,14 @@ fun SideBar(
                 },
             )
         }
-        BrushSlider(vm.opacity, vm::changeOpacity, Modifier.offset(x(SliderLeft, Pc.SliderWidth), opacityTop).then(track?.let { rememberFrost(Pc.SliderCorner, it) } ?: Modifier), panel(vm, CanvasViewModel.SliderPanel.OPACITY), vm.opacityNotches, trackHeight)
+        if (sliders) BrushSlider(vm.opacity, vm::changeOpacity, Modifier.offset(x(SliderLeft, Pc.SliderWidth), opacityTop).then(track?.let { rememberFrost(Pc.SliderCorner, it) } ?: Modifier), panel(vm, CanvasViewModel.SliderPanel.OPACITY), vm.opacityNotches, trackHeight)
         // beside the slider it belongs to, a little above it, outside the bar
         vm.sliderPanel?.let { which ->
             val top = if (which == CanvasViewModel.SliderPanel.SIZE) SizeTrackTop else opacityTop
             SliderPanel(vm, which, Modifier.offset(x(SliderLeft + Pc.SliderWidth + SliderPanelGap, SliderPanelSide), top - SliderPanelRise))
         }
-        SideButton(PcIcons.Undo, "Undo", vm.canUndo, Modifier.offset(x(5.dp, 40.dp), 430.5.dp - shorter * 2)) { vm.undo() }
-        SideButton(PcIcons.Redo, "Redo", vm.canRedo, Modifier.offset(x(5.dp, 40.dp), 472.5.dp - shorter * 2)) { vm.redo() }
+        SideButton(PcIcons.Undo, "Undo", vm.canUndo, Modifier.offset(x(5.dp, 40.dp), if (sliders) 430.5.dp - shorter * 2 else 47.dp)) { vm.undo() }
+        SideButton(PcIcons.Redo, "Redo", vm.canRedo, Modifier.offset(x(5.dp, 40.dp), if (sliders) 472.5.dp - shorter * 2 else 88.dp)) { vm.redo() }
     }
 }
 
