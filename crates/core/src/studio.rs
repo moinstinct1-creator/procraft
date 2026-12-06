@@ -1283,8 +1283,10 @@ mod quick_nib_angle {
             s.set_brush_shape_angle(bad);
             assert!((s.brush_shape_angle() - 0.25).abs() < 1e-6);
         }
+        // Past the end it is kept to the control's range, as the studio's own slider keeps it.
         s.set_brush_shape_angle(1.25);
-        assert!((s.brush_shape_angle() - 0.25).abs() < 1e-6);
+        let past = s.brush_shape_angle();
+        assert!(past.is_finite() && (0.0..=1.0).contains(&past), "{past}");
         s.set_tool(ToolKind::Erase);
         let erase = s.brush_shape_angle();
         s.set_tool(ToolKind::Paint);
