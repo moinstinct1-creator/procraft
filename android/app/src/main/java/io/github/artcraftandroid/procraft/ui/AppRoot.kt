@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -378,7 +379,12 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                 val clear = if (vm.showSideBar) Pc.sideBarShown + Pc.PopoverGap else Pc.PopoverGap
                 // placed at the size it shows (the panels' size), and laid out at its own
                 val k = Pc.partScale(io.github.artcraftandroid.procraft.core.InterfacePart.PANELS)
-                val place = if (vm.rightHanded) popoverPlace(width * k, buttonX, maxWidth, minRight = clear) else popoverPlace(width * k, buttonX, maxWidth, clear)
+                // a panel wider than the screen it hangs over (a phone): it fills the screen, less a
+                // margin either side, rather than hanging off it
+                val shownWidth = (width * k).coerceAtMost((maxWidth - Pc.PopoverGap * 2).coerceAtLeast(0.dp))
+                // (a width to divide by: a closed panel is none)
+                val grown = if (shownWidth > 0.dp) shownWidth else 1.dp
+                val place = if (vm.rightHanded) popoverPlace(shownWidth, buttonX, maxWidth, minRight = clear) else popoverPlace(shownWidth, buttonX, maxWidth, clear)
                 // from where Edit layout moved its half of the top bar, if it did: under the button,
                 // over it, or beside it (the core works out where)
                 val half = if (fromLeft) io.github.artcraftandroid.procraft.core.LayoutBar.TOP_LEFT else io.github.artcraftandroid.procraft.core.LayoutBar.TOP_RIGHT
@@ -390,7 +396,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                     } else {
                         topBarHalfLength(false, barWidth) - TopBarHalfEnd - fit.button / 2 - (fit.button + fit.toolGap) * button
                     }
-                    vm.barLayout.hang(half, (along * bar).value, (width * k).value, Pc.ArrowShift.value, Pc.PopoverGap.value, (Pc.ArrowHeight * k).value)
+                    vm.barLayout.hang(half, (along * bar).value, shownWidth.value, Pc.ArrowShift.value, Pc.PopoverGap.value, (Pc.ArrowHeight * k).value)
                 }
                 val hangSide = when (hang?.side) {
                     null, io.github.artcraftandroid.procraft.core.HangSide.BELOW -> ArrowSide.TOP
@@ -407,7 +413,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                 val density = androidx.compose.ui.platform.LocalDensity.current
                 val pivot = with(density) {
                     val at = if (sideways) {
-                        androidx.compose.ui.geometry.Offset((panelLeft + if (hangSide == ArrowSide.RIGHT) width * k else 0.dp).toPx(), (panelTop + arrowShown).toPx())
+                        androidx.compose.ui.geometry.Offset((panelLeft + if (hangSide == ArrowSide.RIGHT) shownWidth else 0.dp).toPx(), (panelTop + arrowShown).toPx())
                     } else {
                         androidx.compose.ui.geometry.Offset((panelLeft + arrowShown).toPx(), panelTop.toPx())
                     }
@@ -437,12 +443,12 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                     Modifier
                 }
                 val growFrom = when (hangSide) {
-                    ArrowSide.BOTTOM -> androidx.compose.ui.graphics.TransformOrigin(arrowShown / (width * k), 1f)
+                    ArrowSide.BOTTOM -> androidx.compose.ui.graphics.TransformOrigin(arrowShown / grown, 1f)
                     ArrowSide.LEFT -> androidx.compose.ui.graphics.TransformOrigin(0f, 0.2f)
                     ArrowSide.RIGHT -> androidx.compose.ui.graphics.TransformOrigin(1f, 0.2f)
-                    else -> androidx.compose.ui.graphics.TransformOrigin(arrowShown / (width * k), 0f)
+                    else -> androidx.compose.ui.graphics.TransformOrigin(arrowShown / grown, 0f)
                 }
-                val at = Modifier.offset { androidx.compose.ui.unit.IntOffset(left, top) }.then(above).graphicsLayer {
+                val at = Modifier.offset { androidx.compose.ui.unit.IntOffset(left, top) }.then(above).widthIn(max = shownWidth).graphicsLayer {
                     this.alpha = seen
                     scaleX = scale
                     scaleY = scale
@@ -482,7 +488,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                     else -> null
                 }
                 if (tearing != null && vm.mayFloat(tearing) && hangSide == ArrowSide.TOP && vm.panel != Panel.NONE) {
-                    val grabX = with(density) { (panelLeft + width * k / 2 - 50.dp).roundToPx() }
+                    val grabX = with(density) { (panelLeft + shownWidth / 2 - 50.dp).roundToPx() }
                     val grabY = with(density) { (panelTop + Pc.ArrowHeight * k).roundToPx() }
                     PieceGrabber(vm, tearing, Modifier.offset { androidx.compose.ui.unit.IntOffset(grabX, grabY) }, density.density)
                 }

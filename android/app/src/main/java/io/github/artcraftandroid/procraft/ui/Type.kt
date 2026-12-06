@@ -190,13 +190,29 @@ fun clearance(plugins: Plugins, changes: Any? = null): Clearance {
     return Clearance(insets.getLeft(density, ltr), insets.getTop(density), insets.getRight(density, ltr), insets.getBottom(density))
 }
 
+/** The width (points) under which the interface shows smaller than a plugin asks for it, to fit across: a phone's. */
+private const val NARROW_WIDTH = 600f
+
+/** The least the interface shows at in a window too narrow for it as drawn: the plugin's own Size slider's least. */
+private const val NARROW_LEAST = 0.75f
+
+/**
+ * How big the interface shows in a window [across] points wide, [asked] being what the plugins ask
+ * for it: in a window too narrow for the interface as drawn (a phone), smaller, down to
+ * [NARROW_LEAST], so that its panels and bars fit across it. A wider window is left as asked.
+ */
+internal fun narrowInterfaceSize(across: Float, asked: Float): Float =
+    if (across >= NARROW_WIDTH) asked else minOf(asked, (across / NARROW_WIDTH).coerceIn(NARROW_LEAST, 1f))
+
 /** How big the interface shows with [chosen] set: as far as the window, less what it keeps [clear] of, has room. */
 @Composable
 fun fittedInterfaceSize(plugins: Plugins, changes: Any? = null, clear: Clearance = Clearance()): Float {
     val screen = LocalConfiguration.current
     val density = LocalDensity.current.density
     return remember(plugins, changes, screen.screenWidthDp, screen.screenHeightDp, clear, density) {
-        plugins.interfaceScale(screen.screenWidthDp - (clear.left + clear.right) / density, screen.screenHeightDp - (clear.top + clear.bottom) / density)
+        val across = screen.screenWidthDp - (clear.left + clear.right) / density
+        val down = screen.screenHeightDp - (clear.top + clear.bottom) / density
+        narrowInterfaceSize(across, plugins.interfaceScale(across, down))
     }
 }
 
