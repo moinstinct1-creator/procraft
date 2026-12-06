@@ -37,6 +37,8 @@ mod raw {
         pub fn set_brush_colour(rgb: i32);
         pub fn brush_size() -> f32;
         pub fn set_brush_size(size: f32);
+        pub fn brush_shape_angle() -> f32;
+        pub fn set_brush_shape_angle(angle: f32);
         pub fn brush_opacity() -> f32;
         pub fn set_brush_opacity(opacity: f32);
         pub fn recent_colour(at: i32) -> i32;
@@ -98,6 +100,10 @@ mod raw {
         0.0
     }
     pub unsafe fn set_brush_size(_: f32) {}
+    pub unsafe fn brush_shape_angle() -> f32 {
+        0.0
+    }
+    pub unsafe fn set_brush_shape_angle(_: f32) {}
     pub unsafe fn brush_opacity() -> f32 {
         0.0
     }
@@ -207,6 +213,18 @@ pub fn brush_size() -> f32 {
 
 pub fn set_brush_size(size: f32) {
     unsafe { raw::set_brush_size(size) }
+}
+
+/// The active tool's native brush Shape angle in turns, 0..1 (interface 23).
+/// This is not canvas rotation or stroke-follow rotation. A dual brush's first tip is changed.
+pub fn brush_shape_angle() -> f32 {
+    unsafe { raw::brush_shape_angle() }
+}
+
+/// Set Shape angle in turns (one turn is 360 degrees), kept with that brush.
+/// Non-finite values and changes while Brush Studio is open are ignored (interface 23).
+pub fn set_brush_shape_angle(angle: f32) {
+    unsafe { raw::set_brush_shape_angle(angle) }
 }
 
 /// The current tool's opacity slider, 0 to 1.

@@ -330,6 +330,12 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                     }
                 }
             }
+            if (!vm.barsHidden && vm.showSideBar && !vm.studioOpen && vm.panel == Panel.NONE &&
+                vm.pluginPanel == null && !vm.transforming && !vm.selecting &&
+                !vm.guideEditing && !vm.lightingStudioOpen && vm.cropRect == null &&
+                vm.textInfo == null && vm.opacityLayer == null && vm.adjustment == null) {
+                CanvasPluginLauncher(vm, Modifier.align(Alignment.BottomEnd).padding(12.dp))
+            }
             NoticeBand(vm)
             DropBandUi(vm)
             // a full-screen page covers the timeline, as it covers the canvas; the panels open over it

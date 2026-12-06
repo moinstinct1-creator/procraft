@@ -1603,6 +1603,31 @@ kit::panel!(|row, value| {
 });
 ```
 
+### Shape angle and the Android canvas launcher (interface 23)
+
+With `"permissions": ["brush", "panel"]`, a plugin action can read the active brush's native
+Shape angle with `brush_shape_angle() -> f32` and set it with
+`set_brush_shape_angle(angle: f32)`. Values are turns: 0.25 is 90 degrees, 1 is 360 degrees
+and wraps to zero. This is the fixed tip angle, not canvas rotation, stylus tilt or how far a
+tip follows a stroke. A dual brush changes its first tip only; a plugin-owned brush engine may
+ignore the native tip angle. Non-finite values and changes while Brush Studio is open are ignored.
+The app clears the brush preview, signals a library change and saves the brush through the normal
+library-saving path after the action or panel event. Brush Studio's Reset can restore its reset point.
+
+Declare `"compat": {"procraft": {"interface": 23}}` when importing these functions. Older apps
+reject this plugin as requiring a newer app. Existing plugins keep working on interface 23.
+The SDK wrappers are `kit::app::brush_shape_angle` and `kit::app::set_brush_shape_angle`.
+
+On Android, enabled plugins' actions with `"place": "canvas"` also appear in a finger-friendly
+launcher at the lower-right of the canvas while painting, with the normal chrome visible. With
+one action it opens directly; with several, Plugins opens a list. It uses the same actions and
+permission checks as Actions > Canvas. It disappears with no available actions or during another
+panel/tool. A plugin's slider card still applies a change on release, not continuously during drag.
+This is a reusable launcher, not arbitrary code injection into the Size/Opacity sidebar.
+
+`plugins/nib-angle` is a small installable example: open its card, change Angle from 0 to 360 degrees,
+release, then Done to return to drawing. Reopen it to read the newly active brush's angle.
+
 ### What a plugin keeps
 
 Code can keep a little of its own from one start to the next, such as what someone set on its panel:
@@ -2394,6 +2419,9 @@ To ship the app without them, take out `bundled.rs` (its test with it), its `mod
 and have `Plugins::with_bundled` add none. What was added stays, as if imported.
 
 ## When the app changes
+
+Interface 23 adds native Shape-angle read/write under the brush permission. The Android canvas
+launcher reuses existing canvas actions, so it needs no new placement keyword.
 
 `interface` in `compat` is the version of all this: the hooks and what they call, the template around
 a filter's function, what a filter is given, the kinds of control, and the app's functions. Interface

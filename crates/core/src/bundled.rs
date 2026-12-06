@@ -15,6 +15,7 @@ pub(crate) const BUNDLED: &[(&str, &[u8])] = &[
     ("keyboard-shortcuts", include_bytes!("../bundled-plugins/keyboard-shortcuts.procraft-plugin")),
     ("krita-brushes", include_bytes!("../bundled-plugins/krita-brushes.procraft-plugin")),
     ("layer-toolbox", include_bytes!("../bundled-plugins/layer-toolbox.procraft-plugin")),
+    ("nib-angle", include_bytes!("../bundled-plugins/nib-angle.procraft-plugin")),
     ("pop-up-palette", include_bytes!("../bundled-plugins/pop-up-palette.procraft-plugin")),
     ("radial-segments", include_bytes!("../bundled-plugins/radial-segments.procraft-plugin")),
     ("storage-folder", include_bytes!("../bundled-plugins/storage-folder.procraft-plugin")),

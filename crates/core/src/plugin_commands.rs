@@ -23,7 +23,7 @@ pub enum PluginPermission {
     ArtworkRead,
     /// Adding layers, naming them, how they show, and painting on them.
     ArtworkWrite,
-    /// The brush's colour, size and opacity.
+    /// The brush's colour, size, opacity and Shape angle.
     Brush,
     /// A short message.
     Notice,
@@ -58,7 +58,7 @@ impl PluginPermission {
                 "It can change your artwork when you tap one of its actions: add layers, name and mark them, set how they show and paint on them, one step undo takes back."
             }
             PluginPermission::Brush => {
-                "It can read and set the brush's colour, size and opacity, read your recent colours and brushes, and choose a brush."
+                "It can read and set the brush's colour, size, opacity and Shape angle, read your recent colours and brushes, and choose a brush."
             }
             PluginPermission::Notice => "It can show a short message.",
             PluginPermission::Panel => "It can show a panel of its own when you tap one of its actions.",
@@ -160,6 +160,8 @@ const COMMANDS: &[(&str, PluginPermission, &[ValType], &[ValType])] = &[
     ("set_brush_colour", PluginPermission::Brush, &[I32], &[]),
     ("brush_size", PluginPermission::Brush, &[], &[F32]),
     ("set_brush_size", PluginPermission::Brush, &[F32], &[]),
+    ("brush_shape_angle", PluginPermission::Brush, &[], &[F32]),
+    ("set_brush_shape_angle", PluginPermission::Brush, &[F32], &[]),
     ("brush_opacity", PluginPermission::Brush, &[], &[F32]),
     ("set_brush_opacity", PluginPermission::Brush, &[F32], &[]),
     ("recent_colour", PluginPermission::Brush, &[I32], &[I32]),
@@ -474,6 +476,14 @@ pub(crate) fn link(linker: &mut Linker<Host>, granted: &[PluginPermission]) -> R
                 s.set_brush_size(size);
             }
         })?;
+        linker.func_wrap(FROM, "brush_shape_angle", |caller: Caller<'_, Host>| -> f32 {
+            session(&caller).map_or(0.0, |s| s.brush_shape_angle())
+        })?;
+        linker.func_wrap(FROM, "set_brush_shape_angle", |caller: Caller<'_, Host>, angle: f32| {
+            if let Some(s) = session(&caller) {
+                s.set_brush_shape_angle(angle);
+            }
+        })?;
         linker.func_wrap(FROM, "brush_opacity", |caller: Caller<'_, Host>| -> f32 {
             session(&caller).map_or(0.0, |s| s.info().opacity)
         })?;
@@ -567,4 +577,30 @@ pub(crate) fn link(linker: &mut Linker<Host>, granted: &[PluginPermission]) -> R
         })?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod angle_permissions {
+    use super::*;
+
+    #[test]
+    fn shape_angle_imports_require_the_brush_permission_and_exact_types() {
+        let engine = wasmi::Engine::default();
+        let wasm = wat::parse_str(
+            r#"(module
+            (import "procraft" "brush_shape_angle" (func (result f32)))
+            (import "procraft" "set_brush_shape_angle" (func (param f32))))"#,
+        )
+        .unwrap();
+        let module = Module::new(&engine, &wasm).unwrap();
+        assert!(!imports_fit(&module, &[]));
+        assert!(!imports_fit(&module, &[PluginPermission::Panel]));
+        assert!(imports_fit(&module, &[PluginPermission::Brush]));
+        let bad = wat::parse_str(
+            r#"(module
+            (import "procraft" "set_brush_shape_angle" (func (param i32))))"#,
+        )
+        .unwrap();
+        assert!(!imports_fit(&Module::new(&engine, &bad).unwrap(), &[PluginPermission::Brush]));
+    }
 }

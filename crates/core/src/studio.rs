@@ -280,6 +280,34 @@ impl State {
 
 #[uniffi::export]
 impl CanvasSession {
+    /// The active tool's brush nib angle, in turns (0..1), independent of the canvas rotation.
+    pub fn brush_shape_angle(&self) -> f32 {
+        let st = self.shared.lock();
+        st.brush(st.tool).setting("shape_angle")
+    }
+
+    /// Changes the first tip of the active brush without opening a studio transaction.
+    /// A studio already open owns its transaction; do not change it from the canvas.
+    pub fn set_brush_shape_angle(&self, angle: f32) {
+        if !angle.is_finite() {
+            return;
+        }
+        let mut st = self.shared.lock();
+        if st.studio.is_some() {
+            return;
+        }
+        st.finish_stroke();
+        let tool = st.tool;
+        if let Some(brush) = st.brush_mut(tool) {
+            if brush.reset_point.is_none() {
+                brush.reset_point = Some(ResetPoint::of(brush, now()));
+            }
+            brush.set_setting("shape_angle", angle);
+            brush.thumbnail = None;
+            st.brushes_changed = true;
+        }
+    }
+
     /// Opens the studio on the brush the current tool uses (a studio already open is kept);
     /// returns the brush's name.
     pub fn studio_begin(&self) -> String {
@@ -1215,5 +1243,53 @@ mod naming {
         assert_eq!(s.set_studio_name("Pair".to_owned()), "Pair");
         s.studio_end(true);
         assert_eq!(name(&s, l as usize, 0), "Pair");
+    }
+}
+
+#[cfg(test)]
+mod quick_nib_angle {
+    use crate::{CanvasSession, ToolKind};
+
+    #[test]
+    fn quick_angle_is_the_studio_shape_angle_and_survives_saving() {
+        let s = CanvasSession::new(64, 64);
+        assert!(s.select_brush(1, 2));
+        s.set_brush_shape_angle(0.25);
+        assert!(s.take_brushes_changed());
+        assert!(!s.take_brushes_changed());
+        assert!((s.brush_shape_angle() - 0.25).abs() < 1e-6);
+        s.studio_begin();
+        assert!((s.studio_settings(vec!["shape_angle".into()])[0] - 0.25).abs() < 1e-6);
+        // A quick control cannot silently change a pending studio transaction.
+        s.set_brush_shape_angle(0.75);
+        s.studio_end(false);
+        assert!((s.brush_shape_angle() - 0.25).abs() < 1e-6);
+        let t = CanvasSession::new(64, 64);
+        assert!(t.load_brush_library(s.saved_brush_library()));
+        assert!(t.select_brush(1, 2));
+        assert!((t.brush_shape_angle() - 0.25).abs() < 1e-6);
+    }
+
+    #[test]
+    fn quick_angle_follows_the_active_brush_and_ignores_nonfinite_values() {
+        let s = CanvasSession::new(64, 64);
+        assert!(s.select_brush(1, 2));
+        s.set_brush_shape_angle(0.25);
+        assert!(s.select_brush(1, 3));
+        s.set_brush_shape_angle(0.75);
+        assert!(s.select_brush(1, 2));
+        assert!((s.brush_shape_angle() - 0.25).abs() < 1e-6);
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            s.set_brush_shape_angle(bad);
+            assert!((s.brush_shape_angle() - 0.25).abs() < 1e-6);
+        }
+        s.set_brush_shape_angle(1.25);
+        assert!((s.brush_shape_angle() - 0.25).abs() < 1e-6);
+        s.set_tool(ToolKind::Erase);
+        let erase = s.brush_shape_angle();
+        s.set_tool(ToolKind::Paint);
+        assert!((s.brush_shape_angle() - 0.25).abs() < 1e-6);
+        s.set_tool(ToolKind::Erase);
+        assert!((s.brush_shape_angle() - erase).abs() < 1e-6);
     }
 }

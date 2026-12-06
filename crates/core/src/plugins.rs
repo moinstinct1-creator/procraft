@@ -5153,6 +5153,29 @@ mod tests {
     }
 
     #[test]
+    fn nib_angle_is_a_canvas_action_and_changes_the_current_native_brush() {
+        const ID: &str = "io.github.artcraftandroid.nib-angle";
+        let dir = store("bundled-nib-angle");
+        let plugins = Plugins::with_bundled(dir.clone());
+        let s = crate::CanvasSession::new(64, 64);
+        s.use_plugins(Arc::clone(&plugins));
+        assert!(plugins.set_on(ID.to_owned(), true));
+        let actions = plugins.actions_in(PluginPlace::Canvas);
+        assert!(actions.iter().any(|a| a.key == format!("{ID}.open")));
+        s.set_brush_shape_angle(0.25);
+        let _ = s.take_brushes_changed();
+        assert!(plugins.run_action(format!("{ID}.open"), Arc::clone(&s)));
+        let panel = plugins.panel().unwrap();
+        assert!(matches!(panel.rows[0], crate::PanelRow::Slider { value, .. } if (value - 90.0).abs() < 1e-4));
+        plugins.panel_touched(0, 180.0, Arc::clone(&s));
+        assert!((s.brush_shape_angle() - 0.5).abs() < 1e-6);
+        assert!(s.take_brushes_changed());
+        assert!(plugins.set_on(ID.to_owned(), false));
+        assert!(!plugins.actions_in(PluginPlace::Canvas).iter().any(|a| a.key == format!("{ID}.open")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn colour_labels_label_a_layer_or_a_group_from_its_options_shown_on_its_row() {
         const LABELS: &str = COLOUR_TOOLS;
         let dir = store("bundled-colour-labels");

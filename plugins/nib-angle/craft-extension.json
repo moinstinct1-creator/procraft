@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "io.github.artcraftandroid.nib-angle",
+  "name": "Nib angle",
+  "version": "1.0.0",
+  "holds": ["hooks"],
+  "publisher": {"name": "Phone UI fork"},
+  "description": "Change the active brush tip angle from the canvas. No stylus needed.",
+  "compat": {"procraft": {"interface": 23}},
+  "permissions": ["brush", "panel"],
+  "hooks": [],
+  "actions": [{"key": "open", "label": "Nib angle", "place": "canvas"}]
+}
