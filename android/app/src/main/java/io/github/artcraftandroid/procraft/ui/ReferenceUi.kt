@@ -123,6 +123,44 @@ private fun glassOf(picture: ImageBitmap): ImageBitmap {
     return out.asImageBitmap()
 }
 
+/**
+ * A drag that follows the finger in the screen's own coordinates. The window moves under the
+ * finger as it is dragged, so a drag measured inside it would come back short, and in an
+ * interface laid out right to left a drag measured inside it comes back the wrong way round:
+ * both are measured here from where the finger is on the screen, so the window goes the way the
+ * finger goes, whichever way the interface runs.
+ */
+@Composable
+private fun Modifier.followsFingerInRoot(onStart: () -> Unit = {}, onEnd: () -> Unit = {}, onDrag: (total: Offset, by: Offset) -> Unit): Modifier {
+    val coords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    return this
+        .onGloballyPositioned { coords[0] = it }
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                down.consume()
+                onStart()
+                var last = coords[0]?.localToRoot(down.position)
+                var total = Offset.Zero
+                while (true) {
+                    val e = awaitPointerEvent()
+                    val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!c.pressed) break
+                    c.consume()
+                    val now = coords[0]?.localToRoot(c.position) ?: continue
+                    val from = last
+                    if (from != null) {
+                        val by = now - from
+                        total += by
+                        onDrag(total, by)
+                    }
+                    last = now
+                }
+                onEnd()
+            }
+        }
+}
+
 @Composable
 private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.ReferenceWindow) {
     val density = LocalDensity.current
@@ -146,7 +184,11 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
     val margin = HandleSide / 2 - 12.dp
     val below = HandleSide / 2 - 15.dp
     val barsShown = androidx.compose.animation.core.animateFloatAsState(if (w.barsHidden) 0f else 1f, Motion.bars(), label = "reference bars").value
-    Box(Modifier.offset { IntOffset(at.x.roundToInt() - margin.roundToPx(), at.y.roundToInt()) }) {
+    // placed at the screen's own coordinates, so the window goes where it is dragged: an offset
+    // inside a right-to-left interface comes back mirrored, which sent it the other way
+    androidx.compose.ui.layout.Layout(
+        modifier = Modifier.fillMaxSize(),
+        content = {
         Box(Modifier.padding(start = margin, end = margin, bottom = below).size(picture.width, tall).shadow(18.dp, RoundedCornerShape(ReferenceCorner)).clip(RoundedCornerShape(ReferenceCorner)).background(PictureFill)) {
             // the picture: the whole window's, under the bars. A tap hides them or brings them
             // back; a finger moves it, two zoom and move it, a finger held still picks a colour
@@ -298,12 +340,7 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
             // the window's bottom edge sizes it: a finger there makes it taller or shorter
             Box(
                 Modifier.align(Alignment.BottomStart).padding(bottom = BottomBarHeight).fillMaxWidth().height(SizeEdge)
-                    .pointerInput(Unit) {
-                        detectDragGestures { change, amount ->
-                            change.consume()
-                            w.resize(0.dp, with(density) { amount.y.toDp() }, fromLeft = false)
-                        }
-                    },
+                    .followsFingerInRoot { _, by -> w.resize(0.dp, with(density) { by.y.toDp() }, fromLeft = false) },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(Modifier.size(44.dp, 4.dp).clip(CircleShape).background(GrabLine))
@@ -311,21 +348,7 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
             // the grab line stays when the bars go, and dragging by it moves the window
             Box(
                 Modifier.align(Alignment.TopStart).width(GrabWidth).height(GrabHeight)
-                    .pointerInput(Unit) {
-                        var total = Offset.Zero
-                        detectDragGestures(
-                            onDragStart = {
-                                total = Offset.Zero
-                                w.hold()
-                            },
-                            onDragEnd = { w.letGo() },
-                            onDragCancel = { w.letGo() },
-                        ) { change, amount ->
-                            change.consume()
-                            total += amount
-                            w.drag(total, amount)
-                        }
-                    },
+                    .followsFingerInRoot(onStart = { w.hold() }, onEnd = { w.letGo() }) { total, by -> w.drag(total, by) },
             ) {
                 Box(Modifier.padding(start = 14.dp).size(44.dp, 4.dp).clip(CircleShape).background(GrabLine))
             }
@@ -353,14 +376,18 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
         for (left in listOf(true, false)) {
             val x = if (left) 0.dp else picture.width + margin * 2 - HandleSide
             Box(
-                Modifier.offset(x = x, y = tall - BottomBarHeight * barsShown - 15.dp - HandleSide / 2).size(HandleSide)
-                    .pointerInput(left) {
-                        detectDragGestures { change, amount ->
-                            change.consume()
-                            w.resize(with(density) { amount.x.toDp() }, with(density) { amount.y.toDp() }, fromLeft = left)
-                        }
+                // the left handle stays on the left however the interface is laid out
+                Modifier.offset(x = x, y = tall - BottomBarHeight * barsShown - 15.dp - HandleSide / 2, rtlAware = false).size(HandleSide)
+                    .followsFingerInRoot { _, by ->
+                        w.resize(with(density) { by.x.toDp() }, with(density) { by.y.toDp() }, fromLeft = left)
                     },
             )
+        }
+        },
+    ) { measurables, constraints ->
+        val child = measurables.first().measure(androidx.compose.ui.unit.Constraints())
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            child.place(at.x.roundToInt() - margin.roundToPx(), at.y.roundToInt())
         }
     }
 }
