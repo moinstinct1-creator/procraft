@@ -9491,12 +9491,12 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleAdvancedMesh() {
         advancedMesh = !advancedMesh
         transformPrefs.edit().putBoolean(ADVANCED_MESH, advancedMesh).apply()
-        showDone("Advanced mesh " + if (advancedMesh) "on" else "off")
+        showDone(ArPhrases.settingNotice(t("Advanced Mesh"), advancedMesh))
     }
 
     fun changeGuides(g: GuideSettings) {
-        if (g.snapping != guides.snapping) showDone("Snapping " + if (g.snapping) "on" else "off")
-        else if (g.magnetics != guides.magnetics) showDone("Magnetics " + if (g.magnetics) "on" else "off")
+        if (g.snapping != guides.snapping) showDone(ArPhrases.settingNotice(t("Snapping"), g.snapping))
+        else if (g.magnetics != guides.magnetics) showDone(ArPhrases.settingNotice(t("Magnetics"), g.magnetics))
         guides = g
         session?.transformSetGuides(g)
         transformPrefs.edit()

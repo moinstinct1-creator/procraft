@@ -81,4 +81,11 @@ internal object ArPhrases {
 
     /** (what the tool does) with the current brush (row 1074) */
     fun withCurrentBrush(): String = if (Lang.arabic) " بالفرشاة الحالية" else " with the current brush"
+
+    /**
+     * A done notice for a setting that was switched: "Advanced Mesh on". The workbook left the two
+     * words to him; he chose تشغيل and إيقاف.
+     */
+    fun settingNotice(name: String, on: Boolean): String =
+        if (Lang.arabic) "$name ${if (on) "تشغيل" else "إيقاف"}" else "$name ${if (on) "on" else "off"}"
 }
