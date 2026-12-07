@@ -222,50 +222,24 @@ pub fn import_text_font(bytes: Vec<u8>, file_name: String) -> Option<TextTypefac
 /// system has: on Android its own, as its font list gives them.
 const ANDROID_GENERIC: [(&str, &[&str]); 8] = [
     ("sans-serif", &["Roboto"]),
-    ("sans-serif-condensed", &[spoken("Roboto Condensed"), "Roboto"]),
-    ("serif", &[spoken("Noto Serif")]),
-    ("monospace", &[spoken("Droid Sans Mono")]),
-    ("serif-monospace", &[spoken("Cutive Mono")]),
-    ("casual", &[spoken("Coming Soon")]),
-    ("cursive", &[spoken("Dancing Script")]),
-    ("sans-serif-smallcaps", &[spoken("Carrois Gothic SC"), "Roboto"]),
+    ("sans-serif-condensed", &["Roboto Condensed", "Roboto"]),
+    ("serif", &["Noto Serif"]),
+    ("monospace", &["Droid Sans Mono"]),
+    ("serif-monospace", &["Cutive Mono"]),
+    ("casual", &["Coming Soon"]),
+    ("cursive", &["Dancing Script"]),
+    ("sans-serif-smallcaps", &["Carrois Gothic SC", "Roboto"]),
 ];
 
 /// The same on a computer: Windows', macOS's and Linux's nearest.
 const COMPUTER_GENERIC: [(&str, &[&str]); 8] = [
-    (
-        "sans-serif",
-        &[
-            spoken("Segoe UI"),
-            spoken("Helvetica Neue"),
-            spoken("DejaVu Sans"),
-            spoken("Liberation Sans"),
-            spoken("Noto Sans"),
-            "Arial",
-        ],
-    ),
-    (
-        "sans-serif-condensed",
-        &[spoken("Arial Narrow"), "Helvetica Neue", spoken("DejaVu Sans Condensed"), spoken("Liberation Sans Narrow")],
-    ),
-    (
-        "serif",
-        &[
-            spoken("Times New Roman"),
-            "Times",
-            spoken("DejaVu Serif"),
-            spoken("Liberation Serif"),
-            "Noto Serif",
-            "Georgia",
-        ],
-    ),
-    ("monospace", &["Consolas", "Menlo", spoken("DejaVu Sans Mono"), spoken("Liberation Mono"), spoken("Courier New")]),
+    ("sans-serif", &["Segoe UI", "Helvetica Neue", "DejaVu Sans", "Liberation Sans", "Noto Sans", "Arial"]),
+    ("sans-serif-condensed", &["Arial Narrow", "Helvetica Neue", "DejaVu Sans Condensed", "Liberation Sans Narrow"]),
+    ("serif", &["Times New Roman", "Times", "DejaVu Serif", "Liberation Serif", "Noto Serif", "Georgia"]),
+    ("monospace", &["Consolas", "Menlo", "DejaVu Sans Mono", "Liberation Mono", "Courier New"]),
     ("serif-monospace", &["Courier New", "Courier", "Liberation Mono", "FreeMono"]),
-    ("casual", &[spoken("Comic Sans MS"), spoken("Chalkboard SE"), spoken("Comic Neue")]),
-    (
-        "cursive",
-        &[spoken("Segoe Script"), spoken("Snell Roundhand"), spoken("Apple Chancery"), spoken("URW Chancery L")],
-    ),
+    ("casual", &["Comic Sans MS", "Chalkboard SE", "Comic Neue"]),
+    ("cursive", &["Segoe Script", "Snell Roundhand", "Apple Chancery", "URW Chancery L"]),
     ("sans-serif-smallcaps", &["Segoe UI", "Helvetica Neue", "DejaVu Sans", "Liberation Sans", "Arial"]),
 ];
 

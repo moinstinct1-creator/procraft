@@ -206,7 +206,8 @@ pub fn colour_name(rgb: u32) -> String {
         60.0 * ((r - g) / d + 4.0)
     };
     // each name up to the hue it ends at
-    const NAMES: [(f32, &str); 18] = [
+    #[allow(non_snake_case)]
+    let NAMES: [(f32, &'static str); 18] = [
         (8.0, "Red"),
         (20.0, spoken("Red Orange")),
         (40.0, spoken("Orange")),

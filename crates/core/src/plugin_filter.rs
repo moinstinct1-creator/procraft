@@ -244,7 +244,7 @@ impl CanvasSession {
                 log::warn!("a plugin filter wouldn't compile: {e}");
                 plugins.filter_tried();
                 plugins.stop_filter(&id, STOPPED_DEVICE());
-                return Some(format!("{} stopped. {STOPPED_DEVICE}", ready.name));
+                return Some(format!("{} stopped. {}", ready.name, STOPPED_DEVICE()));
             }
         };
         let open =

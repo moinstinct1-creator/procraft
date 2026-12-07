@@ -62,46 +62,52 @@ pub struct GestureOption {
 }
 
 /// The pages in order, with their names as kept, titles and headings.
-const PURPOSES: [(GesturePurpose, &str, &str, &str); 12] = [
-    (GesturePurpose::Smudge, "SMUDGE", "Smudge", spoken("Customize smudge")),
-    (GesturePurpose::Erase, "ERASE", "Erase", spoken("Customize erase")),
-    (GesturePurpose::Assisted, "ASSISTED", "Assisted Drawing", spoken("Customize assisted drawing")),
-    (GesturePurpose::Eyedropper, "EYEDROPPER", "Eyedropper", spoken("Customize eyedropper")),
-    (GesturePurpose::Quickshape, "QUICKSHAPE", "QuickShape", spoken("Customize QuickShape")),
-    (GesturePurpose::Quickmenu, "QUICKMENU", "QuickMenu", spoken("Customize QuickMenu")),
-    (GesturePurpose::FullScreen, "FULL_SCREEN", spoken("Full Screen"), spoken("Customize full screen")),
-    (GesturePurpose::ClearLayer, "CLEAR_LAYER", spoken("Clear Layer"), spoken("Customize clear layer")),
-    (GesturePurpose::CopyPaste, "COPY_PASTE", "Copy & Paste", spoken("Customize copy & paste")),
-    (GesturePurpose::LayerSelect, "LAYER_SELECT", "Layer Select", spoken("Customize layer select")),
-    (GesturePurpose::Hover, "HOVER", "Hover", spoken("Customize hover")),
-    (GesturePurpose::General, "GENERAL", spoken("General"), "General"),
-];
+#[allow(non_snake_case)]
+fn PURPOSES() -> [(GesturePurpose, &'static str, &'static str, &'static str); 12] {
+    [
+        (GesturePurpose::Smudge, "SMUDGE", "Smudge", spoken("Customize smudge")),
+        (GesturePurpose::Erase, "ERASE", "Erase", spoken("Customize erase")),
+        (GesturePurpose::Assisted, "ASSISTED", "Assisted Drawing", spoken("Customize assisted drawing")),
+        (GesturePurpose::Eyedropper, "EYEDROPPER", "Eyedropper", spoken("Customize eyedropper")),
+        (GesturePurpose::Quickshape, "QUICKSHAPE", "QuickShape", spoken("Customize QuickShape")),
+        (GesturePurpose::Quickmenu, "QUICKMENU", "QuickMenu", spoken("Customize QuickMenu")),
+        (GesturePurpose::FullScreen, "FULL_SCREEN", spoken("Full Screen"), spoken("Customize full screen")),
+        (GesturePurpose::ClearLayer, "CLEAR_LAYER", spoken("Clear Layer"), spoken("Customize clear layer")),
+        (GesturePurpose::CopyPaste, "COPY_PASTE", "Copy & Paste", spoken("Customize copy & paste")),
+        (GesturePurpose::LayerSelect, "LAYER_SELECT", "Layer Select", spoken("Customize layer select")),
+        (GesturePurpose::Hover, "HOVER", "Hover", spoken("Customize hover")),
+        (GesturePurpose::General, "GENERAL", spoken("General"), "General"),
+    ]
+}
 
 /// Each trigger's name as kept and its label.
-const TRIGGERS: [(Trigger, &str, &str); 11] = [
-    (Trigger::TapModify, "TAP_MODIFY", spoken("Tap □")),
-    (Trigger::Touch, "TOUCH", spoken("Touch")),
-    (Trigger::Pen, "PEN", spoken("Pen")),
-    (Trigger::ModifyTouch, "MODIFY_TOUCH", spoken("□ + Touch")),
-    (Trigger::ModifyPen, "MODIFY_PEN", spoken("□ + Pen")),
-    (Trigger::ThreeSwipe, "THREE_SWIPE", spoken("Three-finger swipe")),
-    (Trigger::FourTap, "FOUR_TAP", spoken("Four-finger tap")),
-    (Trigger::PenDoubleTap, "PEN_DOUBLE_TAP", "Pen button"),
-    (Trigger::PenSqueeze, "PEN_SQUEEZE", "Pen second button"),
-    (Trigger::Hold, "HOLD", spoken("Touch and hold")),
-    (Trigger::Scrub, "SCRUB", spoken("Scrub")),
-];
+#[allow(non_snake_case)]
+fn TRIGGERS() -> [(Trigger, &'static str, &'static str); 11] {
+    [
+        (Trigger::TapModify, "TAP_MODIFY", spoken("Tap □")),
+        (Trigger::Touch, "TOUCH", spoken("Touch")),
+        (Trigger::Pen, "PEN", spoken("Pen")),
+        (Trigger::ModifyTouch, "MODIFY_TOUCH", spoken("□ + Touch")),
+        (Trigger::ModifyPen, "MODIFY_PEN", spoken("□ + Pen")),
+        (Trigger::ThreeSwipe, "THREE_SWIPE", spoken("Three-finger swipe")),
+        (Trigger::FourTap, "FOUR_TAP", spoken("Four-finger tap")),
+        (Trigger::PenDoubleTap, "PEN_DOUBLE_TAP", "Pen button"),
+        (Trigger::PenSqueeze, "PEN_SQUEEZE", "Pen second button"),
+        (Trigger::Hold, "HOLD", spoken("Touch and hold")),
+        (Trigger::Scrub, "SCRUB", spoken("Scrub")),
+    ]
+}
 
 /// The shortest and longest delay, seconds.
 pub const MIN_DELAY_S: f32 = 0.1;
 pub const MAX_DELAY_S: f32 = 1.5;
 
 fn purpose_entry(p: GesturePurpose) -> (GesturePurpose, &'static str, &'static str, &'static str) {
-    PURPOSES.iter().copied().find(|e| e.0 == p).unwrap_or(PURPOSES[0])
+    PURPOSES().iter().copied().find(|e| e.0 == p).unwrap_or(PURPOSES()[0])
 }
 
 fn trigger_entry(t: Trigger) -> (Trigger, &'static str, &'static str) {
-    TRIGGERS.iter().copied().find(|e| e.0 == t).unwrap_or(TRIGGERS[0])
+    TRIGGERS().iter().copied().find(|e| e.0 == t).unwrap_or(TRIGGERS()[0])
 }
 
 /// A switch for a trigger (a hold has a delay slider under it).
@@ -158,7 +164,7 @@ pub fn gesture_purpose_heading(purpose: GesturePurpose) -> String {
 /// The pages in order.
 #[uniffi::export]
 pub fn gesture_purposes() -> Vec<GesturePurpose> {
-    PURPOSES.iter().map(|e| e.0).collect()
+    PURPOSES().iter().map(|e| e.0).collect()
 }
 
 /// A page's switches, in order.
@@ -360,7 +366,7 @@ impl GestureSettings {
     #[uniffi::constructor]
     pub fn new(kept: KeptGestures) -> Arc<GestureSettings> {
         let mut st = State::default();
-        for &(p, page, _, _) in &PURPOSES {
+        for &(p, page, _, _) in &PURPOSES() {
             for o in gesture_options(p) {
                 let name = format!("{page}.{}", o.key);
                 let on = kept.switches.get(&name).copied().unwrap_or(o.default);
@@ -383,7 +389,7 @@ impl GestureSettings {
         let mut changed = HashMap::new();
         let trigger = gesture_options(purpose).into_iter().find(|o| o.key == key).and_then(|o| o.trigger);
         if let (true, Some(t)) = (value, trigger) {
-            for &(other, _, _, _) in &PURPOSES {
+            for &(other, _, _, _) in &PURPOSES() {
                 if other == purpose {
                     continue;
                 }
@@ -400,7 +406,7 @@ impl GestureSettings {
         if value {
             let general = |key: &str| name(GesturePurpose::General, key);
             let off: Vec<String> = if purpose == GesturePurpose::General && key == "ONE_FINGER_PAN" {
-                PURPOSES
+                PURPOSES()
                     .iter()
                     .flat_map(|&(p, _, _, _)| {
                         gesture_options(p)
@@ -431,7 +437,7 @@ impl GestureSettings {
     /// The page a trigger is set to, if any.
     pub fn purpose_of(&self, trigger: Trigger) -> Option<GesturePurpose> {
         let st = self.st();
-        PURPOSES.iter().map(|e| e.0).find(|&p| {
+        PURPOSES().iter().map(|e| e.0).find(|&p| {
             gesture_options(p).iter().any(|o| o.trigger == Some(trigger) && st.on.get(&name(p, &o.key)) == Some(&true))
         })
     }
@@ -451,7 +457,7 @@ impl GestureSettings {
     /// Every switch and delay as the app ships them.
     pub fn reset_all(&self) {
         let mut st = self.st();
-        for &(p, _, _, _) in &PURPOSES {
+        for &(p, _, _, _) in &PURPOSES() {
             for o in gesture_options(p) {
                 st.on.insert(name(p, &o.key), o.default);
             }

@@ -28,27 +28,30 @@ pub enum Adjustment {
 }
 
 /// Each adjustment: its name, whether its amount is swiped, and its amount when first painted on.
-const ADJUSTMENTS: [(Adjustment, &str, bool, Option<f32>); 16] = [
-    (Adjustment::Hsb, "Hue, Saturation, Brightness", false, None),
-    (Adjustment::ColorBalance, "Color Balance", false, None),
-    (Adjustment::Curves, "Curves", false, None),
-    (Adjustment::GradientMap, "Gradient Map", true, None),
-    (Adjustment::GaussianBlur, "Gaussian Blur", true, Some(0.6)),
-    (Adjustment::MotionBlur, "Motion Blur", true, Some(0.6)),
-    (Adjustment::PerspectiveBlur, "Perspective Blur", true, Some(0.4)),
-    (Adjustment::Noise, "Noise", true, Some(0.69)),
-    (Adjustment::Sharpen, "Sharpen", true, Some(0.4)),
-    (Adjustment::Bloom, "Bloom", true, Some(0.5)),
-    (Adjustment::Glitch, "Glitch", true, Some(0.5)),
-    (Adjustment::Halftone, "Halftone", true, Some(0.12)),
-    (Adjustment::ChromaticAberration, "Chromatic Aberration", true, Some(1.0)),
-    (Adjustment::Liquify, "Liquify", false, None),
-    (Adjustment::Clone, "Clone", false, None),
-    (Adjustment::Plugin, spoken("Plugin"), false, None),
-];
+#[allow(non_snake_case)]
+fn ADJUSTMENTS() -> [(Adjustment, &'static str, bool, Option<f32>); 16] {
+    [
+        (Adjustment::Hsb, "Hue, Saturation, Brightness", false, None),
+        (Adjustment::ColorBalance, "Color Balance", false, None),
+        (Adjustment::Curves, "Curves", false, None),
+        (Adjustment::GradientMap, "Gradient Map", true, None),
+        (Adjustment::GaussianBlur, "Gaussian Blur", true, Some(0.6)),
+        (Adjustment::MotionBlur, "Motion Blur", true, Some(0.6)),
+        (Adjustment::PerspectiveBlur, "Perspective Blur", true, Some(0.4)),
+        (Adjustment::Noise, "Noise", true, Some(0.69)),
+        (Adjustment::Sharpen, "Sharpen", true, Some(0.4)),
+        (Adjustment::Bloom, "Bloom", true, Some(0.5)),
+        (Adjustment::Glitch, "Glitch", true, Some(0.5)),
+        (Adjustment::Halftone, "Halftone", true, Some(0.12)),
+        (Adjustment::ChromaticAberration, "Chromatic Aberration", true, Some(1.0)),
+        (Adjustment::Liquify, "Liquify", false, None),
+        (Adjustment::Clone, "Clone", false, None),
+        (Adjustment::Plugin, spoken("Plugin"), false, None),
+    ]
+}
 
 fn entry(a: Adjustment) -> (Adjustment, &'static str, bool, Option<f32>) {
-    ADJUSTMENTS.iter().copied().find(|e| e.0 == a).unwrap_or(ADJUSTMENTS[0])
+    ADJUSTMENTS().iter().copied().find(|e| e.0 == a).unwrap_or(ADJUSTMENTS()[0])
 }
 
 /// What the menu calls it.
@@ -116,8 +119,8 @@ mod tests {
     #[test]
     fn every_adjustment_is_in_the_menu_once() {
         let all: Vec<Adjustment> = adjustment_groups().into_iter().flatten().collect();
-        assert_eq!(all.len() + 1, ADJUSTMENTS.len());
-        for e in ADJUSTMENTS {
+        assert_eq!(all.len() + 1, ADJUSTMENTS().len());
+        for e in ADJUSTMENTS() {
             let times = usize::from(e.0 != Adjustment::Plugin);
             assert_eq!(all.iter().filter(|&&a| a == e.0).count(), times, "{:?}", e.0);
         }

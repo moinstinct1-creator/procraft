@@ -14,9 +14,12 @@ use crate::{CanvasSession, State};
 const CROP_SHRINK_SECONDS: f32 = 0.3;
 
 /// What the apps tell when the GPU's device is lost (see [`CanvasSession::take_failure`]).
-const LOST_SAID: &str = spoken(
-    "The graphics stopped working. Go back to the gallery and open the artwork again: it comes back as last saved.",
-);
+#[allow(non_snake_case)]
+fn LOST_SAID() -> &'static str {
+    spoken(
+        "The graphics stopped working. Go back to the gallery and open the artwork again: it comes back as last saved.",
+    )
+}
 
 /// What the apps tell when a smudge stroke couldn't be begun, or couldn't go on.
 #[allow(non_snake_case)]
@@ -27,7 +30,7 @@ fn SMUDGE_SAID() -> &'static str {
 /// What the apps tell when a crop couldn't be made.
 fn crop_failure_said(e: &procraft_gpu::GpuError) -> String {
     match e {
-        procraft_gpu::GpuError::Lost => LOST_SAID,
+        procraft_gpu::GpuError::Lost => LOST_SAID(),
         _ => spoken("The canvas couldn't be cropped, most likely for lack of graphics memory. Nothing was changed."),
     }
     .to_owned()
@@ -222,7 +225,7 @@ impl CanvasSession {
         }
         if st.gpu.as_ref().is_some_and(Gpu::is_lost) && !std::mem::replace(&mut st.crop_edit.lost_told, true) {
             st.crop_edit.failure = None;
-            return Some(LOST_SAID.to_owned());
+            return Some(LOST_SAID().to_owned());
         }
         let refused = st.canvas.as_deref_mut().is_some_and(Canvas::take_smudge_refused);
         let failed = st.crop_edit.failure.take().or_else(|| refused.then(|| SMUDGE_SAID().to_owned()));

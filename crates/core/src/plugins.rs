@@ -25,12 +25,15 @@ struct Moved {
     name: &'static str,
 }
 
-const MOVED: &[Moved] = &[
-    Moved { key: "eyedropper_layer", starts: 0.0, name: spoken("Eyedropper picks from layer") },
-    Moved { key: "interface_size", starts: 1.0, name: spoken("Interface size") },
-    Moved { key: "paste_into_mask", starts: 0.0, name: spoken("Paste into masks") },
-    Moved { key: "fill_gap", starts: 0.0, name: spoken("ColorDrop gap closing") },
-];
+#[allow(non_snake_case)]
+fn MOVED() -> [Moved; 4] {
+    [
+        Moved { key: "eyedropper_layer", starts: 0.0, name: spoken("Eyedropper picks from layer") },
+        Moved { key: "interface_size", starts: 1.0, name: spoken("Interface size") },
+        Moved { key: "paste_into_mask", starts: 0.0, name: spoken("Paste into masks") },
+        Moved { key: "fill_gap", starts: 0.0, name: spoken("ColorDrop gap closing") },
+    ]
+}
 
 impl Moved {
     /// Whether a value kept as `value` is one someone changed.
@@ -46,12 +49,12 @@ impl Moved {
 
 /// Whether `key` is a setting the app used to have.
 pub(crate) fn moved(key: &str) -> bool {
-    MOVED.iter().any(|moved| moved.key == key)
+    MOVED().iter().any(|moved| moved.key == key)
 }
 
 /// Whether `value`, kept under `key`, is a setting the app used to have that someone changed.
 fn moved_and_changed(key: &str, value: &str) -> bool {
-    MOVED.iter().any(|moved| moved.key == key && moved.changed(value))
+    MOVED().iter().any(|moved| moved.key == key && moved.changed(value))
 }
 
 /// Why a filter the app ended on, or that stopped the GPU, is off.
@@ -2053,7 +2056,8 @@ impl Plugins {
             return None;
         }
         let mut told = plugin_file::read_told(store);
-        let untold = MOVED.iter().filter(|moved| {
+        let moved_settings = MOVED();
+        let untold = moved_settings.iter().filter(|moved| {
             let changed = list.moved.iter().any(|(key, value)| key == moved.key && moved.changed(value));
             changed && !told.iter().any(|key| key == moved.key)
         });

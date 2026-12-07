@@ -39,8 +39,10 @@ pub(crate) const PACKAGE_EXTENSION: &str = "procraft";
 /// the app also reads.
 const BROUGHT_EXTENSIONS: [&str; 2] = [PACKAGE_EXTENSION, procraft_engine::native::EXTENSION];
 /// What the apps say, once, when a plugin's folder can't be reached, until it can be again.
-pub const FOLDER_UNREACHABLE: &str =
-    spoken("A plugin's folder can't be reached. Pick the folder again on the plugin's card to keep using it.");
+#[allow(non_snake_case)]
+pub fn FOLDER_UNREACHABLE() -> &'static str {
+    spoken("A plugin's folder can't be reached. Pick the folder again on the plugin's card to keep using it.")
+}
 /// What a copy brought in beside an artwork changed on both sides is named after it with.
 const COPY_NAMED: &str = "from folder";
 /// What a time-lapse video put there is named after its artwork with.
@@ -463,7 +465,7 @@ impl Folders {
         log::warn!("a plugin's folder: {why}");
         let mut told = locked(&self.told);
         if !std::mem::replace(&mut told.told, true) {
-            told.untold = Some(FOLDER_UNREACHABLE.to_owned());
+            told.untold = Some(FOLDER_UNREACHABLE().to_owned());
         }
     }
 
