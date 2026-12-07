@@ -182,7 +182,9 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
                         // the phone's frame: the part of the canvas the screen shows now, as its share
                         // of the artwork, put at that same share of what the window shows, so the
                         // canvas and a picture imported both say where he is
-                        if (w.mode != CanvasViewModel.ReferenceMode.MODEL) {
+                        // (a model's texture shown flat counts: the window's picture is then what
+                        // the screen shows, so the frame is exact there too)
+                        if (w.mode != CanvasViewModel.ReferenceMode.MODEL || vm.modelFlat) {
                             val (canvasWidth, canvasHeight) = vm.canvasSize()
                             val screenWidth = with(density) { config.screenWidthDp.dp.toPx() }
                             val screenHeight = with(density) { config.screenHeightDp.dp.toPx() }
