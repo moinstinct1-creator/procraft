@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,8 +47,9 @@ private val CompanionHeight = 89.dp
 private val CompanionFill = Color(0xE6404040)
 private val CompanionInk = Color(0xFFBEBEBE)
 private val CompanionGrab = Color(0xFF8A8A8A)
-private val CompanionButtonWidth = 80.dp
 private val CompanionButtonGap = 4.dp
+/** Room the bar keeps clear of the screen's own edges. */
+private val CompanionMargin = 8.dp
 
 /** Where the bar sits at first: its middle across the screen and this far down it. */
 private const val COMPANION_START_Y = 0.54f
@@ -55,46 +57,65 @@ private const val COMPANION_START_Y = 0.54f
 /**
  * The single touch gestures companion: a floating bar standing in for gestures that need more
  * than one finger. Undo, redo, Zoom and Move (while one is on, a finger dragged on the canvas zooms
- * or moves it), and Fit Canvas. Dragged by its top edge.
+ * or moves it), and Fit Canvas; the x at its end puts it away (the same setting as Preferences').
+ * Dragged by its top edge, and never wider than the screen it floats on.
  */
 @Composable
 fun BoxScope.TouchCompanion(vm: CanvasViewModel) {
     if (!vm.singleTouchCompanion) return
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = LocalDensity.current
-        val (w, h) = with(density) { CompanionWidth.toPx() to CompanionHeight.toPx() }
+        // a phone is narrower than the bar was made for: it takes the screen it has, less its edges
+        val width = minOf(CompanionWidth, (maxWidth - CompanionMargin * 2).coerceAtLeast(120.dp))
+        val (w, h) = with(density) { width.toPx() to CompanionHeight.toPx() }
         val (sw, sh) = with(density) { maxWidth.toPx() to maxHeight.toPx() }
-        var at by remember { mutableStateOf(Offset((sw - w) / 2f, sh * COMPANION_START_Y - h / 2f)) }
+        var at by remember(width) {
+            mutableStateOf(Offset(((sw - w) / 2f).coerceAtLeast(0f), sh * COMPANION_START_Y - h / 2f))
+        }
         Column(
-            Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }.size(CompanionWidth, CompanionHeight)
+            Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }.size(width, CompanionHeight)
                 .shadow(16.dp, RoundedCornerShape(30.dp)).clip(RoundedCornerShape(30.dp)).background(CompanionFill),
         ) {
             // the grab line, and the strip it sits in, drags the bar about, kept on the screen
             Box(
-                Modifier.fillMaxWidth().height(24.dp).pointerInput(sw, sh) {
+                Modifier.fillMaxWidth().height(24.dp).pointerInput(sw, sh, w, h) {
                     detectDragGestures { change, amount ->
                         change.consume()
-                        at = Offset((at.x + amount.x).coerceIn(0f, sw - w), (at.y + amount.y).coerceIn(0f, sh - h))
+                        at = Offset(
+                            (at.x + amount.x).coerceIn(0f, (sw - w).coerceAtLeast(0f)),
+                            (at.y + amount.y).coerceIn(0f, (sh - h).coerceAtLeast(0f)),
+                        )
                     }
                 },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(Modifier.size(40.dp, 5.dp).clip(CircleShape).background(CompanionGrab))
             }
-            Row(Modifier.padding(start = 8.dp)) {
-                CompanionButton(PcIcons.Undo, "Undo", false, 30.dp) { vm.undo() }
+            Row(
+                Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CompanionButton(Modifier.weight(1f), PcIcons.Undo, "Undo", false, 30.dp) { vm.undo() }
                 Spacer(Modifier.width(CompanionButtonGap))
-                CompanionButton(PcIcons.Redo, "Redo", false, 30.dp) { vm.redo() }
+                CompanionButton(Modifier.weight(1f), PcIcons.Redo, "Redo", false, 30.dp) { vm.redo() }
                 Spacer(Modifier.width(CompanionButtonGap))
-                CompanionButton(PcIcons.Zoom, "Zoom", vm.companionMode == CanvasViewModel.CompanionMode.ZOOM, 22.dp) {
+                CompanionButton(Modifier.weight(1f), PcIcons.Zoom, "Zoom", vm.companionMode == CanvasViewModel.CompanionMode.ZOOM, 22.dp) {
                     vm.toggleCompanionMode(CanvasViewModel.CompanionMode.ZOOM)
                 }
                 Spacer(Modifier.width(CompanionButtonGap))
-                CompanionButton(PcIcons.MoveCanvas, t("Move"), vm.companionMode == CanvasViewModel.CompanionMode.MOVE, 22.dp) {
+                CompanionButton(Modifier.weight(1f), PcIcons.MoveCanvas, t("Move"), vm.companionMode == CanvasViewModel.CompanionMode.MOVE, 22.dp) {
                     vm.toggleCompanionMode(CanvasViewModel.CompanionMode.MOVE)
                 }
                 Spacer(Modifier.width(CompanionButtonGap))
-                CompanionButton(PcIcons.FitCanvas, t("Fit Canvas"), false, 22.dp) { vm.settleToFit() }
+                CompanionButton(Modifier.weight(1f), PcIcons.FitCanvas, t("Fit Canvas"), false, 22.dp) { vm.settleToFit() }
+                Spacer(Modifier.width(CompanionButtonGap))
+                // the way out of the bar, without going to Preferences
+                Box(
+                    Modifier.size(34.dp, 50.dp).clip(RoundedCornerShape(10.dp)).clickable { vm.changeSingleTouchCompanion(false) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(PcIcons.Cross, contentDescription = t("Put the single touch bar away"), tint = CompanionInk, modifier = Modifier.size(15.dp))
+                }
             }
         }
     }
@@ -102,14 +123,14 @@ fun BoxScope.TouchCompanion(vm: CanvasViewModel) {
 
 /** A button of the bar: its icon (blue while its mode is on) over its name. */
 @Composable
-private fun CompanionButton(icon: ImageVector, label: String, on: Boolean, iconSize: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+private fun CompanionButton(modifier: Modifier, icon: ImageVector, label: String, on: Boolean, iconSize: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     Column(
-        Modifier.size(CompanionButtonWidth, 50.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick),
+        modifier.height(50.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.height(30.dp), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, tint = if (on) Pc.Accent else CompanionInk, modifier = Modifier.size(iconSize))
         }
-        Text(label, color = CompanionInk, fontSize = 13.sp, maxLines = 1)
+        Text(label, color = CompanionInk, fontSize = 13.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
 }

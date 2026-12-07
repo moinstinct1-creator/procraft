@@ -2571,6 +2571,15 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         companionMode = if (companionMode == m) CompanionMode.NONE else m
     }
 
+    /** The single touch bar put away from the canvas itself: the same setting as Preferences' switch. */
+    fun changeSingleTouchCompanion(on: Boolean) {
+        if (singleTouchCompanion == on) return
+        feedback()
+        singleTouchCompanion = on
+        if (!on) companionMode = CompanionMode.NONE
+        interfacePrefs.edit().putBoolean(SINGLE_TOUCH_COMPANION, on).apply()
+    }
+
     fun readAppSettings() {
         colorNames = interfacePrefs.getBoolean(COLOR_NAMES, false)
         feedbackSounds = interfacePrefs.getBoolean(FEEDBACK_SOUNDS, false)
