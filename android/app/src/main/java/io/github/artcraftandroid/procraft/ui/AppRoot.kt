@@ -159,6 +159,10 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
             }
             // the bars fade out as the interface hides, and back
             val barsShown = androidx.compose.animation.core.animateFloatAsState(if (vm.barsHidden) 0f else 1f, Motion.bars(), label = "bars").value
+            // the brush sliders put away (Hide sliders): the side bar goes off its side with them, so
+            // nothing of it, its glass or its tracks is left on the screen
+            val slidersShown = androidx.compose.animation.core.animateFloatAsState(if (vm.brushSlidersShown) 1f else 0f, Motion.bars(), label = "sliders").value
+            val sideShown = barsShown * slidersShown
             // with the interface hidden, a button in the top left brings it back
             if (barsShown < 1f) {
                 Box(
@@ -180,7 +184,9 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                 // the top bar slides up off the screen and the side bar out to its side as they fade
                 val fade = Modifier.graphicsLayer { alpha = barsShown }
                 val up = Modifier.graphicsLayer { translationY = -size.height * (1f - barsShown) }
-                val aside = Modifier.graphicsLayer { translationX = size.width * (1f - barsShown) * if (vm.rightHanded) 1f else -1f }
+                val aside = Modifier.graphicsLayer { translationX = size.width * (1f - sideShown) * if (vm.rightHanded) 1f else -1f }
+                // (the side bar's own fade, so that hiding the sliders takes it off the screen too)
+                val sideFade = Modifier.graphicsLayer { alpha = sideShown }
                 // the top bar and the side bar each at the size a plugin may give them
                 // the top bar's halves, where they always are, told to Edit layout to move them from
                 val barK = Pc.partScale(io.github.artcraftandroid.procraft.core.InterfacePart.TOP_BAR)
@@ -270,7 +276,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                     }
                 }
                 androidx.compose.animation.AnimatedVisibility(
-                    vm.showSideBar && !sideGone && !vm.transforming && !vm.selecting && !vm.guideEditing && !vm.lightingStudioOpen && vm.cropRect == null && vm.textInfo == null &&
+                    vm.showSideBar && sideShown > 0f && !sideGone && !vm.transforming && !vm.selecting && !vm.guideEditing && !vm.lightingStudioOpen && vm.cropRect == null && vm.textInfo == null &&
                         vm.opacityLayer == null &&
                         (vm.adjustment == null || vm.adjustPencil),
                     if (sideMoved != null) {
@@ -305,12 +311,12 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                         SideBar(
                             vm,
                             // (a press on its glass never the canvas's, wherever it is and however it is turned)
-                            Modifier.then(aside).then(fade).keepsItsTouches()
+                            Modifier.then(aside).then(sideFade).keepsItsTouches()
                                 .onGloballyPositioned {
                                     val b = it.boundsInRoot().translate(-keptClear.corner)
                                     vm.sideBarBounds = b
                                     // back where it always is (Reset): its handle follows as it lands there
-                                    if (sideMoved == null && sideSlide == 0f && barsShown >= 1f && sideStretch.value == 0f) {
+                                    if (sideMoved == null && sideSlide == 0f && sideShown >= 1f && sideStretch.value == 0f) {
                                         val d = rootDensity
                                         vm.tellBar(maxWidth.value, maxHeight.value, io.github.artcraftandroid.procraft.core.LayoutBar.SIDE_BAR, io.github.artcraftandroid.procraft.core.BarPlace(b.left / d, b.top / d, true), b.height / d, b.width / d)
                                     }
@@ -322,7 +328,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                             // standing against a side Edit layout took it to: mirrored to that side
                             right = sideMoved?.takeIf { it.vertical }?.let { vm.barTouching(io.github.artcraftandroid.procraft.core.LayoutBar.SIDE_BAR)?.right } ?: vm.rightHanded,
                             trackHeight = sideBar.track.dp,
-                            shown = barsShown,
+                            shown = sideShown,
                             stretch = sideStretch.value.dp,
                             // moved: square only on its sides against the window's edges (its own, lying down)
                             edges = sideMoved?.let { at ->

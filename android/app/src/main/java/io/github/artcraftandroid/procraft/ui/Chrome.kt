@@ -334,7 +334,8 @@ fun SideBar(
     // shorter tracks bring what is under each up with them
     val shorter = Pc.SliderHeight - trackHeight
     val opacityTop = OpacityTrackTop - shorter
-    val sliders = vm.brushSlidersShown
+    // (put away, the bar slides out whole rather than shrinking to its buttons on the way)
+    val sliders = vm.brushSlidersShown || shown < 1f
     // its glass slides out with it as the interface hides, its screen side's corners off the screen
     val aside = with(androidx.compose.ui.platform.LocalDensity.current) { Pc.SideBarWidth.toPx() } * (1f - shown) * if (right) 1f else -1f
     val moved = Offset(aside, 0f)
