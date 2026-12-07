@@ -125,6 +125,15 @@ private val Groups: List<Pair<String, List<Setting>>> get() = listOf(
     ),
     "Display" to listOf(
         Toggle(
+            CanvasViewModel.HIDE_TOP_BAR, t("Hide the Top Bar"),
+            t("The top bar stays out of the way while you draw, leaving its room to the artwork. The side bar and the rest of the interface stay."),
+            false,
+        ),
+        Choice(
+            CanvasViewModel.CRISP_ZOOM, t("Crisp Pixels From"),
+            CanvasViewModel.CRISP_ZOOMS.map { if (it == 0) t("Never") else "$it%" }, CanvasViewModel.CRISP_ZOOMS.indexOf(300),
+        ),
+        Toggle(
             CanvasViewModel.WIDE_COLOR, t("Wide Color"),
             t("Display P3 canvases show their brightest colors. Turn off if the bars blur or colors look dull on this screen."),
             wideColorByDefault(),

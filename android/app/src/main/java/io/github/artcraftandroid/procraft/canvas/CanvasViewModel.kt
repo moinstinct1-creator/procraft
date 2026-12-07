@@ -2529,6 +2529,19 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     var fitInside = interfacePrefs.getBoolean(FIT_INSIDE, false)
         private set
 
+    /** The top bar is put away while drawing, leaving its room to the artwork; the side bar stays. */
+    var topBarHidden by mutableStateOf(interfacePrefs.getBoolean(HIDE_TOP_BAR, false))
+        private set
+
+    /** The top bar put away or brought back: the canvas's own button and Preferences' switch are one setting. */
+    fun changeTopBarHidden(on: Boolean) {
+        if (topBarHidden == on) return
+        feedback()
+        topBarHidden = on
+        interfacePrefs.edit().putBoolean(HIDE_TOP_BAR, on).apply()
+        applyFitInsets()
+    }
+
     /** New artworks don't record their time-lapse. */
     var timeLapseDisabled = interfacePrefs.getBoolean(NO_TIME_LAPSE, false)
         private set
@@ -2566,6 +2579,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         if (!singleTouchCompanion) companionMode = CompanionMode.NONE
         orientationMemory = interfacePrefs.getBoolean(ORIENTATION_MEMORY, true)
         fitInside = interfacePrefs.getBoolean(FIT_INSIDE, false)
+        topBarHidden = interfacePrefs.getBoolean(HIDE_TOP_BAR, false)
         timeLapseDisabled = interfacePrefs.getBoolean(NO_TIME_LAPSE, false)
         session?.let(::applyAppSettings)
         applyFitInsets()
@@ -2576,6 +2590,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         s.setOrientationMemory(orientationMemory)
         s.setSimplifiedUndos(interfacePrefs.getBoolean(SIMPLIFIED_UNDOS, true))
         s.setSpeedDistance(interfacePrefs.getFloat(SPEED_DISTANCE, 1f))
+        // the zoom the canvas stops smoothing its pixels at, in percent (never, at 0)
+        s.setCrispZoom(CRISP_ZOOMS.getOrElse(interfacePrefs.getInt(CRISP_ZOOM, CRISP_ZOOMS.indexOf(300))) { 300 }.toFloat())
         s.setWideColour(wideColorAllowed())
         refreshWideColor(s)
     }
@@ -2602,7 +2618,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         }
         val atEdge = barMoved(io.github.artcraftandroid.procraft.core.LayoutBar.SIDE_BAR) == null
         val side = if (showSideBar && atEdge) (io.github.artcraftandroid.procraft.ui.Pc.sideBarShown.value + io.github.artcraftandroid.procraft.ui.Pc.PopoverGap.value) * density else 0f
-        s.setFitInsets(if (rightHanded) 0f else side, io.github.artcraftandroid.procraft.ui.Pc.barShown.value * density, if (rightHanded) side else 0f, 0f)
+        // the top bar put away, a fitted canvas keeps that room too
+        val top = if (topBarHidden) 0f else io.github.artcraftandroid.procraft.ui.Pc.barShown.value * density
+        s.setFitInsets(if (rightHanded) 0f else side, top, if (rightHanded) side else 0f, 0f)
     }
 
     /** A new artwork just started: without time-lapse if it is turned off. */
@@ -10403,8 +10421,20 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         const val COLOR_HISTORY_SHOWN = "color_history_shown"
         const val ORIENTATION_MEMORY = "orientation_memory"
         const val FIT_INSIDE = "fit_inside"
+
+        /** The top bar put away, so the drawing has its room: the side bar and the rest stay. */
+        const val HIDE_TOP_BAR = "hide_top_bar"
         const val NO_TIME_LAPSE = "no_time_lapse"
         const val SIMPLIFIED_UNDOS = "simplified_undos"
+
+        /**
+         * From what zoom the canvas shows each of its pixels as a square of its own colour rather
+         * than smoothing between them: an index into [CRISP_ZOOMS].
+         */
+        const val CRISP_ZOOM = "crisp_zoom"
+
+        /** The crisp-pixel thresholds Preferences offer, in percent: 0 never shows them crisp. */
+        val CRISP_ZOOMS = listOf(0, 100, 150, 200, 250, 300, 400, 500, 600, 700, 800)
 
         /** The picture of the canvas the gallery zooms out of, at most this many pixels on a side. */
         const val CLOSING_PICTURE_SIDE = 768

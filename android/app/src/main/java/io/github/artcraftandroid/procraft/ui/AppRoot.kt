@@ -199,11 +199,12 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                     halfSlides.any { it > 0f }
                 val rootDensity = androidx.compose.ui.platform.LocalDensity.current.density
                 PartScaled(io.github.artcraftandroid.procraft.core.InterfacePart.TOP_BAR) {
-                    if (!halvesMoved) {
+                    // put away in Preferences (Hide the Top Bar): no top bar, while the side bar stays
+                    if (!halvesMoved && !vm.topBarHidden) {
                         val height = with(androidx.compose.ui.platform.LocalDensity.current) { Pc.BarHeight.toPx() }
                         val topGlass = BarGlass(barsShown, androidx.compose.ui.geometry.Offset(0f, -height * (1f - barsShown)))
                         TopBar(vm, Modifier.align(Alignment.TopCenter).then(rememberFrost(0.dp, topGlass)).then(up).then(fade))
-                    } else {
+                    } else if (!vm.topBarHidden) {
                         // moved by Edit layout: each half on glass of its own where it was left
                         for ((bar, left) in listOf(io.github.artcraftandroid.procraft.core.LayoutBar.TOP_LEFT to true, io.github.artcraftandroid.procraft.core.LayoutBar.TOP_RIGHT to false)) {
                             val at = vm.barShown(bar) ?: continue

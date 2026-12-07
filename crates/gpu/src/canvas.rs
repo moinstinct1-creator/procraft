@@ -1518,6 +1518,13 @@ impl DisplayUniform {
         }
         self
     }
+
+    /// Reading the canvas between its pixels through a Catmull-Rom filter rather than a bilinear
+    /// one (`sharp`): what the smoothed zoom shows, for pixels that keep their edges.
+    fn sharper(mut self, sharp: bool) -> DisplayUniform {
+        self.edge[3] = if sharp { 1.0 } else { 0.0 };
+        self
+    }
 }
 
 /// The most points a veil's hole has (see [`Canvas::veil_hole`]).
@@ -11566,6 +11573,8 @@ impl Canvas {
         let to_clip = Affine { a: 2.0 / w, b: 0.0, c: 0.0, d: -2.0 / h, e: -1.0, f: 1.0 };
         let unit_to_canvas = Affine { a: self.width as f32, b: 0.0, c: 0.0, d: self.height as f32, e: 0.0, f: 0.0 };
         let m = unit_to_canvas.then(target.to_screen).then(to_clip);
+        // a little short of the mark still counts, for a zoom that lands just under it
+        let crisp = target.to_screen.scale_factor() >= target.crisp_from * 0.999;
         let offset = uniforms.push(
             &DisplayUniform::new(
                 [m.a, m.b, m.c, m.d],
@@ -11574,7 +11583,9 @@ impl Canvas {
                 target.lut.is_some(),
             )
             .looking(target.look)
-            .smoothed(&m, (w, h)),
+            .smoothed(&m, (w, h))
+            // smoothed between its pixels, sharper than a bilinear read of them
+            .sharper(!crisp),
         );
         let surround = target.surround.map(|c| if srgb { srgb_to_linear(c) } else { c });
         let clear =
@@ -11630,8 +11641,6 @@ impl Canvas {
             pass.draw(0..3, 0..1);
         }
         pass.set_pipeline(pipeline);
-        // a little short of the mark still counts, for a zoom that lands just under it
-        let crisp = target.to_screen.scale_factor() >= target.crisp_from * 0.999;
         // what it shows: the composite, or while traced what the screen shows of it
         let (smooth_bind, crisp_bind) = match self.trace.as_ref().filter(|_| target.traced) {
             Some(t) => (&t.display_bind, &t.crisp_bind),

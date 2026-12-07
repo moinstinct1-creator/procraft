@@ -66,12 +66,17 @@ private val CloseInk get() = if (Pc.light) Color(0xFF595959) else Color(0xFFA5A5
 private val SegmentTrack get() = if (Pc.light) Color(0xFFD7D7D7) else Color(0x17FFFFFF)
 private val ImportFill get() = if (Pc.light) Color(0xFFD7D7D7) else Color(0xFF4D4D4D)
 private val Muted get() = if (Pc.light) Color(0xFF3B3B3B) else Color(0xFFAAAAAA)
-private val TopBarHeight = 64.dp
+// the bars over the picture: as thin as their buttons allow, so the picture has the room
+private val TopBarHeight = 30.dp
 private val BottomBarHeight = 45.dp
 private val ReferenceCorner = 24.dp
-private val HandleSide = 60.dp
-/** How far down from the window's top a drag moves it, the bars shown or not. */
-private val GrabHeight = 16.dp
+/** The room the size handles' touches have, around the window's bottom corners. */
+private val HandleSide = 76.dp
+/** The grip at the window's top left: a drag there moves it, the bars shown or not. */
+private val GrabWidth = 76.dp
+private val GrabHeight = 24.dp
+/** The window's bottom edge, a drag there sizing it. */
+private val SizeEdge = 22.dp
 
 /** How many pixels a picture's longer side has as the bars' glass: drawn back up, that's its blur. */
 private const val GlassSide = 24
@@ -175,6 +180,40 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
                             dstSize = IntSize(r[2].roundToInt(), r[3].roundToInt()),
                             filterQuality = if (crisp) androidx.compose.ui.graphics.FilterQuality.None else androidx.compose.ui.graphics.FilterQuality.Low,
                         )
+                        // the phone's frame: the part of the canvas the screen shows now, as its share
+                        // of the artwork, put at that same share of what the window shows, so the
+                        // canvas and a picture imported both say where he is
+                        // (a model's texture shown flat counts: the window's picture is then what
+                        // the screen shows, so the frame is exact there too)
+                        if (w.mode != CanvasViewModel.ReferenceMode.MODEL || vm.modelFlat) {
+                            val (canvasWidth, canvasHeight) = vm.canvasSize()
+                            val screenWidth = with(density) { config.screenWidthDp.dp.toPx() }
+                            val screenHeight = with(density) { config.screenHeightDp.dp.toPx() }
+                            val onScreen = listOf(Offset(0f, 0f), Offset(screenWidth, 0f), Offset(screenWidth, screenHeight), Offset(0f, screenHeight))
+                                .map { vm.windowToCanvas(it) }
+                            if (canvasWidth > 0 && canvasHeight > 0 && onScreen.none { it == null }) {
+                                fun inWindow(p: Offset) = Offset(
+                                    r[0] + p.x / canvasWidth * r[2],
+                                    r[1] + p.y / canvasHeight * r[3],
+                                )
+                                val corners = onScreen.map { inWindow(it!!) }
+                                val frame = androidx.compose.ui.graphics.Path().apply {
+                                    moveTo(corners[0].x, corners[0].y)
+                                    for (i in 1..3) lineTo(corners[i].x, corners[i].y)
+                                    close()
+                                }
+                                // zoomed right in, the frame is small on a big picture: filled so it
+                                // reads, and drawn thinner so it stays a frame and not a blob
+                                val across = minOf(
+                                    corners.maxOf { it.x } - corners.minOf { it.x },
+                                    corners.maxOf { it.y } - corners.minOf { it.y },
+                                )
+                                val small = across < 16.dp.toPx()
+                                if (small) drawPath(frame, Color(0x3DFFFFFF))
+                                drawPath(frame, Color(0x66000000), style = androidx.compose.ui.graphics.drawscope.Stroke((if (small) 3.dp else 4.dp).toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                                drawPath(frame, Color(0xF2FFFFFF), style = androidx.compose.ui.graphics.drawscope.Stroke((if (small) 1.dp else 2.dp).toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                            }
+                        }
                     }
                 }
                 when (w.mode) {
@@ -208,27 +247,27 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
             }.background(BarFill)
             val (topSlide, bottomSlide) = with(density) { -TopBarHeight.toPx() * (1f - barsShown) to (BottomBarHeight.toPx() + 1f) * (1f - barsShown) }
             Box(Modifier.offset { IntOffset(0, topSlide.roundToInt()) }.fillMaxWidth().height(TopBarHeight).clipToBounds().overPicture(topSlide).ownTouches()) {
-                Text("Reference", color = TitleInk, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.align(Alignment.TopStart).padding(start = 20.dp, top = 10.dp))
-                Row(Modifier.align(Alignment.CenterEnd).padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                // its buttons at the far end, small: the grip at the other end moves the window
+                Row(Modifier.align(Alignment.CenterEnd).padding(end = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (w.mode == CanvasViewModel.ReferenceMode.IMAGE && w.image != null) {
-                        Text("Clear", color = Pc.Accent, fontSize = 15.sp, modifier = Modifier.clickable { w.clear() }.padding(6.dp))
-                        Text("Import", color = Pc.Accent, fontSize = 15.sp, modifier = Modifier.clickable { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }.padding(6.dp))
+                        Text("Clear", color = Pc.Accent, fontSize = 12.sp, modifier = Modifier.clickable { w.clear() }.padding(5.dp))
+                        Text("Import", color = Pc.Accent, fontSize = 12.sp, modifier = Modifier.clickable { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }.padding(5.dp))
                     }
                     // another window, while a plugin lets more be open
                     if (vm.referenceWindows.size < vm.referenceWindowsAllowed) {
                         Box(
-                            Modifier.padding(end = 8.dp).size(43.dp).clip(CircleShape).background(CloseFill).border(1.dp, CloseEdge, CircleShape)
+                            Modifier.size(28.dp).clip(CircleShape).background(CloseFill).border(1.dp, CloseEdge, CircleShape)
                                 .clickable { vm.addReferenceWindow(w) },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(PcIcons.Add, contentDescription = t("Another reference window"), tint = CloseInk, modifier = Modifier.size(28.dp))
+                            Icon(PcIcons.Add, contentDescription = t("Another reference window"), tint = CloseInk, modifier = Modifier.size(18.dp))
                         }
                     }
                     Box(
-                        Modifier.size(43.dp).clip(CircleShape).background(CloseFill).border(1.dp, CloseEdge, CircleShape).clickable { vm.closeReferenceWindow(w) },
+                        Modifier.size(28.dp).clip(CircleShape).background(CloseFill).border(1.dp, CloseEdge, CircleShape).clickable { vm.closeReferenceWindow(w) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(PcIcons.Cross, contentDescription = "Close", tint = CloseInk, modifier = Modifier.size(20.dp))
+                        Icon(PcIcons.Cross, contentDescription = "Close", tint = CloseInk, modifier = Modifier.size(14.dp))
                     }
                 }
             }
@@ -256,9 +295,22 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
                     }
                 }
             }
+            // the window's bottom edge sizes it: a finger there makes it taller or shorter
+            Box(
+                Modifier.align(Alignment.BottomStart).padding(bottom = BottomBarHeight).fillMaxWidth().height(SizeEdge)
+                    .pointerInput(Unit) {
+                        detectDragGestures { change, amount ->
+                            change.consume()
+                            w.resize(0.dp, with(density) { amount.y.toDp() }, fromLeft = false)
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.size(44.dp, 4.dp).clip(CircleShape).background(GrabLine))
+            }
             // the grab line stays when the bars go, and dragging by it moves the window
             Box(
-                Modifier.fillMaxWidth().height(GrabHeight)
+                Modifier.align(Alignment.TopStart).width(GrabWidth).height(GrabHeight)
                     .pointerInput(Unit) {
                         var total = Offset.Zero
                         detectDragGestures(
@@ -275,14 +327,33 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
                         }
                     },
             ) {
-                Box(Modifier.align(Alignment.TopCenter).padding(top = 4.dp).size(40.dp, 4.dp).clip(CircleShape).background(GrabLine))
+                Box(Modifier.padding(start = 14.dp).size(44.dp, 4.dp).clip(CircleShape).background(GrabLine))
+            }
+            // the size handles, seen: two strokes at each bottom corner, on a darker one so they
+            // read on any picture, over the bars or not
+            Canvas(Modifier.fillMaxSize()) {
+                val arm = 15.dp.toPx()
+                val inset = 10.dp.toPx()
+                // the picture area's corners: above the bottom bar, and at the window's own when it goes
+                val bottom = size.height - BottomBarHeight.toPx() * barsShown - inset
+                fun mark(x: Float, dir: Float) {
+                    val path = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(x + dir * arm, bottom)
+                        lineTo(x, bottom)
+                        lineTo(x, bottom - arm)
+                    }
+                    drawPath(path, Color(0x59000000), style = androidx.compose.ui.graphics.drawscope.Stroke(4.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    drawPath(path, Color(0xE6FFFFFF), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                }
+                mark(inset, 1f)
+                mark(size.width - inset, -1f)
             }
         }
         // the size handles, unseen, centred 12 in from the window's bottom corners and 15 up
         for (left in listOf(true, false)) {
             val x = if (left) 0.dp else picture.width + margin * 2 - HandleSide
             Box(
-                Modifier.offset(x = x, y = tall - 15.dp - HandleSide / 2).size(HandleSide)
+                Modifier.offset(x = x, y = tall - BottomBarHeight * barsShown - 15.dp - HandleSide / 2).size(HandleSide)
                     .pointerInput(left) {
                         detectDragGestures { change, amount ->
                             change.consume()
