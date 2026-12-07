@@ -323,8 +323,8 @@ pub fn gesture_options(purpose: GesturePurpose) -> Vec<GestureOption> {
             ),
             own(
                 "THREE_DRAG",
-                "Three fingers for size and opacity",
-                "Three fingers dragged up and down change the brush's size, across its opacity",
+                spoken("Three fingers for size and opacity"),
+                spoken("Three fingers dragged up and down change the brush's size, across its opacity"),
                 false,
                 false,
             ),
