@@ -179,6 +179,28 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
                             dstSize = IntSize(r[2].roundToInt(), r[3].roundToInt()),
                             filterQuality = if (crisp) androidx.compose.ui.graphics.FilterQuality.None else androidx.compose.ui.graphics.FilterQuality.Low,
                         )
+                        // the phone's frame over the canvas: the part of it the screen shows now, the
+                        // canvas's own corners taken through the view and put where the picture is
+                        if (w.mode == CanvasViewModel.ReferenceMode.CANVAS) {
+                            val screenWidth = with(density) { config.screenWidthDp.dp.toPx() }
+                            val screenHeight = with(density) { config.screenHeightDp.dp.toPx() }
+                            val onScreen = listOf(Offset(0f, 0f), Offset(screenWidth, 0f), Offset(screenWidth, screenHeight), Offset(0f, screenHeight))
+                                .map { vm.windowToCanvas(it) }
+                            if (onScreen.none { it == null }) {
+                                fun inWindow(p: Offset) = Offset(r[0] + p.x * r[2] / shown.width, r[1] + p.y * r[3] / shown.height)
+                                val frame = androidx.compose.ui.graphics.Path().apply {
+                                    val first = inWindow(onScreen[0]!!)
+                                    moveTo(first.x, first.y)
+                                    for (i in 1..3) {
+                                        val next = inWindow(onScreen[i]!!)
+                                        lineTo(next.x, next.y)
+                                    }
+                                    close()
+                                }
+                                drawPath(frame, Color(0x66000000), style = androidx.compose.ui.graphics.drawscope.Stroke(4.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                                drawPath(frame, Color(0xF2FFFFFF), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                            }
+                        }
                     }
                 }
                 when (w.mode) {
@@ -299,7 +321,8 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
             Canvas(Modifier.fillMaxSize()) {
                 val arm = 15.dp.toPx()
                 val inset = 10.dp.toPx()
-                val bottom = size.height - inset
+                // the picture area's corners: above the bottom bar, and at the window's own when it goes
+                val bottom = size.height - BottomBarHeight.toPx() * barsShown - inset
                 fun mark(x: Float, dir: Float) {
                     val path = androidx.compose.ui.graphics.Path().apply {
                         moveTo(x + dir * arm, bottom)
@@ -317,7 +340,7 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
         for (left in listOf(true, false)) {
             val x = if (left) 0.dp else picture.width + margin * 2 - HandleSide
             Box(
-                Modifier.offset(x = x, y = tall - 15.dp - HandleSide / 2).size(HandleSide)
+                Modifier.offset(x = x, y = tall - BottomBarHeight * barsShown - 15.dp - HandleSide / 2).size(HandleSide)
                     .pointerInput(left) {
                         detectDragGestures { change, amount ->
                             change.consume()
