@@ -25,6 +25,7 @@ import io.github.artcraftandroid.procraft.canvas.KeysTold
 import io.github.artcraftandroid.procraft.canvas.maybePenKeys
 import io.github.artcraftandroid.procraft.canvas.penKeyButton
 import io.github.artcraftandroid.procraft.canvas.pointerKindOf
+import io.github.artcraftandroid.procraft.i18n.Lang
 import kotlinx.coroutines.launch
 import io.github.artcraftandroid.procraft.ui.AppRoot
 
@@ -83,11 +84,15 @@ class MainActivity : ComponentActivity() {
         vm.pickBrushFile = brushPickerOpener
         // made here, not inside the flow's read-only snapshot, where its setup can't write state
         val model = vm
-        // laid out left to right in every language, as the original is: a right-to-left one
-        // (Arabic, Hebrew) would otherwise mirror the bars
+        // laid out the way the language the settings keep runs: Arabic right to left, English left
+        // to right as the original is. Read before anything is drawn, so that every string the
+        // canvas makes for itself is made in the right language.
+        Lang.adopt(getSharedPreferences("interface", android.content.Context.MODE_PRIVATE))
+        // and the core says its own messages (a model it can't open, a brush's name) in it too
+        io.github.artcraftandroid.procraft.core.setInterfaceLanguage(Lang.arabic)
         setContent {
             androidx.compose.runtime.CompositionLocalProvider(
-                androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
+                androidx.compose.ui.platform.LocalLayoutDirection provides Lang.direction,
             ) { AppRoot(model) }
         }
         lifecycleScope.launch { snapshotFlow { model.projectCanvas }.collect { showProjection() } }

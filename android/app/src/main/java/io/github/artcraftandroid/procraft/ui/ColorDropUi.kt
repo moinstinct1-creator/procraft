@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel.DropBand
 import io.github.artcraftandroid.procraft.core.PressTurn
+import io.github.artcraftandroid.procraft.i18n.t
 import kotlin.math.roundToInt
 
 /**
@@ -200,7 +201,7 @@ fun DropBandUi(vm: CanvasViewModel) {
         Column(Modifier.graphicsLayer { translationY = -(1f - shown.value) * size.height }) {
             Box(Modifier.fillMaxWidth().height(32.dp).background(if (Pc.light) BandLight else BandDark), contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("ColorDrop", color = ink, fontSize = 16.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(t("ColorDrop"), color = ink, fontSize = 16.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Spacer(Modifier.width(13.dp))
                     if (what == DropBand.FILLING) {
                         // the tick ends filling
@@ -220,7 +221,7 @@ fun DropBandUi(vm: CanvasViewModel) {
                             Modifier.size(101.dp, 20.dp).clip(RoundedCornerShape(10.dp)).background(blue).press { vm.continueFilling() },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("Continue filling", color = Color.White, fontSize = 11.7.sp, maxLines = 1)
+                            Text(t("Continue filling"), color = Color.White, fontSize = 11.7.sp, maxLines = 1)
                         }
                     }
                 }

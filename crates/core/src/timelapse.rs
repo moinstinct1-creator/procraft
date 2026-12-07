@@ -25,6 +25,7 @@ use parking_lot::Mutex;
 
 use crate::layers::ThumbnailImage;
 use crate::project::{PackageTimeLapse, file_error, write_atomically};
+use crate::i18n::spoken;
 
 /// The replay's and the video's frames a second.
 pub const TIME_LAPSE_FPS: u32 = 30;
@@ -248,7 +249,7 @@ enum Problem {
 
 /// What [`TimeLapse::take_problem`] says.
 const PROBLEM_TEXT: &str =
-    "The time-lapse couldn't be kept. The disk may be full: replay and export leave out what wasn't kept.";
+    spoken("The time-lapse couldn't be kept. The disk may be full: replay and export leave out what wasn't kept.");
 
 struct State {
     /// Frames kept so far, and the last picture's hash (a picture the same as it isn't kept).

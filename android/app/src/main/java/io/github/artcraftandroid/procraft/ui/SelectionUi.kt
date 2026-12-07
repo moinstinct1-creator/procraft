@@ -53,6 +53,8 @@ import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
 import io.github.artcraftandroid.procraft.canvas.SelectionKind
 import io.github.artcraftandroid.procraft.canvas.SelectionPopup
 import io.github.artcraftandroid.procraft.canvas.toScreen
+import io.github.artcraftandroid.procraft.i18n.t
+import io.github.artcraftandroid.procraft.i18n.tracking
 import kotlin.math.roundToInt
 
 /** The selection toolbar's buttons with room for all of it (landscape), its widest icon, and its ways' pill. */
@@ -100,15 +102,15 @@ fun SelectionToolbar(vm: CanvasViewModel, screenWidth: Dp, modifier: Modifier = 
         ToolbarButton(PcIcons.SelectRemove, "Remove", active = removable && vm.selectionRemoves, enabled = removable, width = w, iconSize = 44.dp) { vm.chooseSelectionRemoves(true) }
         ToolbarButton(PcIcons.Invert, "Invert", enabled = has, width = w, iconSize = 44.dp) { vm.invertSelection() }
         ToolbarButton(PcIcons.SelectCopyPaste, "Copy & Paste", enabled = has || drawing, width = w, iconSize = 44.dp, labelSize = long) { vm.copySelectionToLayer() }
-        ToolbarButton(PcIcons.Feather, "Feather", active = vm.selectionPopup == SelectionPopup.FEATHER, enabled = has || drawing, width = w, iconSize = 44.dp) {
+        ToolbarButton(PcIcons.Feather, t("Feather"), active = vm.selectionPopup == SelectionPopup.FEATHER, enabled = has || drawing, width = w, iconSize = 44.dp) {
             vm.openSelectionPopup(SelectionPopup.FEATHER)
         }
-        ToolbarButton(PcIcons.SaveLoad, "Save & Load", active = vm.selectionPopup == SelectionPopup.SAVED, enabled = has || drawing, width = w, iconSize = 44.dp, labelSize = long) {
+        ToolbarButton(PcIcons.SaveLoad, t("Save & Load"), active = vm.selectionPopup == SelectionPopup.SAVED, enabled = has || drawing, width = w, iconSize = 44.dp, labelSize = long) {
             vm.openSelectionPopup(SelectionPopup.SAVED)
         }
-        ToolbarButton(PcIcons.ColorFill, "Color Fill", active = vm.colorFill, width = w, iconSize = 37.dp) { vm.toggleColorFill() }
+        ToolbarButton(PcIcons.ColorFill, t("Color Fill"), active = vm.colorFill, width = w, iconSize = 37.dp) { vm.toggleColorFill() }
         // on a model: a selection reaches every surface under it
-        if (vm.modelOpen) ToolbarButton(PcIcons.XRay, "X-Ray", active = vm.selectionXRay, width = w, iconSize = 44.dp) { vm.toggleSelectionXRay() }
+        if (vm.modelOpen) ToolbarButton(PcIcons.XRay, t("X-Ray"), active = vm.selectionXRay, width = w, iconSize = 44.dp) { vm.toggleSelectionXRay() }
         ToolbarButton(PcIcons.ClearSelection, "Clear", enabled = has || drawing, width = w, iconSize = 44.dp) { vm.clearSelection() }
     }
 }
@@ -141,9 +143,9 @@ fun SelectionPopover(vm: CanvasViewModel, screenWidth: Dp, screenHeight: Dp) {
 @Composable
 private fun SavedSelections(vm: CanvasViewModel) {
     Row(Modifier.fillMaxWidth().height(40.dp).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Selections", color = MenuText, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.015).em, maxLines = 1, modifier = Modifier.weight(1f))
+        Text(t("Selections"), color = MenuText, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = tracking(-0.015).em, maxLines = 1, modifier = Modifier.weight(1f))
         Box(Modifier.size(40.dp, 36.dp).tap { vm.saveSelection() }, contentAlignment = Alignment.Center) {
-            Icon(PcIcons.Add, contentDescription = "Save new selection", tint = MenuText, modifier = Modifier.requiredSize(40.dp))
+            Icon(PcIcons.Add, contentDescription = t("Save new selection"), tint = MenuText, modifier = Modifier.requiredSize(40.dp))
         }
     }
     Spacer(Modifier.height(8.dp))

@@ -387,7 +387,7 @@ fn trouble_notice(label: &str, why: crate::plugin_brushes::ImportTrouble, pack: 
     let (title, happened) = match why {
         ImportTrouble::TooBig => (
             format!("{} too big for {label}", if pack { "Pack" } else { "File" }),
-            format!("This {what} is too big for {label} on this device."),
+            crate::i18n::too_big(&what, &label),
         ),
         ImportTrouble::TooSlow => {
             (format!("{label} took too long"), format!("{label} took too long with this {what}."))

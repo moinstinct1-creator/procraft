@@ -14,6 +14,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::plugin_run::{self, Hook, MODULE, MOST_MODULE};
+use crate::i18n::spoken;
 use crate::plugins::{
     self, PluginBrushControl, PluginControl, PluginFile, PluginFileKind, PluginFolder, PluginPart, PluginSlider,
     PluginSwitch, PluginTexture,
@@ -130,22 +131,22 @@ pub(crate) enum Refusal {
 impl Refusal {
     pub(crate) fn text(self) -> &'static str {
         match self {
-            Refusal::NotAPlugin => "This isn't a ProCraft plugin.",
-            Refusal::TooBig => "This plugin is too big to import.",
-            Refusal::Unsafe => "This plugin file isn't safe to open.",
-            Refusal::Mismatch => "This plugin's files don't match its list.",
-            Refusal::Damaged => "This plugin file is damaged.",
-            Refusal::Described => "This plugin describes itself wrongly.",
-            Refusal::Permissions => "This plugin asks for permissions ProCraft doesn't give.",
-            Refusal::Code => "This plugin's code can't run in ProCraft.",
-            Refusal::FilterCode => "This filter's code can't run in ProCraft.",
-            Refusal::Newer => "This plugin needs a newer ProCraft.",
-            Refusal::OtherApp => "This plugin isn't for ProCraft.",
-            Refusal::NewerInstalled => "A newer version of this plugin is already imported.",
-            Refusal::Clash => "Another plugin already holds a setting this one needs.",
-            Refusal::Replaced => "A plugin already here takes this one's place.",
-            Refusal::NotKept => "This plugin couldn't be saved.",
-            Refusal::Brushes => "This plugin's brushes can't be read.",
+            Refusal::NotAPlugin => spoken("This isn't a ProCraft plugin."),
+            Refusal::TooBig => spoken("This plugin is too big to import."),
+            Refusal::Unsafe => spoken("This plugin file isn't safe to open."),
+            Refusal::Mismatch => spoken("This plugin's files don't match its list."),
+            Refusal::Damaged => spoken("This plugin file is damaged."),
+            Refusal::Described => spoken("This plugin describes itself wrongly."),
+            Refusal::Permissions => spoken("This plugin asks for permissions ProCraft doesn't give."),
+            Refusal::Code => spoken("This plugin's code can't run in ProCraft."),
+            Refusal::FilterCode => spoken("This filter's code can't run in ProCraft."),
+            Refusal::Newer => spoken("This plugin needs a newer ProCraft."),
+            Refusal::OtherApp => spoken("This plugin isn't for ProCraft."),
+            Refusal::NewerInstalled => spoken("A newer version of this plugin is already imported."),
+            Refusal::Clash => spoken("Another plugin already holds a setting this one needs."),
+            Refusal::Replaced => spoken("A plugin already here takes this one's place."),
+            Refusal::NotKept => spoken("This plugin couldn't be saved."),
+            Refusal::Brushes => spoken("This plugin's brushes can't be read."),
         }
     }
 }

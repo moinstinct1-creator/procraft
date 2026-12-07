@@ -8,6 +8,7 @@ use std::f32::consts::{PI, TAU};
 
 use crate::touch::COMPANION_ZOOM_DISTANCE;
 use crate::{CanvasSession, TransformBox};
+use crate::i18n::spoken;
 
 /// How far R tapped turns the canvas, and the steps a turning drag with Shift lands on (radians,
 /// 15°).
@@ -509,69 +510,69 @@ const SHORTCUTS: &[(&str, &[Entry])] = &[
         &[
             entry(&[command("z")], "Undo"),
             entry(&[(true, true, false, "z")], "Redo").not_mac(&[command("y")]),
-            entry(&[command("c")], "Copy the layer"),
-            entry(&[command("x")], "Cut the layer"),
+            entry(&[command("c")], spoken("Copy the layer")),
+            entry(&[command("x")], spoken("Cut the layer")),
             entry(&[command("v")], "Paste"),
-            entry(&[command("a")], "Copy the canvas"),
-            entry(&[alone("j"), command("j")], "Duplicate the layer"),
-            entry(&[command("delete"), command("backspace")], "Clear the layer"),
-            entry(&[alone("d"), command("d")], "Deselect"),
+            entry(&[command("a")], spoken("Copy the canvas")),
+            entry(&[alone("j"), command("j")], spoken("Duplicate the layer")),
+            entry(&[command("delete"), command("backspace")], spoken("Clear the layer")),
+            entry(&[alone("d"), command("d")], spoken("Deselect")),
         ],
     ),
     (
-        "Tools",
+        spoken("Tools"),
         &[
             entry(&[alone("b")], "Paint"),
             entry(&[alone("e")], "Erase"),
-            entry(&[alone("m")], "Eyedropper: the next touch picks a colour"),
+            entry(&[alone("m")], spoken("Eyedropper: the next touch picks a colour")),
             // held by itself, as the apps take it: never a shortcut's key, and no plugin's to rebind
-            entry(&[alone(MODIFY_KEY)], "The modify button □, as long as it is held").fixed(),
+            entry(&[alone(MODIFY_KEY)], spoken("The modify button □, as long as it is held")).fixed(),
             entry(&[alone("s")], "Selection"),
             entry(&[alone("v")], "Transform"),
             entry(&[alone("u"), command("u")], "Hue, Saturation, Brightness"),
             entry(&[command("b")], "Color Balance"),
-            entry(&[command(";")], "Perspective guide on or off"),
-            entry(&[alone("x")], "Swap the colours"),
-            entry(&[alone("left"), alone("right"), alone("up"), alone("down")], "Transforming: move it a pixel").each(
+            entry(&[command(";")], spoken("Perspective guide on or off")),
+            entry(&[alone("x")], spoken("Swap the colours")),
+            entry(&[alone("left"), alone("right"), alone("up"), alone("down")], spoken("Transforming: move it a pixel")).each(
                 &[
-                    "Transforming: move it left",
-                    "Transforming: move it right",
-                    "Transforming: move it up",
-                    "Transforming: move it down",
+                    spoken("Transforming: move it left"),
+                    spoken("Transforming: move it right"),
+                    spoken("Transforming: move it up"),
+                    spoken("Transforming: move it down"),
                 ],
             ),
         ],
     ),
     (
-        "Panels",
+        spoken("Panels"),
         &[
-            entry(&[alone("c")], "Colours"),
+            entry(&[alone("c")], spoken("Colours")),
             entry(&[alone("k"), command("k")], "Actions"),
             entry(&[alone("l")], "Layers"),
             entry(&[alone("space")], "QuickMenu"),
-            entry(&[alone("0")], "Hide or show the interface"),
+            entry(&[alone("0")], spoken("Hide or show the interface")),
         ],
     ),
     (
-        "Brush size",
+        spoken("Brush size"),
         &[
-            entry(&[command("["), command("]")], "Smaller or bigger by 1%").each(&["Smaller by 1%", "Bigger by 1%"]),
-            entry(&[alone("["), alone("]")], "By 5%").each(&["Smaller by 5%", "Bigger by 5%"]),
-            entry(&[(false, true, false, "["), (false, true, false, "]")], "By 10%")
-                .each(&["Smaller by 10%", "Bigger by 10%"]),
+            entry(&[command("["), command("]")], spoken("Smaller or bigger by 1%")).each(&[spoken("Smaller by 1%"), spoken("Bigger by 1%")]),
+            entry(&[alone("["), alone("]")], spoken("By 5%")).each(&[spoken("Smaller by 5%"), spoken("Bigger by 5%")]),
+            entry(&[(false, true, false, "["), (false, true, false, "]")], spoken("By 10%"))
+                .each(&[spoken("Smaller by 10%"), spoken("Bigger by 10%")]),
         ],
     ),
     (
-        "View",
+        spoken("View"),
         &[
-            entry(&[command("g")], "Grey view, to check values"),
-            desktop(&[command("="), command("-")], "Zoom in or out").each(&["Zoom in", "Zoom out"]),
-            desktop(&[command("0")], "Fit the canvas"),
+            entry(&[command("g")], spoken("Grey view, to check values")),
+            desktop(&[command("="), command("-")], spoken("Zoom in or out")).each(&[spoken("Zoom in"), spoken("Zoom out")]),
+            desktop(&[command("0")], spoken("Fit the canvas")),
             drag("{command}Space and drag", &[command("space")], "Zoom"),
-            desktop(&[alone("r"), (false, true, false, "r")], "Turn the canvas 15° (with Shift, back)").fixed(),
-            drag("R and drag", &[alone("r")], "Turn the canvas (with Shift, in 15° steps)"),
-            desktop(&[alone("escape")], "Close what is open, or set the canvas upright").fixed(),
-            desktop(&[alone("f11")], "Full screen, or back to a window")
+            desktop(&[alone("r"), (false, true, false, "r")], spoken("Turn the canvas 15° (with Shift, back)")).fixed(),
+            drag(spoken("R and drag"), &[alone("r")], spoken("Turn the canvas (with Shift, in 15° steps)")),
+            desktop(&[alone("escape")], spoken("Close what is open, or set the canvas upright")).fixed(),
+            desktop(&[alone("f11")], spoken("Full screen, or back to a window"))
                 .not_mac(&[(false, false, true, "enter")])
                 .fixed(),
             // the view's own moves, with keys only as a plugin gives them (off the desktop, its
@@ -580,22 +581,22 @@ const SHORTCUTS: &[(&str, &[Entry])] = &[
                 .each(&["Zoom in", "Zoom out"])
                 .not_desktop(),
             view(&[alone("view:fit")], "Fit the canvas").not_desktop(),
-            view(&[alone("view:turn:15"), alone("view:turn:-15")], "Turn the canvas a step")
-                .each(&["Turn the canvas a step", "Turn it back a step"]),
+            view(&[alone("view:turn:15"), alone("view:turn:-15")], spoken("Turn the canvas a step"))
+                .each(&["Turn the canvas a step", spoken("Turn it back a step")]),
             view(
                 &[alone("view:pan-left"), alone("view:pan-right"), alone("view:pan-up"), alone("view:pan-down")],
-                "Pan",
+                spoken("Pan"),
             )
-            .each(&["Pan left", "Pan right", "Pan up", "Pan down"]),
+            .each(&[spoken("Pan left"), spoken("Pan right"), spoken("Pan up"), spoken("Pan down")]),
         ],
     ),
     (
-        "Files",
+        spoken("Files"),
         &[
             desktop(&[command("n")], "New canvas"),
-            desktop(&[command("o")], "Open or import"),
+            desktop(&[command("o")], spoken("Open or import")),
             desktop(&[command("s")], "Save"),
-            desktop(&[(true, true, false, "s")], "Save as"),
+            desktop(&[(true, true, false, "s")], spoken("Save as")),
         ],
     ),
 ];

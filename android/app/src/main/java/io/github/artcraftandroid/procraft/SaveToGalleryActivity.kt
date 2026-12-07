@@ -14,6 +14,8 @@ import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import io.github.artcraftandroid.procraft.i18n.ArPhrases
+import io.github.artcraftandroid.procraft.i18n.t
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -31,7 +33,7 @@ class SaveToGalleryActivity : ComponentActivity() {
         if (granted) {
             save()
         } else {
-            Toast.makeText(applicationContext, "Couldn't save to Gallery without storage access", Toast.LENGTH_LONG).show()
+            Toast.makeText(applicationContext, t("Couldn't save to Gallery without storage access"), Toast.LENGTH_LONG).show()
             finish()
         }
     }
@@ -63,10 +65,10 @@ class SaveToGalleryActivity : ComponentActivity() {
             }
             runOnUiThread {
                 val text = when {
-                    saved == files.size && saved == 1 -> "Saved to Gallery"
+                    saved == files.size && saved == 1 -> t("Saved to Gallery")
                     saved == files.size -> "$saved saved to Gallery"
-                    saved == 0 -> "Couldn't save to Gallery"
-                    else -> "Saved $saved of ${files.size} to Gallery"
+                    saved == 0 -> t("Couldn't save to Gallery")
+                    else -> ArPhrases.savedToGallery(saved, files.size)
                 }
                 Toast.makeText(app, text, if (saved == files.size) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
                 finish()

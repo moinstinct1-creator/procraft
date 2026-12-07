@@ -31,6 +31,7 @@ use crate::gallery::ArtworkStore;
 use crate::hooks::Hooks;
 use crate::plugin_run::Hook;
 use crate::plugins::Plugins;
+use crate::i18n::spoken;
 
 /// The extension of the packages written there: the app's own, as Share names them.
 pub(crate) const PACKAGE_EXTENSION: &str = "procraft";
@@ -39,7 +40,7 @@ pub(crate) const PACKAGE_EXTENSION: &str = "procraft";
 const BROUGHT_EXTENSIONS: [&str; 2] = [PACKAGE_EXTENSION, procraft_engine::native::EXTENSION];
 /// What the apps say, once, when a plugin's folder can't be reached, until it can be again.
 pub const FOLDER_UNREACHABLE: &str =
-    "A plugin's folder can't be reached. Pick the folder again on the plugin's card to keep using it.";
+    spoken("A plugin's folder can't be reached. Pick the folder again on the plugin's card to keep using it.");
 /// What a copy brought in beside an artwork changed on both sides is named after it with.
 const COPY_NAMED: &str = "from folder";
 /// What a time-lapse video put there is named after its artwork with.

@@ -7,6 +7,7 @@ use procraft_engine::selection::{ColourFlood, Combine, Mask, feather_radius};
 use procraft_gpu::FillPreview;
 
 use crate::{CanvasSession, State};
+use crate::i18n::spoken;
 
 /// How a new shape joins the selection there is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -326,7 +327,7 @@ impl CanvasSession {
             // the drag ends: one step from before it
             st.join(shape, join, false);
             st.selection_before = None;
-            st.record_selection(before, "Automatic Selection");
+            st.record_selection(before, spoken("Automatic Selection"));
         }
         self.shared.frame(st);
     }

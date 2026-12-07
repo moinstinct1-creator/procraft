@@ -9,6 +9,7 @@ import android.provider.DocumentsContract.Document
 import io.github.artcraftandroid.procraft.core.FolderAccess
 import io.github.artcraftandroid.procraft.core.FolderEntry
 import io.github.artcraftandroid.procraft.core.FolderException
+import io.github.artcraftandroid.procraft.i18n.t
 import java.io.File
 
 /**
@@ -106,7 +107,7 @@ class SystemFolders(context: Context) : FolderAccess {
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED, Document.COLUMN_MIME_TYPE, Document.COLUMN_FLAGS)
         val found = mutableListOf<Child>()
-        (resolver.query(children, columns, null, null, null) ?: throw FolderException.Unreachable("the folder can't be read")).use { c ->
+        (resolver.query(children, columns, null, null, null) ?: throw FolderException.Unreachable(t("the folder can't be read"))).use { c ->
             while (c.moveToNext()) {
                 val id = c.getString(0) ?: continue
                 val name = c.getString(1) ?: continue
@@ -121,15 +122,15 @@ class SystemFolders(context: Context) : FolderAccess {
     private fun <T> reaching(location: String, work: (Uri) -> T): T {
         val tree = runCatching { Uri.parse(location) }.getOrNull() ?: throw FolderException.Unreachable("$location isn't a folder")
         val kept = resolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission && it.isWritePermission }
-        if (!kept) throw FolderException.Unreachable("the app's permission to the folder was taken back")
+        if (!kept) throw FolderException.Unreachable(t("the app's permission to the folder was taken back"))
         return try {
             work(tree)
         } catch (e: FolderException) {
             throw e
         } catch (e: SecurityException) {
-            throw FolderException.Unreachable(e.message ?: "the folder's permission")
+            throw FolderException.Unreachable(e.message ?: t("the folder's permission"))
         } catch (e: IllegalArgumentException) {
-            throw FolderException.Unreachable(e.message ?: "the folder is gone")
+            throw FolderException.Unreachable(e.message ?: t("the folder is gone"))
         } catch (e: java.io.FileNotFoundException) {
             throw FolderException.Unreachable(e.message ?: "the folder is gone")
         } catch (e: Exception) {

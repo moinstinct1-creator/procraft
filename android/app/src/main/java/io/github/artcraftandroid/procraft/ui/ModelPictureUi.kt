@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
+import io.github.artcraftandroid.procraft.i18n.t
 
 /** How wide a button on the bar for a picture being placed is. */
 private val PictureButton = 88.dp
@@ -55,9 +56,9 @@ fun ModelPicture(vm: CanvasViewModel) {
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ToolbarButton(PcIcons.FlipHorizontal, "Flip Horizontal", width = PictureButton, iconSize = 50.dp) { vm.flipModelPicture(true) }
-            ToolbarButton(PcIcons.FlipVertical, "Flip Vertical", width = PictureButton, iconSize = 50.dp) { vm.flipModelPicture(false) }
-            ToolbarButton(PcIcons.Rotate45, "Rotate 45°", width = PictureButton, iconSize = 44.dp) { vm.turnModelPicture() }
+            ToolbarButton(PcIcons.FlipHorizontal, t("Flip Horizontal"), width = PictureButton, iconSize = 50.dp) { vm.flipModelPicture(true) }
+            ToolbarButton(PcIcons.FlipVertical, t("Flip Vertical"), width = PictureButton, iconSize = 50.dp) { vm.flipModelPicture(false) }
+            ToolbarButton(PcIcons.Rotate45, t("Rotate 45°"), width = PictureButton, iconSize = 44.dp) { vm.turnModelPicture() }
             ToolbarButton(PcIcons.TransformReset, "Reset", width = PictureButton, iconSize = 44.dp) { vm.resetModelPicture() }
             ToolbarButton(PcIcons.Cross, "Cancel", width = PictureButton, iconSize = 28.dp) { vm.endModelPicture(keep = false) }
             ToolbarButton(PcIcons.Tick, "Done", width = PictureButton, iconSize = 28.dp) { vm.endModelPicture(keep = true) }

@@ -26,7 +26,10 @@ static READING: Mutex<()> = Mutex::new(());
 /// The library as it ships is called this; a new one is called [`NEW_NAME`], and both are
 /// numbered after their name while another has it.
 pub(crate) const STOCK_NAME: &str = "Brush library";
-const NEW_NAME: &str = "Untitled library";
+#[allow(non_snake_case)]
+fn NEW_NAME() -> &'static str {
+    crate::i18n::spoken("Untitled library")
+}
 /// The index of the libraries, in the brushes' folder.
 const INDEX_FILE: &str = "libraries.json";
 /// The first library's id: its files are the ones a single library always had.
@@ -228,7 +231,7 @@ fn read_index(dir: &Path) -> Option<(Vec<Entry>, String)> {
         // an entry whose card can't be read keeps its id and name
         let read = serde_json::from_value::<Entry>(entry.clone()).ok().or_else(|| {
             let id = entry.get("id")?.as_str()?.to_owned();
-            let name = entry.get("name").and_then(serde_json::Value::as_str).unwrap_or(NEW_NAME).to_owned();
+            let name = entry.get("name").and_then(serde_json::Value::as_str).unwrap_or(NEW_NAME()).to_owned();
             let stock = entry.get("stock").and_then(serde_json::Value::as_bool).unwrap_or(false);
             Some(Entry { id, name, stock, sets: Vec::new() })
         });
@@ -238,7 +241,7 @@ fn read_index(dir: &Path) -> Option<(Vec<Entry>, String)> {
         }
         read.name = read.name.trim().chars().take(256).collect();
         if read.name.is_empty() {
-            read.name = unique_in(&list, NEW_NAME);
+            read.name = unique_in(&list, NEW_NAME());
         }
         list.push(read);
     }
@@ -272,7 +275,7 @@ fn libraries_in(dir: &Path) -> (Vec<Entry>, String) {
         .collect();
     found.sort_unstable();
     for n in found {
-        let name = unique_in(&list, NEW_NAME);
+        let name = unique_in(&list, NEW_NAME());
         list.push(Entry { id: format!("lib-{n}"), name, stock: false, sets: Vec::new() });
     }
     (list, FIRST.to_owned())
@@ -391,7 +394,7 @@ impl CanvasSession {
         if !(write(&sets, "[]") && write(&choices, "{}")) {
             return None;
         }
-        let entry = Entry { id: id.clone(), name: unique_in(&list, NEW_NAME), stock: false, sets: Vec::new() };
+        let entry = Entry { id: id.clone(), name: unique_in(&list, NEW_NAME()), stock: false, sets: Vec::new() };
         self.update_index(&dir, |list, _| list.push(entry)).then(|| self.place_of(&id)).flatten()
     }
 
@@ -757,7 +760,7 @@ impl CanvasSession {
             return None;
         }
         let name = name.trim();
-        let name = unique_in(&list, if name.is_empty() { NEW_NAME } else { name });
+        let name = unique_in(&list, if name.is_empty() { NEW_NAME() } else { name });
         let card = sets.iter().map(CardSet::of_set).collect();
         let entry = Entry { id: id.clone(), name, stock: false, sets: card };
         (self.update_index(&dir, |list, _| list.push(entry)) && self.bring_into_use(&dir, &id)).then_some(0)

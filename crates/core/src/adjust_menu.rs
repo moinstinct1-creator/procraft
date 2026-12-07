@@ -3,6 +3,7 @@
 //! (Pencil).
 
 use crate::quick_menu::QuickAction;
+use crate::i18n::spoken;
 
 /// An adjustment from the Adjustments menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, uniffi::Enum)]
@@ -43,7 +44,7 @@ const ADJUSTMENTS: [(Adjustment, &str, bool, Option<f32>); 16] = [
     (Adjustment::ChromaticAberration, "Chromatic Aberration", true, Some(1.0)),
     (Adjustment::Liquify, "Liquify", false, None),
     (Adjustment::Clone, "Clone", false, None),
-    (Adjustment::Plugin, "Plugin", false, None),
+    (Adjustment::Plugin, spoken("Plugin"), false, None),
 ];
 
 fn entry(a: Adjustment) -> (Adjustment, &'static str, bool, Option<f32>) {

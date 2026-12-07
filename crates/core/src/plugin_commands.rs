@@ -15,6 +15,7 @@ use wasmi::{Caller, Extern, Linker, Memory, Module, StoreLimits, ValType};
 
 use crate::CanvasSession;
 use crate::plugin_panel::{PluginPanel, read_panel_with};
+use crate::i18n::spoken;
 
 /// What a plugin may ask to do besides answering hooks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -53,19 +54,19 @@ impl PluginPermission {
     /// What it lets a plugin do, for the screen that asks whether to import one.
     pub(crate) fn sentence(self) -> &'static str {
         match self {
-            PluginPermission::ArtworkRead => "It can read your artwork: its size, its layers and their pixels.",
+            PluginPermission::ArtworkRead => spoken("It can read your artwork: its size, its layers and their pixels."),
             PluginPermission::ArtworkWrite => {
-                "It can change your artwork when you tap one of its actions: add layers, name and mark them, set how they show and paint on them, one step undo takes back."
+                spoken("It can change your artwork when you tap one of its actions: add layers, name and mark them, set how they show and paint on them, one step undo takes back.")
             }
             PluginPermission::Brush => {
-                "It can read and set the brush's colour, size, opacity and Shape angle, read your recent colours and brushes, and choose a brush."
+                spoken("It can read and set the brush's colour, size, opacity and Shape angle, read your recent colours and brushes, and choose a brush.")
             }
-            PluginPermission::Notice => "It can show a short message.",
-            PluginPermission::Panel => "It can show a panel of its own when you tap one of its actions.",
+            PluginPermission::Notice => spoken("It can show a short message."),
+            PluginPermission::Panel => spoken("It can show a panel of its own when you tap one of its actions."),
             PluginPermission::BrushData => {
-                "It can read and change the settings of brushes it draws, in a studio of its own."
+                spoken("It can read and change the settings of brushes it draws, in a studio of its own.")
             }
-            PluginPermission::View => "It can turn the canvas on the screen when you tap one of its actions.",
+            PluginPermission::View => spoken("It can turn the canvas on the screen when you tap one of its actions."),
         }
     }
 }

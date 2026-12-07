@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
+import io.github.artcraftandroid.procraft.i18n.t
 import kotlin.math.roundToInt
 
 private val CompanionWidth = 432.dp
@@ -89,11 +90,11 @@ fun BoxScope.TouchCompanion(vm: CanvasViewModel) {
                     vm.toggleCompanionMode(CanvasViewModel.CompanionMode.ZOOM)
                 }
                 Spacer(Modifier.width(CompanionButtonGap))
-                CompanionButton(PcIcons.MoveCanvas, "Move", vm.companionMode == CanvasViewModel.CompanionMode.MOVE, 22.dp) {
+                CompanionButton(PcIcons.MoveCanvas, t("Move"), vm.companionMode == CanvasViewModel.CompanionMode.MOVE, 22.dp) {
                     vm.toggleCompanionMode(CanvasViewModel.CompanionMode.MOVE)
                 }
                 Spacer(Modifier.width(CompanionButtonGap))
-                CompanionButton(PcIcons.FitCanvas, "Fit Canvas", false, 22.dp) { vm.settleToFit() }
+                CompanionButton(PcIcons.FitCanvas, t("Fit Canvas"), false, 22.dp) { vm.settleToFit() }
             }
         }
     }

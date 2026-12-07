@@ -15,6 +15,7 @@ use procraft_engine::library::{BrushSet, SHELF};
 use crate::stock_library::{LEGACY_SET, LEGACY_SETS};
 
 use crate::{CanvasSession, State};
+use crate::i18n::spoken;
 
 /// A set in the library as it is now: the shipped sets as edited, and the user's own.
 #[derive(Clone)]
@@ -152,7 +153,7 @@ pub(crate) fn place_of(library: &[LibrarySet], origin: (usize, usize)) -> (usize
 
 /// What a new brush starts as.
 fn blank_brush() -> Brush {
-    Brush { name: "Untitled Brush".to_owned(), ..Brush::round_pen() }
+    Brush { name: spoken("Untitled Brush").to_owned(), ..Brush::round_pen() }
 }
 
 /// What a brush file gave a grain, as kept: its image's width and, if it has one at more than the
@@ -461,7 +462,10 @@ fn numbered_copy(name: &str, taken: impl Fn(&str) -> bool) -> String {
 }
 
 /// Said when Combine is tapped with a combined brush among the two.
-const COMBINED_ALREADY: &str = "A combined brush can't take another one. Uncombine it first.";
+#[allow(non_snake_case)]
+fn COMBINED_ALREADY() -> &'static str {
+    crate::i18n::spoken("A combined brush can't take another one. Uncombine it first.")
+}
 
 /// Held while a library or its choices are read out and written, and while another library is
 /// brought into use, so that writes from two threads (a window's, one keeping it in the background)
@@ -1495,7 +1499,7 @@ impl CanvasSession {
         let st = self.shared.lock();
         let brushes = &st.library.get(set as usize)?.brushes;
         let dual = |i: u32| brushes.get(i as usize).is_some_and(|b| b.secondary.is_some());
-        (dual(first) || dual(second)).then(|| COMBINED_ALREADY.to_owned())
+        (dual(first) || dual(second)).then(|| COMBINED_ALREADY().to_owned())
     }
 
     /// Dual brush `index` of `set` comes apart: its second goes back into the set just below it.
@@ -1558,7 +1562,7 @@ impl CanvasSession {
         st.library.insert(
             0,
             LibrarySet {
-                name: "Untitled Set".to_owned(),
+                name: spoken("Untitled Set").to_owned(),
                 brushes: Vec::new(),
                 origins: Vec::new(),
                 icon: BRUSH_ICON,

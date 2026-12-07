@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
 import io.github.artcraftandroid.procraft.core.PluginPlace
+import io.github.artcraftandroid.procraft.i18n.t
 
 /** A reusable finger launcher, using the same permission-checked actions as Actions > Canvas.
  * One action opens directly; several offer a choice. Disabled plugins never leave dead buttons.
@@ -38,14 +39,14 @@ internal fun CanvasPluginLauncher(vm: CanvasViewModel, modifier: Modifier = Modi
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.sizeIn(minWidth = 64.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(14.dp)).background(Pc.ActionsGroup)
-            .semantics { contentDescription = if (vm.brushSlidersShown) "Hide Size and Opacity" else "Show Size and Opacity" }
+            .semantics { contentDescription = if (vm.brushSlidersShown) t("Hide Size and Opacity") else t("Show Size and Opacity") }
             .clickable { vm.toggleBrushSliders() }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-            Text(if (vm.brushSlidersShown) "Hide sliders" else "Show sliders", color = Pc.Accent, fontSize = 14.sp)
+            Text(if (vm.brushSlidersShown) t("Hide sliders") else t("Show sliders"), color = Pc.Accent, fontSize = 14.sp)
         }
         if (actions.isNotEmpty()) Box {
         Box(Modifier.sizeIn(minWidth = 64.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(14.dp)).background(Pc.ActionsGroup)
-            .semantics { contentDescription = "Canvas plugins" }
+            .semantics { contentDescription = t("Canvas plugins") }
             .clickable {
                 if (actions.size == 1) vm.runPluginAction(actions.first().key) else expanded = true
             }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {

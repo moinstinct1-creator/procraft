@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.procraft.canvas.PickState
+import io.github.artcraftandroid.procraft.i18n.t
 import kotlin.math.roundToInt
 
 private val LoupeOuter = 69.dp
@@ -41,7 +42,7 @@ internal fun loupeMiddle(pick: PickState, density: Float) = IntOffset(pick.x.rou
 @Composable
 fun PickingBar(modifier: Modifier = Modifier, fromReference: Boolean = false) {
     Box(modifier.fillMaxWidth().height(24.dp).background(Pc.MessageBar), contentAlignment = Alignment.Center) {
-        Text(if (fromReference) "Picking color from reference" else "Picking color from canvas", color = Pc.MessageText, fontSize = 14.sp)
+        Text(if (fromReference) t("Picking color from reference") else t("Picking color from canvas"), color = Pc.MessageText, fontSize = 14.sp)
     }
 }
 

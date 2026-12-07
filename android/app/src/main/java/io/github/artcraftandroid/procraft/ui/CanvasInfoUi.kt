@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
 import io.github.artcraftandroid.procraft.canvas.TimeLapse
+import io.github.artcraftandroid.procraft.i18n.t
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -99,7 +100,7 @@ private val SignClear get() = if (Pc.light) Color(0xFF393939) else PhotoGlyph
 private fun InfoPagesCard(page: Int, onPage: (Int) -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     Column(Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp).width(320.dp).fillMaxHeight().clip(shape).background(RailFill).border(1.dp, CardEdge, shape)) {
-        Text("Canvas Info", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 24.dp, top = 19.dp))
+        Text(t("Canvas Info"), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 24.dp, top = 19.dp))
         Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 17.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             InfoTabs.forEachIndexed { i, tab ->
                 val chosen = i == page
@@ -120,13 +121,13 @@ private fun InfoPagesCard(page: Int, onPage: (Int) -> Unit) {
 /** A page of the rail: its name, and its icon shown [size] across (each its own). */
 private class InfoTab(val label: String, val icon: ImageVector, val size: Dp)
 
-private val InfoTabs = listOf(
-    InfoTab("About this artwork", PcIcons.InfoAbout, 39.dp),
+private val InfoTabs get() = listOf(
+    InfoTab(t("About this artwork"), PcIcons.InfoAbout, 39.dp),
     InfoTab("Dimensions", PcIcons.InfoDimensions, 51.dp),
     InfoTab("Layers", PcIcons.InfoLayers, 35.dp),
     InfoTab("Color profile", PcIcons.InfoProfile, 33.dp),
-    InfoTab("Video settings", PcIcons.InfoVideo, 55.dp),
-    InfoTab("Statistics", PcIcons.InfoStatistics, 35.dp),
+    InfoTab(t("Video settings"), PcIcons.InfoVideo, 55.dp),
+    InfoTab(t("Statistics"), PcIcons.InfoStatistics, 35.dp),
 )
 
 /**
@@ -234,38 +235,38 @@ fun CanvasInfo(vm: CanvasViewModel) {
                     Spacer(Modifier.height(21.dp))
                     val created = info?.createdMs?.toLong()?.takeIf { it > 0 } ?: dir?.let { File(it, "artwork.json").lastModified() }?.takeIf { it > 0 }
                     val modified = dir?.let { File(it, "artwork.json").lastModified() }?.takeIf { it > 0 } ?: created
-                    Rows(listOf("Date created" to (created?.let(::dateText) ?: "—"), "Date modified" to (modified?.let(::dateText) ?: "—")))
+                    Rows(listOf(t("Date created") to (created?.let(::dateText) ?: "—"), t("Date modified") to (modified?.let(::dateText) ?: "—")))
                 }
                 1 -> {
                     val c = session.info()
                     val dpi = c.dpi.coerceAtLeast(1f)
                     val mm = { px: UInt -> "${(px.toFloat() / dpi * 25.4f).roundToInt()}mm" }
-                    Rows(listOf("Pixel width" to "${c.width}px", "Pixel height" to "${c.height}px"))
+                    Rows(listOf(t("Pixel width") to "${c.width}px", t("Pixel height") to "${c.height}px"))
                     Spacer(Modifier.height(21.dp))
-                    Rows(listOf("Physical width" to mm(c.width), "Physical height" to mm(c.height)))
+                    Rows(listOf(t("Physical width") to mm(c.width), t("Physical height") to mm(c.height)))
                     Spacer(Modifier.height(21.dp))
                     Rows(listOf("DPI" to if (dpi % 1f == 0f) "${dpi.toInt()}" else "%.1f".format(dpi)))
                 }
                 2 -> {
                     val l = session.layerStats()
-                    Rows(listOf("Maximum layers" to "${l.maximum}"))
+                    Rows(listOf(t("Maximum layers") to "${l.maximum}"))
                     Spacer(Modifier.height(21.dp))
                     // a model's layers are held by its texture sets, each up to the maximum
                     val sets = session.textureSetStats()
                     Rows(
                         if (sets.isEmpty()) {
-                            listOf("Layers used" to "${l.used}", "Layers available" to "${(l.maximum.toInt() - l.used.toInt()).coerceAtLeast(0)}")
+                            listOf(t("Layers used") to "${l.used}", t("Layers available") to "${(l.maximum.toInt() - l.used.toInt()).coerceAtLeast(0)}")
                         } else {
                             sets.map { it.name to "${it.used} of ${it.maximum}" }
                         },
                     )
                     Spacer(Modifier.height(21.dp))
                     // a model has no drawing guide to assist with
-                    Rows((if (vm.modelOpen) emptyList() else listOf("Assisted layers" to "${l.assisted}")) + listOf("Clipping layers" to "${l.clipping}", "Layer masks" to "${l.masks}", "Layer groups" to "${l.groups}"))
+                    Rows((if (vm.modelOpen) emptyList() else listOf(t("Assisted layers") to "${l.assisted}")) + listOf(t("Clipping layers") to "${l.clipping}", t("Layer masks") to "${l.masks}", t("Layer groups") to "${l.groups}"))
                 }
                 3 -> {
-                    Rows(listOf("Current color profile" to session.profile()), tall = 44)
-                    Text("Available color profiles", color = Ink, fontSize = 17.sp, modifier = Modifier.padding(start = 16.dp, top = 32.dp, bottom = 11.dp))
+                    Rows(listOf(t("Current color profile") to session.profile()), tall = 44)
+                    Text(t("Available color profiles"), color = Ink, fontSize = 17.sp, modifier = Modifier.padding(start = 16.dp, top = 32.dp, bottom = 11.dp))
                     // the profiles of the canvas's kind: RGB, or CMYK
                     val names = if (session.isCmyk()) io.github.artcraftandroid.procraft.core.cmykProfiles() else io.github.artcraftandroid.procraft.core.colorProfiles()
                     ProfileRows(names, profile.takeIf { it != session.profile() }) { profile = it }
@@ -278,10 +279,10 @@ fun CanvasInfo(vm: CanvasViewModel) {
                     Rows(
                         listOf(
                             "Video length" to "%02d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60),
-                            "Video quality" to quality,
-                            "Video resolution" to resolution,
-                            "Video file size" to megabytes(bytes),
-                            "Video codec" to codec,
+                            t("Video quality") to quality,
+                            t("Video resolution") to resolution,
+                            t("Video file size") to megabytes(bytes),
+                            t("Video codec") to codec,
                         ),
                     )
                 }
@@ -289,9 +290,9 @@ fun CanvasInfo(vm: CanvasViewModel) {
                     val minutes = (info?.trackedMs?.toLong() ?: 0L) / 60_000L
                     Rows(
                         listOf(
-                            "Total strokes made" to "${info?.strokes ?: 0u}",
-                            "Tracked time" to "${minutes / 60}h ${minutes % 60}m",
-                            "Total file size" to megabytes(dir?.walkTopDown()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L),
+                            t("Total strokes made") to "${info?.strokes ?: 0u}",
+                            t("Tracked time") to "${minutes / 60}h ${minutes % 60}m",
+                            t("Total file size") to megabytes(dir?.walkTopDown()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L),
                         ),
                     )
                 }
@@ -300,11 +301,11 @@ fun CanvasInfo(vm: CanvasViewModel) {
         }
         Alert(
             if (askProfile) Unit else null,
-            title = { "Change color profile?" },
-            message = { "Its colours keep their values and look as the new profile shows them, in the time-lapse recording too." },
-            action = "Change",
+            title = { t("Change color profile?") },
+            message = { t("Its colours keep their values and look as the new profile shows them, in the time-lapse recording too.") },
+            action = t("Change"),
             destructive = false,
-            cancel = "Don't change",
+            cancel = t("Don't change"),
             onCancel = {
                 askProfile = false
                 profile = session.profile()
@@ -358,7 +359,7 @@ private fun Rows(rows: List<Pair<String, String>>, tall: Int = 50) {
     }
 }
 
-/** The author: a photo (tap for another), "Made by" and the name, and a signature drawn on a line. */
+/** The author: a photo (tap for another), t("Made by") and the name, and a signature drawn on a line. */
 @Composable
 private fun AboutCard(photo: ImageBitmap?, author: String, onAuthor: (String) -> Unit, onPhoto: () -> Unit, signature: MutableList<List<Offset>>) {
     Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(CardCorner)).background(CardFill)) {
@@ -366,13 +367,13 @@ private fun AboutCard(photo: ImageBitmap?, author: String, onAuthor: (String) ->
             Modifier.align(Alignment.TopCenter).padding(top = 30.dp).size(97.dp).clip(CircleShape).background(PhotoFill).clickable(onClick = onPhoto),
             contentAlignment = Alignment.Center,
         ) {
-            if (photo != null) Image(photo, contentDescription = "Author photo", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            else Icon(PcIcons.Person, contentDescription = "Add a photo", tint = PhotoGlyph, modifier = Modifier.size(48.dp))
+            if (photo != null) Image(photo, contentDescription = t("Author photo"), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            else Icon(PcIcons.Person, contentDescription = t("Add a photo"), tint = PhotoGlyph, modifier = Modifier.size(48.dp))
         }
         Row(Modifier.align(Alignment.TopCenter).padding(top = 146.dp), verticalAlignment = Alignment.Bottom) {
             Text("Made by ", color = Ink, fontSize = 21.sp)
             Box {
-                if (author.isEmpty()) Text("Name", color = Placeholder, fontSize = 21.sp)
+                if (author.isEmpty()) Text(t("Name"), color = Placeholder, fontSize = 21.sp)
                 BasicTextField(
                     author,
                     onAuthor,
@@ -411,10 +412,10 @@ private fun AboutCard(photo: ImageBitmap?, author: String, onAuthor: (String) ->
                     drawPath(path, Ink, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
             }
-            Text("Sign here", color = SignInk, fontSize = 11.sp, modifier = Modifier.offset(x = 50.dp, y = 90.dp))
+            Text(t("Sign here"), color = SignInk, fontSize = 11.sp, modifier = Modifier.offset(x = 50.dp, y = 90.dp))
             // always there, at the line's end
             Box(Modifier.offset(x = 330.dp, y = 58.dp).size(22.dp).clip(CircleShape).background(SignClear).clickable { signature.clear() }, contentAlignment = Alignment.Center) {
-                Icon(PcIcons.Cross, contentDescription = "Clear the signature", tint = CardFill, modifier = Modifier.size(14.dp))
+                Icon(PcIcons.Cross, contentDescription = t("Clear the signature"), tint = CardFill, modifier = Modifier.size(14.dp))
             }
         }
     }

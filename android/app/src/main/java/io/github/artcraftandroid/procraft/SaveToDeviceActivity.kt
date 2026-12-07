@@ -8,6 +8,7 @@ import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import io.github.artcraftandroid.procraft.i18n.t
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -62,7 +63,7 @@ class SaveToDeviceActivity : ComponentActivity() {
                 .getOrDefault(false)
             if (!saved) AppLog.w("ProCraft", "${files.joinToString { it.name }} ($mime) wasn't saved to the device")
             runOnUiThread {
-                if (!saved) Toast.makeText(app, "Couldn't save the file", Toast.LENGTH_LONG).show()
+                if (!saved) Toast.makeText(app, t("Couldn't save the file"), Toast.LENGTH_LONG).show()
                 finish()
             }
         }

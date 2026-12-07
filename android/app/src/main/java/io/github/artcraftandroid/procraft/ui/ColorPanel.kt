@@ -76,6 +76,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import io.github.artcraftandroid.procraft.i18n.t
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.IntSize
@@ -281,7 +282,7 @@ fun ColorPanel(vm: CanvasViewModel, arrowX: Dp, screenHeight: Dp, modifier: Modi
     Popover(PanelWidth, arrowX, (if (background) modifier else modifier.onGloballyPositioned { vm.dropAvoid = it.boundsInRoot().translate(-corner) }).heightIn(max = screenHeight - Pc.BarHeight - 25.dp).alpha(if (undocking) 0f else 1f)) {
         Box {
             if (background) {
-                PanelHeader("Background", start = 20.dp, end = 12.dp, height = headerHeight, chevron = false) {
+                PanelHeader(t("Background"), start = 20.dp, end = 12.dp, height = headerHeight, chevron = false) {
                     Box(
                         Modifier.padding(top = 19.dp).size(44.dp).clip(CircleShape).background(Pc.Accent).clickable { vm.endBackgroundPick() },
                         contentAlignment = Alignment.Center,
@@ -290,8 +291,8 @@ fun ColorPanel(vm: CanvasViewModel, arrowX: Dp, screenHeight: Dp, modifier: Modi
                     }
                 }
             } else if (vm.colorMode == ColorMode.PALETTES) {
-                PanelHeader("Palettes", start = 20.dp, end = 17.dp, chevron = false) { NewPaletteButton(vm) }
-            } else PanelHeader("Colors", start = 20.dp, end = 20.dp, height = headerHeight, chevron = false) {
+                PanelHeader(t("Palettes"), start = 20.dp, end = 17.dp, chevron = false) { NewPaletteButton(vm) }
+            } else PanelHeader(t("Colors"), start = 20.dp, end = 20.dp, height = headerHeight, chevron = false) {
                 Row(Modifier.padding(top = 21.5.dp)) {
                     // the colour model, 8 left of the swatches, for the pages that work in one
                     if (showsModelButton(vm.colorMode)) {
@@ -591,7 +592,7 @@ internal fun FloatingClose(modifier: Modifier, onClose: () -> Unit) {
 @Composable
 private fun FloatingPalettes(vm: CanvasViewModel, c: ColorPick) {
     Row(Modifier.padding(start = 10.dp, end = 10.dp, top = 4.dp).fillMaxWidth().height(36.dp).clip(RoundedCornerShape(9.dp)).background(FloatingGroup)) {
-        for ((i, label) in listOf("Compact", "Cards").withIndex()) {
+        for ((i, label) in listOf(t("Compact"), t("Cards")).withIndex()) {
             val on = vm.paletteCards == (i == 1)
             Box(
                 Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(9.dp)).background(if (on) Pc.Accent else Color.Transparent).clickable { vm.changePaletteCards(i == 1) },
@@ -611,7 +612,7 @@ private fun FloatingPalettes(vm: CanvasViewModel, c: ColorPick) {
                 Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (i == vm.defaultPalette) {
                         Box(Modifier.padding(start = 8.5.dp).size(21.dp).clip(CircleShape).background(Pc.Accent), contentAlignment = Alignment.Center) {
-                            Icon(PcIcons.Tick, contentDescription = "Default", tint = Color.White, modifier = Modifier.size(13.dp))
+                            Icon(PcIcons.Tick, contentDescription = t("Default"), tint = Color.White, modifier = Modifier.size(13.dp))
                         }
                     }
                     Text(
@@ -1461,10 +1462,10 @@ private fun PaletteMenu(vm: CanvasViewModel, i: Int) {
     // the menu's right edge 5 left of the button, its top 25 below the button's (2.5 below its middle)
     val (gap, drop) = with(androidx.compose.ui.platform.LocalDensity.current) { 5.dp.roundToPx() to 25.dp.roundToPx() }
     Box(Modifier.padding(end = 8.5.dp).size(30.dp, 44.dp).clickable { open = true }, contentAlignment = Alignment.Center) {
-        Icon(PcIcons.More, contentDescription = "More", tint = Pc.PanelTitle, modifier = Modifier.size(20.dp))
+        Icon(PcIcons.More, contentDescription = t("More"), tint = Pc.PanelTitle, modifier = Modifier.size(20.dp))
         LibraryMenu(open, androidx.compose.ui.graphics.TransformOrigin(1f, 0f), MenuPlace { a, size -> IntOffset(a.left - gap - size.width, a.top + drop) }, onDismiss = { open = false }, overPanel = true) {
             if (vm.defaultPalette != i) {
-                MenuItem(PcIcons.MenuCheckCircle, "Set as active") {
+                MenuItem(PcIcons.MenuCheckCircle, t("Set as active")) {
                     open = false
                     vm.chooseDefaultPalette(i)
                 }
@@ -1512,26 +1513,26 @@ private fun NewPaletteButton(vm: CanvasViewModel) {
         uri?.let(vm::paletteFromImage)
     }
     Box(Modifier.padding(top = 12.dp).size(40.dp, 41.dp).clickable { open = true }, contentAlignment = Alignment.Center) {
-        Icon(PcIcons.PlusMedium, contentDescription = "New palette", tint = Pc.PanelGlyph, modifier = Modifier.requiredSize(41.dp))
+        Icon(PcIcons.PlusMedium, contentDescription = t("New palette"), tint = Pc.PanelGlyph, modifier = Modifier.requiredSize(41.dp))
         LibraryMenu(open, androidx.compose.ui.graphics.TransformOrigin(1f, 0f), MenuPlace { a, size -> IntOffset(a.left - size.width, a.bottom) }, onDismiss = { open = false }, overPanel = true) {
-            MenuItem(PcIcons.MenuGrid, "Create new palette") {
+            MenuItem(PcIcons.MenuGrid, t("Create new palette")) {
                 open = false
                 vm.addPalette()
             }
-            MenuItem(PcIcons.MenuCamera, "New from camera") {
+            MenuItem(PcIcons.MenuCamera, t("New from camera")) {
                 open = false
                 runCatching { camera.launch(photo) }.onFailure { vm.message = "No camera app is available." }
             }
-            MenuItem(PcIcons.MenuFolder, "New from file") {
+            MenuItem(PcIcons.MenuFolder, t("New from file")) {
                 open = false
                 file.launch(arrayOf("*/*"))
             }
-            MenuItem(PcIcons.MenuPhoto, "New from photos") {
+            MenuItem(PcIcons.MenuPhoto, t("New from photos")) {
                 open = false
                 photos.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
             }
             MenuDivider()
-            MenuItem(PcIcons.MenuRestore, "Restore example palettes") {
+            MenuItem(PcIcons.MenuRestore, t("Restore example palettes")) {
                 open = false
                 vm.restoreExamplePalettes()
             }
@@ -1803,7 +1804,7 @@ private fun HexRow(rgb: Int, fill: Color = Pc.HexRow, field: Color = Pc.HexField
     // the digits typed since the keypad opened; null while it is shut
     var typed by remember { mutableStateOf<String?>(null) }
     Box(Modifier.padding(top = top).fillMaxWidth().height(height).clip(RoundedCornerShape(10.dp)).background(fill)) {
-        Text("Hexadecimal", color = Pc.PanelTitle, fontSize = 16.sp, modifier = Modifier.align(Alignment.CenterStart).padding(start = 13.dp))
+        Text(t("Hexadecimal"), color = Pc.PanelTitle, fontSize = 16.sp, modifier = Modifier.align(Alignment.CenterStart).padding(start = 13.dp))
         val editing = typed != null
         Box(
             Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).size(84.5.dp, 28.dp).clip(RoundedCornerShape(7.dp)).background(field)
@@ -1900,7 +1901,7 @@ private fun colourAlong(colours: List<Color>, t: Float): Color {
 @Composable
 private fun History(vm: CanvasViewModel, c: ColorPick) {
     Box(Modifier.fillMaxWidth().height(44.dp)) {
-        Text("History", color = Pc.PanelTitle, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 21.dp, top = 13.dp))
+        Text(t("History"), color = Pc.PanelTitle, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 21.dp, top = 13.dp))
         Box(
             Modifier.align(Alignment.TopEnd).padding(top = 11.dp, end = 16.dp).size(86.dp, 22.5.dp).clip(RoundedCornerShape(7.dp))
                 .background(Pc.SetCell).clickable { vm.clearHistory() },
@@ -1973,7 +1974,7 @@ private fun ShortBottomMenu(vm: CanvasViewModel, history: Boolean, modifier: Mod
                     look.width(252.dp).clip(RoundedCornerShape(17.dp)).background(Pc.GlassMenuOverPanel)
                         .border(1.dp, Pc.GlassMenuEdge, RoundedCornerShape(17.dp)).padding(top = 6.dp, bottom = if (history) 9.5.dp else 7.dp),
                 ) {
-                    for ((label, on) in listOf("Color history" to true, "Active palette" to false)) {
+                    for ((label, on) in listOf(t("Color history") to true, t("Active palette") to false)) {
                         Row(
                             Modifier.fillMaxWidth().height(40.dp).clickable {
                                 vm.changeColorHistoryShown(on)
@@ -1996,7 +1997,7 @@ private fun ShortBottomMenu(vm: CanvasViewModel, history: Boolean, modifier: Mod
                         ) {
                             // a 41 frame centred 29.5 in
                             Icon(PcIcons.Sweep, contentDescription = null, tint = Pc.MenuDanger, modifier = Modifier.requiredSize(41.dp))
-                            Text("Clear history", color = Pc.MenuDanger, fontSize = 18.sp, modifier = Modifier.padding(start = 2.dp))
+                            Text(t("Clear history"), color = Pc.MenuDanger, fontSize = 18.sp, modifier = Modifier.padding(start = 2.dp))
                         }
                     }
                 }
@@ -2016,11 +2017,11 @@ internal fun Radio(chosen: Boolean) {
     }
 }
 
-private val Modes = listOf(
-    Triple(ColorMode.DISC, PcIcons.ModeDisc, "Disc"),
-    Triple(ColorMode.CLASSIC, PcIcons.ModeClassic, "Classic"),
-    Triple(ColorMode.HARMONY, PcIcons.ModeHarmony, "Harmony"),
-    Triple(ColorMode.VALUE, PcIcons.ModeValue, "Value"),
+private val Modes get() = listOf(
+    Triple(ColorMode.DISC, PcIcons.ModeDisc, t("Disc")),
+    Triple(ColorMode.CLASSIC, PcIcons.ModeClassic, t("Classic")),
+    Triple(ColorMode.HARMONY, PcIcons.ModeHarmony, t("Harmony")),
+    Triple(ColorMode.VALUE, PcIcons.ModeValue, t("Value")),
     Triple(ColorMode.PALETTES, PcIcons.ModePalettes, "Palettes"),
 )
 

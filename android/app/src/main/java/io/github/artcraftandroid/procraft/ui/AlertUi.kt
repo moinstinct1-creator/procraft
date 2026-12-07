@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
+import io.github.artcraftandroid.procraft.i18n.t
 
 // buttons at least this wide, the panel growing with them (426 across for two, 630 for three) or
 // with a longer message
@@ -217,7 +218,7 @@ private data class CardShown(val progress: Float, val done: Boolean, val detail:
  */
 @Composable
 fun ExportProgress(shown: io.github.artcraftandroid.procraft.canvas.CanvasViewModel.ExportShown?, onCancel: () -> Unit) =
-    ProgressCard(shown?.let { CardShown(it.progress, it.done) }, "Exporting", PcIcons.TabShare, onCancel)
+    ProgressCard(shown?.let { CardShown(it.progress, it.done) }, t("Exporting"), PcIcons.TabShare, onCancel)
 
 /**
  * The card over everything while a file is brought in ([shown] not null): as the export card, with
@@ -238,7 +239,7 @@ fun ImportProgress(shown: io.github.artcraftandroid.procraft.canvas.CanvasViewMo
  */
 @Composable
 fun RecoveryProgress(progress: Float?, done: Boolean) = ProgressCard(
-    progress?.let { CardShown(it, done, "Looking for lost or corrupted artworks") }, "Gallery Recovery", PcIcons.TabImport, null,
+    progress?.let { CardShown(it, done, t("Looking for lost or corrupted artworks")) }, t("Gallery Recovery"), PcIcons.TabImport, null,
 )
 
 @Composable
@@ -349,14 +350,14 @@ private fun AlertButton(label: String, fill: Color, ink: Color, modifier: Modifi
 }
 
 /** How well a PDF keeps its pictures: JPEG at these qualities, or exactly. */
-enum class PdfQuality(val label: String, val jpeg: Int) { GOOD("Good", 60), BETTER("Better", 85), BEST("Best", 100) }
+enum class PdfQuality(val label: String, val jpeg: Int) { GOOD(t("Good"), 60), BETTER(t("Better"), 85), BEST(t("Best"), 100) }
 
 /** Asks how well a PDF keeps its pictures while [open]: Good, Better or Best. */
 @Composable
 fun PdfQualityAlert(open: Boolean, onCancel: () -> Unit, onPick: (PdfQuality) -> Unit) {
     Alert(
         if (open) Unit else null,
-        title = { "PDF quality" },
+        title = { t("PDF quality") },
         message = { "" },
         action = PdfQuality.BEST.label,
         onCancel = onCancel,

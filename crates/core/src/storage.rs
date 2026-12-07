@@ -12,6 +12,7 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use crate::i18n::spoken;
 
 /// What the apps say, once, when the storage is full.
 pub const NO_ROOM: &str = "Not enough storage: free some space to keep saving";
@@ -111,14 +112,14 @@ pub fn save_failure_to_tell(reason: String) -> Option<String> {
 /// leaving without saving loses. The storage full says so first, plainly.
 pub(crate) fn leave_unsaved_said(reason: &str, ever_saved: bool) -> (String, String) {
     let loses = if ever_saved {
-        "Leaving without saving loses the changes made since it was last saved."
+        spoken("Leaving without saving loses the changes made since it was last saved.")
     } else {
-        "Leaving without saving loses this artwork."
+        spoken("Leaving without saving loses this artwork.")
     };
     if says_full(reason) {
-        ("Not enough storage".to_owned(), format!("Free some space to keep saving. {loses}"))
+        (spoken("Not enough storage").to_owned(), crate::i18n::free_space(&loses))
     } else {
-        ("This artwork couldn't be saved".to_owned(), loses.to_owned())
+        (spoken("This artwork couldn't be saved").to_owned(), loses.to_owned())
     }
 }
 

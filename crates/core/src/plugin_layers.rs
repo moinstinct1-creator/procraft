@@ -51,6 +51,7 @@ use procraft_engine::stroke::{InputSettings, StrokeBuilder};
 
 use crate::plugin_run::LayerAdded;
 use crate::{CanvasSession, PointerKind, Sliders, State, ToolKind};
+use crate::i18n::spoken;
 
 /// The most a layer's data may be, and the most its items to draw may take, in bytes.
 pub(crate) const MOST_DATA: usize = 64 << 20;
@@ -1672,7 +1673,7 @@ impl State {
         let laid_before = self.laid_items(layer);
         self.laid.remove(&layer);
         let steps = self.canvas.as_deref().map_or(0, procraft_gpu::Canvas::steps_made);
-        self.lay_items_again(layer, &read_drawn(&list), "Redraw layer");
+        self.lay_items_again(layer, &read_drawn(&list), spoken("Redraw layer"));
         let made = self.canvas.as_deref().filter(|c| c.steps_made() > steps).and_then(procraft_gpu::Canvas::undo_step);
         if let Some(made) = made {
             let laid = laid_before.zip(self.laid_items(layer));
@@ -2049,7 +2050,7 @@ impl State {
         let Some(items) = self.taken_items(layer) else { return false };
         let changes: Vec<Change> =
             items.iter().filter_map(|i| Some(Change { id: i.id?, delete: true, fields: Vec::new() })).collect();
-        self.change_items(layer, &changes, "Delete strokes")
+        self.change_items(layer, &changes, spoken("Delete strokes"))
     }
 
     /// `layer`'s data with each of its items moved by `t` after where it is (its pixels left as they
@@ -2345,7 +2346,7 @@ impl CanvasSession {
         }
         let shift = Vec2::new(dx, dy);
         st.selection = Some(before.moved(|p| Some(p - shift)));
-        st.record_selection(Some(before), "Move strokes");
+        st.record_selection(Some(before), spoken("Move strokes"));
         let done = st.change_items(current, &changes, "Move strokes");
         if let Some(canvas) = st.canvas.as_mut() {
             canvas.collapse_steps();
@@ -2384,7 +2385,7 @@ impl CanvasSession {
     /// Gives those items (masks aside) the paint tool's colour (`colour`), brush (`brush`), size
     /// (`size`) and opacity (`opacity`) as they are now, as one step. False if none changed.
     pub fn restyle_plugin_items(&self, colour: bool, brush: bool, size: bool, opacity: bool) -> bool {
-        self.on_taken_items("Restyle strokes", |st, items| st.restyled(items, colour, brush, size, opacity))
+        self.on_taken_items(spoken("Restyle strokes"), |st, items| st.restyled(items, colour, brush, size, opacity))
     }
 
     /// Lays those items with `amount` of smoothing (0..1) in place of their brushes' own, as one
@@ -2393,7 +2394,7 @@ impl CanvasSession {
         if !amount.is_finite() {
             return false;
         }
-        self.on_taken_items("Smooth strokes", |_, items| {
+        self.on_taken_items(spoken("Smooth strokes"), |_, items| {
             let mut r = Record::default();
             r.floats(field::SMOOTHING, &[amount.clamp(0.0, 1.0)]);
             let fields = r.bytes();

@@ -27,6 +27,7 @@ use procraft_gpu::{
 
 use crate::project::{THUMBNAIL_SIDE, file_error, pixels_hash, read_png, write_atomically, write_png};
 use crate::{CanvasSession, MobileError, PenSample, PointerKind, State, ToolKind};
+use crate::i18n::spoken;
 
 /// How far a one-finger drag turns the model: this many radians across the window's shorter
 /// side, wherever the finger is and however fast it goes (measured: 0.0122 rad a point on a 744
@@ -207,7 +208,7 @@ fn empty_texture(side: u32) -> Document {
     let mut doc = Document::new(side, side);
     doc.background_visible = false;
     if let Some(id) = doc.layers().first().map(|l| l.id) {
-        doc.rename(id, "Base Layer");
+        doc.rename(id, spoken("Base Layer"));
     }
     doc
 }
@@ -1571,7 +1572,7 @@ impl CanvasSession {
 
     /// Hides texture set `index` with all its meshes, or shows it again: an undo step.
     pub fn set_texture_set_hidden(&self, index: u32, hidden: bool) {
-        let name = if hidden { "Hide Texture Set" } else { "Show Texture Set" };
+        let name = if hidden { spoken("Hide Texture Set") } else { spoken("Show Texture Set") };
         self.change_look(name, |look, mesh| set_flag(&mut look.sets_hidden, mesh.parts.len(), index, hidden));
     }
 
@@ -1582,7 +1583,7 @@ impl CanvasSession {
 
     /// Locks texture set `index` with all its meshes, or unlocks it: an undo step.
     pub fn set_texture_set_locked(&self, index: u32, locked: bool) {
-        let name = if locked { "Lock Texture Set" } else { "Unlock Texture Set" };
+        let name = if locked { spoken("Lock Texture Set") } else { spoken("Unlock Texture Set") };
         self.change_look(name, |look, mesh| set_flag(&mut look.sets_locked, mesh.parts.len(), index, locked));
     }
 
@@ -2357,9 +2358,9 @@ fn to_session(gpu: &Gpu, canvas: &mut Canvas) {
 /// Why a model can't be painted on, in words.
 fn mesh_error_text(e: &MeshError) -> String {
     match e {
-        MeshError::NoFaces => "it has no faces".to_owned(),
-        MeshError::PointCloud => "it is a point cloud, with no faces to paint".to_owned(),
-        MeshError::NoTextureCoordinates => "it has no texture coordinates".to_owned(),
+        MeshError::NoFaces => spoken("it has no faces").to_owned(),
+        MeshError::PointCloud => spoken("it is a point cloud, with no faces to paint").to_owned(),
+        MeshError::NoTextureCoordinates => spoken("it has no texture coordinates").to_owned(),
         MeshError::TooLarge => format!("it has more than {MAX_TRIANGLES} triangles"),
         MeshError::Malformed(line) => format!("line {line} can't be read"),
         MeshError::Unreadable => "it isn't a model file that can be read".to_owned(),
@@ -3423,7 +3424,7 @@ impl State {
         view.paint_through = scene.paint_through;
         view.within = canvas.selection_view().cloned();
         let mut encoder =
-            gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("3D stroke") });
+            gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(spoken("3D stroke")) });
         let seen = screen.layer_view(screen_doc.current());
         let reach = match (scene.laying.as_ref(), seen) {
             (Some(was), Some(now)) => view.project_laid(
@@ -3488,7 +3489,7 @@ impl State {
                     follows_camera: look.follows_camera,
                 };
                 let mut encoder =
-                    gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("3D material") });
+                    gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(spoken("3D material")) });
                 view.project_material(gpu, &mut encoder, part, k, canvas.stroke_view(), &look, target.stroke_target());
                 gpu.queue.submit([encoder.finish()]);
                 target.stroke_drawn(reach);
@@ -3620,7 +3621,7 @@ impl State {
         let Some(view) = scene.view.as_mut() else { return };
         view.set_convert(convert);
         view.set_grid(Some(grid));
-        let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("3D view") });
+        let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(spoken("3D view")) });
         // each set's texture, its smaller levels made again when its picture has changed (the
         // current part's colour is the session's own unless a channel is painted on)
         scene.filtered.resize(scene.sets.len(), None);
@@ -3728,7 +3729,7 @@ fn stroke_grain(
         follows_camera: brush.setting("grain_follows_camera") >= 0.5,
     };
     let view = scene.view.as_mut()?;
-    let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("3D grain") });
+    let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(spoken("3D grain")) });
     let grain = view.project_grain(gpu, &mut encoder, scene.current, &look);
     gpu.queue.submit([encoder.finish()]);
     grain
@@ -3906,8 +3907,8 @@ impl ModelInfo {
 #[uniffi::export]
 pub fn model_warning_name(warning: ModelWarning) -> String {
     match warning {
-        ModelWarning::OverlappingUvs => "Overlapping UV Coordinates",
-        ModelWarning::RepeatingTextures => "Repeating Textures",
+        ModelWarning::OverlappingUvs => spoken("Overlapping UV Coordinates"),
+        ModelWarning::RepeatingTextures => spoken("Repeating Textures"),
     }
     .to_owned()
 }
