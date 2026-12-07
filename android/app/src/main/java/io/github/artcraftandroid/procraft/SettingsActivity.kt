@@ -121,6 +121,11 @@ private val Groups: List<Pair<String, List<Setting>>> = listOf(
         ),
     ),
     "Display" to listOf(
+        Toggle(
+            CanvasViewModel.HIDE_TOP_BAR, "Hide the Top Bar",
+            "The top bar stays out of the way while you draw, leaving its room to the artwork. The side bar and the rest of the interface stay.",
+            false,
+        ),
         Choice(
             CanvasViewModel.CRISP_ZOOM, "Crisp Pixels From",
             CanvasViewModel.CRISP_ZOOMS.map { if (it == 0) "Never" else "$it%" }, CanvasViewModel.CRISP_ZOOMS.indexOf(300),

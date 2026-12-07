@@ -2527,6 +2527,10 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     var fitInside = interfacePrefs.getBoolean(FIT_INSIDE, false)
         private set
 
+    /** The top bar is put away while drawing, leaving its room to the artwork; the side bar stays. */
+    var topBarHidden by mutableStateOf(interfacePrefs.getBoolean(HIDE_TOP_BAR, false))
+        private set
+
     /** New artworks don't record their time-lapse. */
     var timeLapseDisabled = interfacePrefs.getBoolean(NO_TIME_LAPSE, false)
         private set
@@ -2564,6 +2568,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         if (!singleTouchCompanion) companionMode = CompanionMode.NONE
         orientationMemory = interfacePrefs.getBoolean(ORIENTATION_MEMORY, true)
         fitInside = interfacePrefs.getBoolean(FIT_INSIDE, false)
+        topBarHidden = interfacePrefs.getBoolean(HIDE_TOP_BAR, false)
         timeLapseDisabled = interfacePrefs.getBoolean(NO_TIME_LAPSE, false)
         session?.let(::applyAppSettings)
         applyFitInsets()
@@ -2602,7 +2607,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         }
         val atEdge = barMoved(io.github.artcraftandroid.procraft.core.LayoutBar.SIDE_BAR) == null
         val side = if (showSideBar && atEdge) (io.github.artcraftandroid.procraft.ui.Pc.sideBarShown.value + io.github.artcraftandroid.procraft.ui.Pc.PopoverGap.value) * density else 0f
-        s.setFitInsets(if (rightHanded) 0f else side, io.github.artcraftandroid.procraft.ui.Pc.barShown.value * density, if (rightHanded) side else 0f, 0f)
+        // the top bar put away, a fitted canvas keeps that room too
+        val top = if (topBarHidden) 0f else io.github.artcraftandroid.procraft.ui.Pc.barShown.value * density
+        s.setFitInsets(if (rightHanded) 0f else side, top, if (rightHanded) side else 0f, 0f)
     }
 
     /** A new artwork just started: without time-lapse if it is turned off. */
@@ -10403,6 +10410,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         const val COLOR_HISTORY_SHOWN = "color_history_shown"
         const val ORIENTATION_MEMORY = "orientation_memory"
         const val FIT_INSIDE = "fit_inside"
+
+        /** The top bar put away, so the drawing has its room: the side bar and the rest stay. */
+        const val HIDE_TOP_BAR = "hide_top_bar"
         const val NO_TIME_LAPSE = "no_time_lapse"
         const val SIMPLIFIED_UNDOS = "simplified_undos"
 
