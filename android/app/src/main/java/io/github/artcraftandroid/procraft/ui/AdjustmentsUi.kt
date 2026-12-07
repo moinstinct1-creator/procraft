@@ -368,7 +368,10 @@ private val GridLine = Color(0xFF8A8A8A)
 private val BALANCE_PAIRS get() = listOf(
     Triple(t("Cyan"), t("Red"), listOf(Color(0xFF00FFFF), Color(0xFF808080), Color(0xFFFF0000))),
     Triple(t("Magenta"), t("Green"), listOf(Color(0xFFFF00FF), Color(0xFF808080), Color(0xFF00FF00))),
-    Triple(t("Yellow"), t("Blue"), listOf(Color(0xFFFFFF00), Color(0xFF808080), Color(0xFF0000FF))private val BALANCE_TONES get() = NES = listOf(t("Shadows"), t("Midtones"), t("Highlights"))
+    Triple(t("Yellow"), t("Blue"), listOf(Color(0xFFFFFF00), Color(0xFF808080), Color(0xFF0000FF))),
+)
+
+private val BALANCE_TONES get() = listOf(t("Shadows"), t("Midtones"), t("Highlights"))
 
 /**
  * The colour balance panel: three sliders between opposite colours, for the tone chosen below them
@@ -1108,7 +1111,9 @@ fun PerspectivePuck(vm: CanvasViewModel) {
 private val KindsFill get() = if (Pc.light) Color(0xFFFFFFFF) else Color(0xFF535353)
 private val KindsEdge get() = if (Pc.light) Color(0xFFFAFAFA) else Color(0xFF747474)
 private val GlitchTrack get() = if (Pc.light) Color(0xFFDDDDDD) else Color(0xFF2E2E2E)
-private val GlitchTick get() = if (Pc.light) Color(0xFFC8C8C8) else Color(0private val GLITCH_KINDS get() = TCH_KINDS = listOf(
+private val GlitchTick get() = if (Pc.light) Color(0xFFC8C8C8) else Color(0xFF4A4A4A)
+
+private val GLITCH_KINDS get() = listOf(
     Triple(GlitchKind.ARTIFACT, t("Artifact"), 111.dp),
     Triple(GlitchKind.WAVE, t("Wave"), 99.dp),
     Triple(GlitchKind.SIGNAL, t("Signal"), 104.dp),

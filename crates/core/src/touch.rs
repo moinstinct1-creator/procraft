@@ -207,7 +207,7 @@ pub struct TouchSettings {
     pub pen_second_button: Option<GestureAction>,
     /// Three fingers rubbed back and forth clear the layer.
     pub scrub: bool,
-    /// Three fingers dragged across change the brush's size, and up and down its opacity.
+    /// Three fingers dragged up and down change the brush's size, and across it its opacity.
     pub three_drag: bool,
     /// The pen's barrel rolled turns Liquify's twirl.
     pub liquify_roll: bool,
@@ -3111,7 +3111,8 @@ impl CanvasSession {
         (c.0 - last.0, c.1 - last.1)
     }
 
-    /// Three fingers dragged across make the brush bigger, up and down fainter.
+    /// Three fingers dragged up make the brush bigger, down smaller; dragged right they make it
+    /// less see-through, left more.
     fn brush_from_three(&self, step: (f32, f32), out: &mut Vec<TouchCommand>) {
         let (dx, dy) = step;
         if dx == 0.0 && dy == 0.0 {
@@ -3120,8 +3121,8 @@ impl CanvasSession {
         let mut st = self.shared.lock();
         let (w, h) = (st.window_size.0.max(1) as f32, st.window_size.1.max(1) as f32);
         let sliders = st.sliders_mut();
-        sliders.size = (sliders.size + dx / w).clamp(0.0, 1.0);
-        sliders.opacity = (sliders.opacity - dy / h).clamp(0.0, 1.0);
+        sliders.size = (sliders.size - dy / h).clamp(0.0, 1.0);
+        sliders.opacity = (sliders.opacity + dx / w).clamp(0.0, 1.0);
         drop(st);
         out.push(TouchCommand::BrushChanged);
     }
@@ -4615,6 +4616,37 @@ mod tests {
         }
         let d = due(&s).unwrap_or_default();
         assert!((5400.0 - 16.0..=5400.0).contains(&(d - 650.0)), "{d}");
+    }
+
+    #[test]
+    fn three_fingers_up_make_the_brush_bigger_and_right_make_it_clearer() {
+        let s = session();
+        s.set_brush_size(0.5);
+        s.set_brush_opacity(0.5);
+        let mut out = Vec::new();
+        // up: the largest size
+        s.brush_from_three((0.0, -0.25), &mut out);
+        {
+            let mut st = s.shared.lock();
+            let sl = st.sliders_mut();
+            assert!(sl.size > 0.5, "up made the brush bigger");
+            assert!((sl.opacity - 0.5).abs() < 1e-6, "up left the opacity alone");
+        }
+        // right: the most opacity
+        s.brush_from_three((0.25, 0.0), &mut out);
+        {
+            let mut st = s.shared.lock();
+            let sl = st.sliders_mut();
+            assert!(sl.opacity > 0.5, "right made it less see-through");
+            assert!((sl.size - 0.75).abs() < 1e-6, "right left the size alone");
+        }
+        // and the other way
+        s.brush_from_three((0.0, 0.5), &mut out);
+        s.brush_from_three((-0.5, 0.0), &mut out);
+        let mut st = s.shared.lock();
+        let sl = st.sliders_mut();
+        assert!(sl.size < 0.5, "down made the brush smaller");
+        assert!(sl.opacity < 0.5, "left made it fainter");
     }
 
     #[test]
