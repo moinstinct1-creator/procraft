@@ -137,6 +137,8 @@ impl State {
             self.needs_frame = true;
         }
         let to_screen = self.view.map(|v| v.to_screen());
+        // where the canvas stops smoothing between its pixels, read before the canvas is lent out
+        let crisp_from = self.crisp_from();
         // plugins' layers drawn sharp over the canvas, zoomed in and settled
         if let Some(to_screen) = to_screen
             && !self.scene_shown()
@@ -221,6 +223,7 @@ impl State {
                 }
                 None => {}
             }
+            // where the canvas stops smoothing, read before the document is lent out
             canvas.render(
                 gpu,
                 &mut self.doc,
@@ -235,7 +238,7 @@ impl State {
                     backdrop,
                     convert,
                     lut,
-                    crisp_from: self.crisp_from(),
+                    crisp_from,
                     look: shown_look,
                     traced: true,
                 }),
