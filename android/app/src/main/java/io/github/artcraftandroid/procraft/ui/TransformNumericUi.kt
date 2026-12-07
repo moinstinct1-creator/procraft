@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
 import io.github.artcraftandroid.procraft.core.TransformKind
+import io.github.artcraftandroid.procraft.i18n.t
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -115,7 +116,7 @@ fun TransformNumeric(vm: CanvasViewModel) {
                 Text(if (open.angle) "Rotation" else "Dimensions", color = KeyInk, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp, top = 12.dp, bottom = 12.dp))
                 if (open.angle) {
                     Row(Modifier.fillMaxWidth().height(41.dp).clip(RoundedCornerShape(10.dp)).background(FieldIdle), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Angle", color = KeyInk, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                        Text(t("Angle"), color = KeyInk, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
                         NumberField(shown(0), chosen = true) { field = 0 }
                     }
                 } else {
@@ -128,7 +129,7 @@ fun TransformNumeric(vm: CanvasViewModel) {
                             Modifier.size(52.dp, 35.dp).clip(RoundedCornerShape(9.dp)).background(if (linked) LinkOn else FieldIdle).tap { linked = !linked },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(PcIcons.Link, contentDescription = "Link", tint = if (linked) Pc.Accent else KeyInk, modifier = Modifier.size(22.dp))
+                            Icon(PcIcons.Link, contentDescription = t("Link"), tint = if (linked) Pc.Accent else KeyInk, modifier = Modifier.size(22.dp))
                         }
                         NumberField(shown(1), chosen = field == 1) {
                             field = 1

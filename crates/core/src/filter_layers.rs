@@ -24,7 +24,10 @@ use crate::plugins::PluginControl;
 use crate::{CanvasSession, State};
 
 /// What an undo step of a filter layer's settings is called.
-const SETTINGS_STEP: &str = "Filter Settings";
+#[allow(non_snake_case)]
+fn SETTINGS_STEP() -> &'static str {
+    crate::i18n::spoken("Filter Settings")
+}
 /// What adding one is called.
 const NEW_STEP: &str = "new layer";
 
@@ -358,7 +361,7 @@ impl State {
         let now = self.doc.layer(edit.layer).and_then(|l| l.filter.clone());
         if commit && was != now {
             if let Some(canvas) = self.canvas.as_mut() {
-                canvas.name_next_step(SETTINGS_STEP);
+                canvas.name_next_step(SETTINGS_STEP());
                 canvas.record_document(edit.before.clone());
             }
             self.revision += 1;

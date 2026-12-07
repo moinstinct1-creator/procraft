@@ -18,6 +18,7 @@ use std::sync::Arc;
 use procraft_engine::document::{BlendMode, Document, LayerId, LayerKind};
 use procraft_engine::formats::{self, PsdKind, PsdLayer};
 
+use crate::i18n::spoken;
 use crate::{CanvasSession, MobileError};
 
 /// The gallery thumbnail's longest side, pixels.
@@ -2241,7 +2242,7 @@ pub fn save_failure_said(reason: String) -> String {
     if crate::storage::says_full(&reason) {
         crate::storage::NO_ROOM.to_owned()
     } else {
-        "This artwork couldn't be saved.".to_owned()
+        spoken("This artwork couldn't be saved.").to_owned()
     }
 }
 

@@ -1,0 +1,91 @@
+package io.github.artcraftandroid.procraft.i18n
+
+/**
+ * The Arabic of the strings that carry a value in them, and of the pieces of a sentence the code
+ * builds: Arabic puts the value somewhere else than English does, so each of these is the line of
+ * the workbook he approved (its row named in the comment) rather than a lookup by the English.
+ */
+internal object ArPhrases {
+    /** “${it.name}” goes, and its settings with it. (row 128) */
+    fun pluginRemoved(name: Any?): String =
+        if (Lang.arabic) "سيُحذف \"$name\" مع إعداداته." else "“$name” goes, and its settings with it."
+
+    /** Last reset point: $at (row 283) */
+    fun lastResetPoint(at: Any?): String =
+        if (Lang.arabic) "آخر نقطة تصفير: $at" else "Last reset point: $at"
+
+    /** “${it.name}” is on every mesh of this texture set. (row 508) */
+    fun sharedLayer(name: Any?): String =
+        if (Lang.arabic) "\"$name\" موجود على كل شبكات مجموعة الخامات هذه." else "“$name” is on every mesh of this texture set."
+
+    /** “${l.name}” can't be changed while it is locked. (row 509) */
+    fun locked(name: Any?): String =
+        if (Lang.arabic) "لا يمكن تغيير \"$name\" وهو مقفل." else "“$name” can't be changed while it is locked."
+
+    /** “${l.name}” can't be liquified while its alpha is locked. (row 510) */
+    fun alphaLocked(name: Any?): String =
+        if (Lang.arabic) "لا يمكن تسييل \"$name\" وشفافيته مقفلة." else "“$name” can't be liquified while its alpha is locked."
+
+    /** “${l.name}” holds no layers to change. (row 511) */
+    fun noLayers(name: Any?): String =
+        if (Lang.arabic) "\"$name\" لا يحتوي على طبقات لتغييرها." else "“$name” holds no layers to change."
+
+    /** “${l.name}” is a group: choose one of the layers in it. (row 512) */
+    fun group(name: Any?): String =
+        if (Lang.arabic) "\"$name\" مجموعة: اختر إحدى طبقاتها." else "“$name” is a group: choose one of the layers in it."
+
+    /** This file has more layers than a canvas its size can hold (${outcome.most}). (row 636) */
+    fun tooManyPsdLayers(most: Any?): String =
+        if (Lang.arabic) "يحتوي هذا الملف على طبقات أكثر مما تستوعبه لوحة بهذا الحجم ($most)." else "This file has more layers than a canvas its size can hold ($most)."
+
+    /** This model can't be opened: $it. (row 653) */
+    fun modelUnopened(why: Any?): String =
+        if (Lang.arabic) "تعذّر فتح هذا المجسّم: $why." else "This model can't be opened: $why."
+
+    /** This PDF has more pages than a canvas its size can hold as layers (${outcome.most}). (row 656) */
+    fun tooManyPdfPages(most: Any?): String =
+        if (Lang.arabic) "يحتوي ملف PDF هذا على صفحات أكثر مما تستوعبه لوحة بهذا الحجم كطبقات ($most)." else "This PDF has more pages than a canvas its size can hold as layers ($most)."
+
+    /** Saved $saved of ${files.size} to Gallery (row 689) */
+    fun savedToGallery(saved: Any?, of: Any?): String =
+        if (Lang.arabic) "حُفظ $saved من $of في المعرض" else "Saved $saved of $of to Gallery"
+
+    /** Delete “${a.name}”? (rows 699, 700) */
+    fun delete(name: Any?): String =
+        if (Lang.arabic) "حذف \"$name\"؟" else "Delete “$name”?"
+
+    /** Its ${st.artworks.size} artworks go with it. This can't be undone. (row 702) */
+    fun itsArtworksGo(count: Any?): String =
+        if (Lang.arabic) "ستُحذف معها $count من الأعمال. ولا رجعة عنه." else "Its $count artworks go with it. This can't be undone."
+
+    /** This is ProCraft's 32-bit version ... and your artworks stay. (row 117) */
+    fun wrongBuild(): String =
+        if (Lang.arabic) {
+            "هذه نسخة ProCraft بدقة 32 بت، للأجهزة اللوحية الأقدم. هذا الجهاز يشغّل نسخة 64 بت، وهي التي تتوقعها " +
+                "إصدارات Android الأحدث: ثبّت الملف المنتهي بـ arm64.apk فوق هذه النسخة، وستبقى أعمالك كما هي."
+        } else {
+            "This is ProCraft's 32-bit version, for older tablets. This tablet runs the 64-bit one, which newer " +
+                "Android expects: install the file ending in arm64.apk over this one, and your artworks stay."
+        }
+
+    /** Painting on this model may not go as expected because of: (row 483), then what, a line each. */
+    fun modelWarnings(what: String): String =
+        if (Lang.arabic) "قد لا يُرسَم على هذا المجسّم كما هو متوقع بسبب:\n$what" else "Painting on this model may not go as expected because of:\n$what"
+
+    /** “$name” can't be changed while (row 507), then what hides it. */
+    fun changedWhile(name: Any?): String =
+        if (Lang.arabic) "لا يمكن تغيير \"$name\" أثناء " else "“$name” can't be changed while "
+
+    /** Snapped to (row 1054), then what the stroke snapped to. */
+    fun snappedTo(): String = if (Lang.arabic) "انطبق على " else "Snapped to "
+
+    /** (what the tool does) with the current brush (row 1074) */
+    fun withCurrentBrush(): String = if (Lang.arabic) " بالفرشاة الحالية" else " with the current brush"
+
+    /**
+     * A done notice for a setting that was switched: "Advanced Mesh on". The workbook left the two
+     * words to him; he chose تشغيل and إيقاف.
+     */
+    fun settingNotice(name: String, on: Boolean): String =
+        if (Lang.arabic) "$name ${if (on) "تشغيل" else "إيقاف"}" else "$name ${if (on) "on" else "off"}"
+}

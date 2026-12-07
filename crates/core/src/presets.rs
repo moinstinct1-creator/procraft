@@ -3,6 +3,7 @@
 //! gallery starts with; and the list as each app keeps it (a JSON array).
 
 use crate::colour::{cmyk_profiles, is_cmyk_profile};
+use crate::i18n::spoken;
 
 /// The longest side a canvas can have, pixels.
 pub const MAX_SIDE: u32 = 16384;
@@ -144,13 +145,13 @@ pub fn profile_chip(profile: String) -> String {
 pub fn standard_presets() -> Vec<CanvasPreset> {
     let comic = cmyk_profiles().into_iter().next().unwrap_or_else(|| SRGB.to_owned());
     vec![
-        CanvasPreset::new("Square", "px", (4096.0, 4096.0), 132.0, SRGB),
+        CanvasPreset::new(spoken("Square"), "px", (4096.0, 4096.0), 132.0, SRGB),
         // 4K is named for its width, and 4096 is the most a canvas side takes on any device: it
         // stays where it was
         CanvasPreset::new("4K", "px", (4096.0, 1714.0), 132.0, SRGB),
         CanvasPreset::new("A4", "mm", (210.0, 297.0), 350.0, SRGB),
         CanvasPreset::new("4 \u{d7} 6 Photo", "in", (6.0, 4.0), 600.0, SRGB),
-        CanvasPreset::new("Paper", "in", (11.0, 8.5), 350.0, SRGB),
+        CanvasPreset::new(spoken("Paper"), "in", (11.0, 8.5), 350.0, SRGB),
         // printed: CMYK
         CanvasPreset::new("Comic", "in", (6.0, 9.5), 425.0, &comic),
     ]

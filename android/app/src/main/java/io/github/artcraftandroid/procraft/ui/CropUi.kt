@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
+import io.github.artcraftandroid.procraft.i18n.t
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -138,7 +139,7 @@ fun BoxScope.CropOverlay(vm: CanvasViewModel) {
     }
     SizeReadout(vm)
     ToolHeader(
-        "Crop and Resize",
+        t("Crop and Resize"),
         listOf(
             ToolButton("Cancel") { vm.endCrop(false) },
             ToolButton("Settings", chosen = vm.cropSettingsOpen) { vm.cropSettingsOpen = !vm.cropSettingsOpen },
@@ -195,7 +196,7 @@ private fun CropSettings(vm: CanvasViewModel, modifier: Modifier) {
             Row(Modifier.padding(top = 10.dp).fillMaxWidth().height(44.dp).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 NumberField(w.toString(), "px", Modifier.width(137.dp)) { it.toIntOrNull()?.let { v -> vm.changeCropSize(v, null) } }
                 Box(Modifier.padding(horizontal = 8.dp).size(34.dp, 40.dp).clickable { vm.changeCropAspectLocked(!vm.cropAspectLocked) }, contentAlignment = Alignment.Center) {
-                    Icon(PcIcons.Link, contentDescription = "Aspect lock", tint = if (vm.cropAspectLocked) Pc.Accent else SettingsInk, modifier = Modifier.size(20.dp))
+                    Icon(PcIcons.Link, contentDescription = t("Aspect lock"), tint = if (vm.cropAspectLocked) Pc.Accent else SettingsInk, modifier = Modifier.size(20.dp))
                 }
                 NumberField(h.toString(), "px", Modifier.width(137.dp)) { it.toIntOrNull()?.let { v -> vm.changeCropSize(null, v) } }
             }
@@ -205,7 +206,7 @@ private fun CropSettings(vm: CanvasViewModel, modifier: Modifier) {
                     NumberField("%.1f".format(vm.cropDpi), null, Modifier.width(80.dp).height(36.dp)) { it.toFloatOrNull()?.let(vm::changeCropDpi) }
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(RowLine))
-                SwitchRow("Resample canvas", vm.cropResample, vm::changeCropResample)
+                SwitchRow(t("Resample canvas"), vm.cropResample, vm::changeCropResample)
                 Box(Modifier.fillMaxWidth().height(1.dp).background(RowLine))
                 SwitchRow("Snapping", vm.cropSnapping, vm::changeCropSnapping)
             }

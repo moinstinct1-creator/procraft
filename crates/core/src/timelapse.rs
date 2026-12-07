@@ -23,6 +23,7 @@ use std::sync::Arc;
 
 use parking_lot::Mutex;
 
+use crate::i18n::spoken;
 use crate::layers::ThumbnailImage;
 use crate::project::{PackageTimeLapse, file_error, write_atomically};
 
@@ -247,8 +248,10 @@ enum Problem {
 }
 
 /// What [`TimeLapse::take_problem`] says.
-const PROBLEM_TEXT: &str =
-    "The time-lapse couldn't be kept. The disk may be full: replay and export leave out what wasn't kept.";
+#[allow(non_snake_case)]
+fn PROBLEM_TEXT() -> &'static str {
+    spoken("The time-lapse couldn't be kept. The disk may be full: replay and export leave out what wasn't kept.")
+}
 
 struct State {
     /// Frames kept so far, and the last picture's hash (a picture the same as it isn't kept).
@@ -576,7 +579,7 @@ impl TimeLapse {
         self.problem
             .compare_exchange(Problem::Untold as u8, told, Relaxed, Relaxed)
             .is_ok()
-            .then(|| PROBLEM_TEXT.to_owned())
+            .then(|| PROBLEM_TEXT().to_owned())
     }
 
     /// Frame `i`, straight RGBA (opaque); none if there is no such frame.

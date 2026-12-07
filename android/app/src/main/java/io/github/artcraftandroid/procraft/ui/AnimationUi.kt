@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
 import io.github.artcraftandroid.procraft.core.AnimationPlayback
+import io.github.artcraftandroid.procraft.i18n.t
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
@@ -158,7 +159,7 @@ fun BoxScope.AnimationBar(vm: CanvasViewModel) {
                 val pages = vm.animation?.pages == true
                 Row(Modifier.fillMaxWidth().padding(start = BarInset, end = BarInset, top = 8.dp).height(30.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (pages) "Page Assist" else if (vm.playingFrame != null) "Pause" else "Play", color = BarInk, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                        if (pages) "Page Assist" else if (vm.playingFrame != null) t("Pause") else t("Play"), color = BarInk, fontSize = 17.sp, fontWeight = FontWeight.Bold,
                         modifier = if (pages) Modifier else Modifier.clickable { vm.togglePlaying() },
                     )
                     Spacer(Modifier.weight(1f))
@@ -171,7 +172,7 @@ fun BoxScope.AnimationBar(vm: CanvasViewModel) {
                         vm.frameOptionsOpen = false
                     }
                     Spacer(Modifier.width(23.dp))
-                    BarText(if (pages) "New Page" else "Add Frame", Modifier) { vm.addFrame() }
+                    BarText(if (pages) t("New Page") else t("Add Frame"), Modifier) { vm.addFrame() }
                 }
                 Timeline(vm, barWidth - 24.dp, Modifier.offset(x = 12.dp, y = 42.dp))
             }
@@ -267,7 +268,7 @@ private fun Timeline(vm: CanvasViewModel, width: Dp, modifier: Modifier) {
 /** Timeline place [slot]'s name: "Frame N", counting only the frames that play, else "Background" or "Foreground". */
 private fun frameLabel(vm: CanvasViewModel, slot: Int, frame: Int): String {
     val played = vm.playedSlots
-    if (slot !in played) return if (frame == 0) "Background" else "Foreground"
+    if (slot !in played) return if (frame == 0) "Background" else t("Foreground")
     val first = played.firstOrNull()?.let { vm.frameSlots.getOrNull(it) } ?: 0
     return "Frame ${frame - first + 1}"
 }
@@ -300,7 +301,7 @@ private fun ColumnScope.AnimationSettingsPage(vm: CanvasViewModel, onColors: () 
     val a = vm.animation ?: return
     Text("Settings", color = Pc.PanelTitle, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 14.dp, top = 11.dp, bottom = 21.dp))
     Group {
-        for ((i, pair) in listOf(AnimationPlayback.LOOP to "Loop", AnimationPlayback.PING_PONG to "Ping-Pong", AnimationPlayback.ONE_SHOT to "One Shot").withIndex()) {
+        for ((i, pair) in listOf(AnimationPlayback.LOOP to t("Loop"), AnimationPlayback.PING_PONG to t("Ping-Pong"), AnimationPlayback.ONE_SHOT to t("One Shot")).withIndex()) {
             val (mode, label) = pair
             val chosen = a.playback == mode
             if (i > 0) RowLine()
@@ -315,19 +316,19 @@ private fun ColumnScope.AnimationSettingsPage(vm: CanvasViewModel, onColors: () 
     }
     Spacer(Modifier.height(10.dp))
     SliderGroup {
-        ValueSlider("Frames Per Second", "${a.fps}", (a.fps.toFloat() - 1f) / 59f) { v -> vm.changeAnimation { it.copy(fps = (1 + (v * 59f).roundToInt()).toUInt()) } }
+        ValueSlider(t("Frames Per Second"), "${a.fps}", (a.fps.toFloat() - 1f) / 59f) { v -> vm.changeAnimation { it.copy(fps = (1 + (v * 59f).roundToInt()).toUInt()) } }
         val onion = a.onionFrames.toInt()
-        ValueSlider("Onion skin frames", when (onion) { 0 -> "None"; MAX_ONION -> "Max"; else -> "$onion" }, onion / MAX_ONION.toFloat()) { v ->
+        ValueSlider(t("Onion skin frames"), when (onion) { 0 -> "None"; MAX_ONION -> "Max"; else -> "$onion" }, onion / MAX_ONION.toFloat()) { v ->
             vm.changeAnimation { it.copy(onionFrames = (v * MAX_ONION).roundToInt().toUInt()) }
         }
-        ValueSlider("Onion skin opacity", "${(a.onionOpacity * 100).roundToInt()} %", a.onionOpacity) { v -> vm.changeAnimation { it.copy(onionOpacity = v) } }
+        ValueSlider(t("Onion skin opacity"), "${(a.onionOpacity * 100).roundToInt()} %", a.onionOpacity) { v -> vm.changeAnimation { it.copy(onionOpacity = v) } }
     }
     Spacer(Modifier.height(9.dp))
     Group {
-        ToggleRow("Blend primary frame", a.blendPrimary, 44.5.dp) { vm.changeAnimation { it.copy(blendPrimary = !it.blendPrimary) } }
+        ToggleRow(t("Blend primary frame"), a.blendPrimary, 44.5.dp) { vm.changeAnimation { it.copy(blendPrimary = !it.blendPrimary) } }
         RowLine()
         Box(Modifier.fillMaxWidth().height(44.5.dp).clickable(onClick = onColors).padding(start = 16.dp), contentAlignment = Alignment.CenterStart) {
-            Text("Onion skin colors", color = Pc.PanelTitle, fontSize = 17.sp)
+            Text(t("Onion skin colors"), color = Pc.PanelTitle, fontSize = 17.sp)
         }
     }
 }
@@ -407,10 +408,10 @@ private fun ColumnScope.FrameOptionsPage(vm: CanvasViewModel) {
     val last = vm.animationFrames.size - 1
     // re-read when the hold changes
     val hold = vm.holdVersion.let { vm.frameHold() }
-    Text(if (a.pages) "Page options" else "Frame options", color = Pc.PanelTitle, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 14.dp, top = 11.dp, bottom = 15.dp))
+    Text(if (a.pages) t("Page options") else t("Frame options"), color = Pc.PanelTitle, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 14.dp, top = 11.dp, bottom = 15.dp))
     if (!a.pages) {
         SliderGroup(top = 4.dp) {
-            ValueSlider("Hold duration", if (hold == 0) "None" else "$hold", hold / CanvasViewModel.MAX_HOLD.toFloat(), onEnd = vm::endFrameHold) { v ->
+            ValueSlider(t("Hold duration"), if (hold == 0) "None" else "$hold", hold / CanvasViewModel.MAX_HOLD.toFloat(), onEnd = vm::endFrameHold) { v ->
                 vm.changeFrameHold((v * CanvasViewModel.MAX_HOLD).roundToInt())
             }
         }
@@ -428,7 +429,7 @@ private fun ColumnScope.FrameOptionsPage(vm: CanvasViewModel) {
         if (vm.tweensOn && !a.pages && vm.heldPlace == 0 && index < last) {
             RowLine()
             Row(Modifier.fillMaxWidth().height(44.dp).clickable { vm.addInbetween() }.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("In-between", color = Pc.PanelTitle, fontSize = 17.sp)
+                Text(t("In-between"), color = Pc.PanelTitle, fontSize = 17.sp)
             }
         }
         // a plugin's actions for the frame, after the app's own
@@ -436,7 +437,7 @@ private fun ColumnScope.FrameOptionsPage(vm: CanvasViewModel) {
         for (action in actions) {
             RowLine()
             Row(Modifier.fillMaxWidth().height(44.dp).clickable { vm.runFrameAction(action.key) }.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(action.label, color = Pc.PanelTitle, fontSize = 17.sp)
+                Text(t(action.label), color = Pc.PanelTitle, fontSize = 17.sp)
             }
         }
     }

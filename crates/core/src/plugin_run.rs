@@ -201,6 +201,7 @@
 //!   if it has it, `procraft_brush_under(stroke: i32, len: i32) -> i32` takes the colours under the
 //!   dabs it asked about.
 
+use crate::i18n::spoken;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::{Duration, Instant};
 
@@ -552,49 +553,55 @@ impl Hook {
     /// What it lets a plugin do, for the screen that asks whether to import one.
     pub(crate) fn sentence(self) -> &'static str {
         match self {
-            Hook::Position => "This plugin can change where your strokes land.",
-            Hook::PickLayer => "This plugin can make the eyedropper read the current layer alone.",
-            Hook::InterfaceScale => "This plugin can make the interface bigger or smaller.",
-            Hook::PasteMask => "This plugin can put what you paste into the current mask.",
-            Hook::FillMask => "This plugin can take parts out of a ColorDrop fill.",
-            Hook::FillAllLayers => "This plugin can make ColorDrop fill by every layer you see.",
-            Hook::RadialSegments => "This plugin can change how many parts radial symmetry makes.",
-            Hook::HideUndoNotice => "This plugin can hide the notice undo and redo show.",
-            Hook::InterfaceColour => "This plugin can change the interface's colours.",
-            Hook::PinPanels => "This plugin can keep panels open while you paint.",
-            Hook::OpacityTogether => "This plugin can change the opacity of all the layers you've picked at once.",
-            Hook::RandomiseBrush => "This plugin can set a brush's settings at random in the brush studio.",
-            Hook::ColourTriangle => "This plugin can change how the colour panel's Classic picker looks.",
-            Hook::QuickshapeCurve => "This plugin can make QuickShape snap strokes to curves.",
-            Hook::StrokeSound => "This plugin can play a sound as you draw.",
-            Hook::Inbetween => "This plugin can draw frames between your animation's frames.",
-            Hook::Picker => "This plugin can draw the colour panel's Classic picker its own way.",
-            Hook::StrokeKept => "This plugin can act on your artwork each time you finish a stroke.",
-            Hook::LayerAdded => "This plugin can act on your artwork each time you add a layer.",
-            Hook::KeyShortcut => "This plugin can change what your keyboard's keys do.",
-            Hook::KeepClear => "This plugin can keep the interface clear of the status bar and the camera.",
-            Hook::Layers => "This plugin can add kinds of layer whose strokes it keeps, and draw them again.",
-            Hook::Brushes => "This plugin can read brush files and draw their brushes its own way.",
-            Hook::InterfacePartScale => "This plugin can make parts of the interface bigger or smaller.",
-            Hook::FloatingPickerOnly => "This plugin can show the floating colour window with its picker alone.",
-            Hook::HideNotices => "This plugin can hide the notices shown when something is done.",
-            Hook::FloatingPanels => "This plugin can let panels float in windows of their own.",
-            Hook::GestureLock => "This plugin can keep two-finger gestures from turning the canvas.",
-            Hook::ViewLook => "This plugin can change how the canvas looks on the screen, never the artwork.",
-            Hook::Paper => "This plugin can give the canvas a paper that your strokes and its background show.",
-            Hook::ReferenceWindows => "This plugin can let more than one Reference window be open.",
-            Hook::Pressure => "This plugin can change how hard your strokes press, a finger's too.",
-            Hook::BrushPreviewColour => "This plugin can draw the brush library's sample strokes in another colour.",
-            Hook::LayerLabel => "This plugin can show a colour on the rows of layers it has marked.",
-            Hook::SurroundPicture => "This plugin can show a picture you pick round the canvas.",
-            Hook::SliderLook => "This plugin can change how the side bar's sliders look.",
-            Hook::StrokeFill => "This plugin can make your strokes fill what they go round.",
-            Hook::ColourPanel => "This plugin can change how the colour panel's sliders and swatch work.",
-            Hook::ViewDimOthers => "This plugin can dim the layers but the one you're on, on the screen alone.",
-            Hook::PanelLayout => "This plugin can snap, fold and dock the floating panels.",
-            Hook::ArtworkSaved => "This plugin can keep a copy of each artwork you save in a folder you pick.",
-            Hook::VideoExported => "This plugin can put the time-lapse videos you export in a folder you pick.",
-            Hook::GalleryOpened => "This plugin can bring artworks from a folder you pick into your gallery.",
+            Hook::Position => spoken("This plugin can change where your strokes land."),
+            Hook::PickLayer => spoken("This plugin can make the eyedropper read the current layer alone."),
+            Hook::InterfaceScale => spoken("This plugin can make the interface bigger or smaller."),
+            Hook::PasteMask => spoken("This plugin can put what you paste into the current mask."),
+            Hook::FillMask => spoken("This plugin can take parts out of a ColorDrop fill."),
+            Hook::FillAllLayers => spoken("This plugin can make ColorDrop fill by every layer you see."),
+            Hook::RadialSegments => spoken("This plugin can change how many parts radial symmetry makes."),
+            Hook::HideUndoNotice => spoken("This plugin can hide the notice undo and redo show."),
+            Hook::InterfaceColour => spoken("This plugin can change the interface's colours."),
+            Hook::PinPanels => spoken("This plugin can keep panels open while you paint."),
+            Hook::OpacityTogether => {
+                spoken("This plugin can change the opacity of all the layers you've picked at once.")
+            }
+            Hook::RandomiseBrush => spoken("This plugin can set a brush's settings at random in the brush studio."),
+            Hook::ColourTriangle => spoken("This plugin can change how the colour panel's Classic picker looks."),
+            Hook::QuickshapeCurve => spoken("This plugin can make QuickShape snap strokes to curves."),
+            Hook::StrokeSound => spoken("This plugin can play a sound as you draw."),
+            Hook::Inbetween => spoken("This plugin can draw frames between your animation's frames."),
+            Hook::Picker => spoken("This plugin can draw the colour panel's Classic picker its own way."),
+            Hook::StrokeKept => spoken("This plugin can act on your artwork each time you finish a stroke."),
+            Hook::LayerAdded => spoken("This plugin can act on your artwork each time you add a layer."),
+            Hook::KeyShortcut => spoken("This plugin can change what your keyboard's keys do."),
+            Hook::KeepClear => spoken("This plugin can keep the interface clear of the status bar and the camera."),
+            Hook::Layers => spoken("This plugin can add kinds of layer whose strokes it keeps, and draw them again."),
+            Hook::Brushes => spoken("This plugin can read brush files and draw their brushes its own way."),
+            Hook::InterfacePartScale => spoken("This plugin can make parts of the interface bigger or smaller."),
+            Hook::FloatingPickerOnly => {
+                spoken("This plugin can show the floating colour window with its picker alone.")
+            }
+            Hook::HideNotices => spoken("This plugin can hide the notices shown when something is done."),
+            Hook::FloatingPanels => spoken("This plugin can let panels float in windows of their own."),
+            Hook::GestureLock => spoken("This plugin can keep two-finger gestures from turning the canvas."),
+            Hook::ViewLook => spoken("This plugin can change how the canvas looks on the screen, never the artwork."),
+            Hook::Paper => spoken("This plugin can give the canvas a paper that your strokes and its background show."),
+            Hook::ReferenceWindows => spoken("This plugin can let more than one Reference window be open."),
+            Hook::Pressure => spoken("This plugin can change how hard your strokes press, a finger's too."),
+            Hook::BrushPreviewColour => {
+                spoken("This plugin can draw the brush library's sample strokes in another colour.")
+            }
+            Hook::LayerLabel => spoken("This plugin can show a colour on the rows of layers it has marked."),
+            Hook::SurroundPicture => spoken("This plugin can show a picture you pick round the canvas."),
+            Hook::SliderLook => spoken("This plugin can change how the side bar's sliders look."),
+            Hook::StrokeFill => spoken("This plugin can make your strokes fill what they go round."),
+            Hook::ColourPanel => spoken("This plugin can change how the colour panel's sliders and swatch work."),
+            Hook::ViewDimOthers => spoken("This plugin can dim the layers but the one you're on, on the screen alone."),
+            Hook::PanelLayout => spoken("This plugin can snap, fold and dock the floating panels."),
+            Hook::ArtworkSaved => spoken("This plugin can keep a copy of each artwork you save in a folder you pick."),
+            Hook::VideoExported => spoken("This plugin can put the time-lapse videos you export in a folder you pick."),
+            Hook::GalleryOpened => spoken("This plugin can bring artworks from a folder you pick into your gallery."),
         }
     }
 
@@ -747,11 +754,11 @@ impl Stop {
     pub(crate) fn text(self) -> &'static str {
         match self {
             Stop::TooSlow => "Switched off: it took too long.",
-            Stop::Crashed => "Switched off: it crashed.",
-            Stop::Memory => "Switched off: it asked for too much memory.",
-            Stop::Nonsense => "Switched off: it gave an answer that makes no sense.",
-            Stop::Damaged => "Can't run: its files don't hold up.",
-            Stop::Cancelled => "Stopped: what it was doing was cancelled.",
+            Stop::Crashed => spoken("Switched off: it crashed."),
+            Stop::Memory => spoken("Switched off: it asked for too much memory."),
+            Stop::Nonsense => spoken("Switched off: it gave an answer that makes no sense."),
+            Stop::Damaged => spoken("Can't run: its files don't hold up."),
+            Stop::Cancelled => spoken("Stopped: what it was doing was cancelled."),
         }
     }
 }

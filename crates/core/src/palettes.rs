@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+use crate::i18n::spoken;
 use procraft_engine::palette::{self, Palette};
 
 /// A palette as the panels show it: its name and its thirty swatches (empty slots none).
@@ -60,7 +61,7 @@ impl Palettes {
 
     /// A new empty palette at the end.
     pub fn add(&self) {
-        self.change(|p, _| p.push(Palette::empty("Untitled Palette")));
+        self.change(|p, _| p.push(Palette::empty(spoken("Untitled Palette"))));
     }
 
     /// Our example palettes back, those missing added at the end.
@@ -168,7 +169,7 @@ impl Palettes {
         if colours.is_empty() {
             return false;
         }
-        self.change(|p, _| p.push(Palette::new("Palette from image", colours.into_iter().map(Some))));
+        self.change(|p, _| p.push(Palette::new(spoken("Palette from image"), colours.into_iter().map(Some))));
         true
     }
 }
@@ -183,15 +184,15 @@ pub fn colour_name(rgb: u32) -> String {
     let saturation = if max > 0.0 { (max - min) / max } else { 0.0 };
     if saturation < 0.05 {
         let grey = if lightness > 0.98 {
-            "White"
+            spoken("White")
         } else if lightness > 0.75 {
-            "Light Gray"
+            spoken("Light Gray")
         } else if lightness > 0.35 {
-            "Gray"
+            spoken("Gray")
         } else if lightness > 0.08 {
-            "Dark Gray"
+            spoken("Dark Gray")
         } else {
-            "Black"
+            spoken("Black")
         };
         return grey.to_owned();
     }
@@ -205,33 +206,34 @@ pub fn colour_name(rgb: u32) -> String {
         60.0 * ((r - g) / d + 4.0)
     };
     // each name up to the hue it ends at
-    const NAMES: [(f32, &str); 18] = [
+    #[allow(non_snake_case)]
+    let NAMES: [(f32, &'static str); 18] = [
         (8.0, "Red"),
-        (20.0, "Red Orange"),
-        (40.0, "Orange"),
-        (50.0, "Yellow Orange"),
+        (20.0, spoken("Red Orange")),
+        (40.0, spoken("Orange")),
+        (50.0, spoken("Yellow Orange")),
         (65.0, "Yellow"),
-        (80.0, "Yellow Green"),
+        (80.0, spoken("Yellow Green")),
         (150.0, "Green"),
-        (170.0, "Green Cyan"),
+        (170.0, spoken("Green Cyan")),
         (195.0, "Cyan"),
-        (220.0, "Sky Blue"),
+        (220.0, spoken("Sky Blue")),
         (250.0, "Blue"),
-        (275.0, "Violet"),
-        (290.0, "Purple"),
+        (275.0, spoken("Violet")),
+        (290.0, spoken("Purple")),
         (320.0, "Magenta"),
-        (325.0, "Magenta Pink"),
-        (342.0, "Pink"),
-        (352.0, "Pink Red"),
+        (325.0, spoken("Magenta Pink")),
+        (342.0, spoken("Pink")),
+        (352.0, spoken("Pink Red")),
         (361.0, "Red"),
     ];
     let name = NAMES.iter().find(|(end, _)| hue < *end).map_or("Red", |(_, n)| n);
     if saturation < 0.2 {
-        format!("Grayish {name}")
+        crate::i18n::shade_grayish(name)
     } else if lightness < 0.5 {
-        format!("Dark {name}")
+        crate::i18n::shade_dark(name)
     } else if lightness > 0.8 {
-        format!("Light {name}")
+        crate::i18n::shade_light(name)
     } else {
         name.to_owned()
     }

@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
 import io.github.artcraftandroid.procraft.core.PluginLayerFilter
+import io.github.artcraftandroid.procraft.i18n.t
 
 private val FiltersVeil = Color(0x80000000)
 private val FiltersSheet get() = if (Pc.light) Color(0xFFF2F2F7) else Color(0xFF1C1C1E)
@@ -69,7 +70,7 @@ internal fun FilterLayerList(filters: List<PluginLayerFilter>, onPick: (String) 
                     .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } },
             ) {
                 Row(Modifier.fillMaxWidth().padding(start = 19.dp, end = 19.dp, top = 30.dp).height(39.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Filter Layer", color = FiltersTitle, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+                    Text(t("Filter Layer"), color = FiltersTitle, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
                     Text("Cancel", color = FiltersDim, fontSize = 17.sp, maxLines = 1, modifier = Modifier.clickable(onClick = onClose))
                 }
                 LazyColumn(Modifier.fillMaxWidth().padding(start = 19.dp, end = 19.dp, top = 14.dp, bottom = 19.dp)) {

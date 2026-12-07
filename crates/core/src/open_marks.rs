@@ -3,6 +3,7 @@
 //! so picking it again tells that rather than opening it at once into the same end: the gallery
 //! stays usable, and the artwork can be opened anyway, shared or deleted from there.
 
+use crate::i18n::spoken;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -53,7 +54,7 @@ pub fn opening_ended_run(dir: String) -> Option<u32> {
 /// The title of what is asked before an artwork whose opening closed the app opens again.
 #[uniffi::export]
 pub fn opening_ended_app_title() -> String {
-    "ProCraft closed while opening this artwork".to_owned()
+    spoken("ProCraft closed while opening this artwork").to_owned()
 }
 
 /// What is asked, by how that run ended: the device short of memory (`low_memory`), when closing
@@ -80,11 +81,11 @@ pub enum RunEnd {
 #[uniffi::export]
 pub fn opening_ended_app_said_after(end: RunEnd) -> String {
     match end {
-        RunEnd::LowMemory => "Your device ran low on memory. Closing other apps first may help.",
+        RunEnd::LowMemory => spoken("Your device ran low on memory. Closing other apps first may help."),
         RunEnd::Crashed => {
-            "It crashed. It may crash again if you open it now. Share the log so the problem can be found."
+            spoken("It crashed. It may crash again if you open it now. Share the log so the problem can be found.")
         }
-        RunEnd::Unknown => "It may close again if you open it now. Share the log so the problem can be found.",
+        RunEnd::Unknown => spoken("It may close again if you open it now. Share the log so the problem can be found."),
     }
     .to_owned()
 }

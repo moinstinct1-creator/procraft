@@ -22,10 +22,19 @@ use crate::{CanvasSession, State};
 /// A draw that takes longer than this can't follow a finger, so it waits for the finger to let go.
 const FOLLOWS_A_FINGER: Duration = Duration::from_millis(150);
 
-const STOPPED_SLOW: &str = "Switched off: it took too long.";
-const STOPPED_DEVICE: &str = "Switched off: it can't run on this device.";
+#[allow(non_snake_case)]
+fn STOPPED_SLOW() -> &'static str {
+    crate::i18n::spoken("Switched off: it took too long.")
+}
+#[allow(non_snake_case)]
+fn STOPPED_DEVICE() -> &'static str {
+    crate::i18n::spoken("Switched off: it can't run on this device.")
+}
 const TOO_BIG: &str = "This filter takes too long on a canvas this big.";
-const NO_DEVICE: &str = "The canvas isn't ready for a filter yet.";
+#[allow(non_snake_case)]
+fn NO_DEVICE() -> &'static str {
+    crate::i18n::spoken("The canvas isn't ready for a filter yet.")
+}
 
 /// What a filter's panel shows.
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
@@ -135,7 +144,7 @@ impl State {
                 open.slow = took > FOLLOWS_A_FINGER;
                 return false;
             }
-            FilterRun::Spent => (Some(STOPPED_SLOW), STOPPED_SLOW),
+            FilterRun::Spent => (Some(STOPPED_SLOW()), STOPPED_SLOW()),
             FilterRun::Cut | FilterRun::Lost => (Some(STOPPED_DRIVER), STOPPED_DRIVER),
             FilterRun::TooLong => (None, TOO_BIG),
         };
@@ -219,7 +228,7 @@ impl CanvasSession {
             let mut st = self.shared.lock();
             (st.gpu.clone(), !std::mem::replace(&mut st.filters.saved, true))
         };
-        let Some(gpu) = gpu else { return Some(NO_DEVICE.to_owned()) };
+        let Some(gpu) = gpu else { return Some(NO_DEVICE().to_owned()) };
         // all a hang or a crash can then cost is what came after this
         if first
             && let Some(dir) = saved_in
@@ -234,8 +243,8 @@ impl CanvasSession {
             Err(e) => {
                 log::warn!("a plugin filter wouldn't compile: {e}");
                 plugins.filter_tried();
-                plugins.stop_filter(&id, STOPPED_DEVICE);
-                return Some(format!("{} stopped. {STOPPED_DEVICE}", ready.name));
+                plugins.stop_filter(&id, STOPPED_DEVICE());
+                return Some(format!("{} stopped. {}", ready.name, STOPPED_DEVICE()));
             }
         };
         let open =

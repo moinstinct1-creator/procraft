@@ -11,12 +11,16 @@ use procraft_engine::document::LayerId;
 use procraft_gpu::Filter;
 
 use crate::adjust::LiquifyKind;
+use crate::i18n::spoken;
 use crate::liquify::LiquifyRun;
 use crate::{CanvasSession, State};
 
 /// What an undo or redo of Liquify's opening and closing is called.
 pub(crate) const LIQUIFY_STEP: &str = "Liquify";
-const ADJUST_STEP: &str = "Adjust";
+#[allow(non_snake_case)]
+fn ADJUST_STEP() -> &'static str {
+    crate::i18n::spoken("Adjust")
+}
 const RESET_STEP: &str = "Reset";
 
 /// The kinds of step.
@@ -85,14 +89,14 @@ enum Closed {
 /// What undo and redo call a stroke of `kind`.
 fn way(kind: LiquifyKind) -> &'static str {
     match kind {
-        LiquifyKind::Push => "Push",
-        LiquifyKind::TwirlRight => "Twirl Right",
-        LiquifyKind::TwirlLeft => "Twirl Left",
-        LiquifyKind::Pinch => "Pinch",
-        LiquifyKind::Expand => "Expand",
-        LiquifyKind::Crystals => "Crystals",
-        LiquifyKind::Edge => "Edge",
-        LiquifyKind::Reconstruct => "Reconstruct",
+        LiquifyKind::Push => spoken("Push"),
+        LiquifyKind::TwirlRight => spoken("Twirl Right"),
+        LiquifyKind::TwirlLeft => spoken("Twirl Left"),
+        LiquifyKind::Pinch => spoken("Pinch"),
+        LiquifyKind::Expand => spoken("Expand"),
+        LiquifyKind::Crystals => spoken("Crystals"),
+        LiquifyKind::Edge => spoken("Edge"),
+        LiquifyKind::Reconstruct => spoken("Reconstruct"),
     }
 }
 
@@ -173,7 +177,7 @@ impl State {
     /// The Adjust slider moves: one step for as long as its drag goes on.
     pub(crate) fn liquify_adjusts(&mut self) {
         if self.liquify_steps.open.is_none_or(|s| s.kind != StepKind::Adjust) {
-            self.open_liquify_step(StepKind::Adjust, ADJUST_STEP);
+            self.open_liquify_step(StepKind::Adjust, ADJUST_STEP());
         }
     }
 

@@ -4,6 +4,7 @@
 use procraft_engine::document::{BlendMode, Document, LayerId, LayerKind, Place, Unseen};
 
 use crate::CanvasSession;
+use crate::i18n::spoken;
 
 pub(crate) const BLEND_MODE_STEP: &str = "blend mode";
 
@@ -242,10 +243,10 @@ fn lock_name(d: &Document, id: LayerId, on: bool) -> &'static str {
     let by_group = |l: &procraft_engine::document::Layer| !on && !l.locked && !d.locked_groups(id).is_empty();
     let group = d.layer(id).is_some_and(|l| l.kind == LayerKind::Group || by_group(l));
     match (on, group) {
-        (true, false) => "Lock layer",
-        (false, false) => "Unlock layer",
-        (true, true) => "Lock Layer Group",
-        (false, true) => "Unlock Layer Group",
+        (true, false) => spoken("Lock layer"),
+        (false, false) => spoken("Unlock layer"),
+        (true, true) => spoken("Lock Layer Group"),
+        (false, true) => spoken("Unlock Layer Group"),
     }
 }
 
@@ -266,16 +267,16 @@ fn layer_options(l: &LayerInfo, masked: bool, guided: bool) -> Vec<LayerOptionRo
     match l.kind {
         LayerType::Group => {
             if unlocked {
-                row(O::Ungroup, "Ungroup", None);
-                row(O::Flatten, "Flatten", None);
+                row(O::Ungroup, spoken("Ungroup"), None);
+                row(O::Flatten, spoken("Flatten"), None);
             }
         }
         LayerType::Mask => {
             if unlocked {
                 row(O::Select, "Select", None);
-                row(O::Fill, "Fill Layer", None);
+                row(O::Fill, spoken("Fill Layer"), None);
                 row(O::Clear, "Clear", None);
-                row(O::Invert, "Invert", None);
+                row(O::Invert, spoken("Invert"), None);
             }
         }
         // a filter layer: its settings; it has no paint to select, copy, fill or invert
@@ -284,10 +285,10 @@ fn layer_options(l: &LayerInfo, masked: bool, guided: bool) -> Vec<LayerOptionRo
                 row(O::FilterSettings, "Filter Settings", None);
             }
             if !masked {
-                row(O::Mask, "Mask", None);
+                row(O::Mask, spoken("Mask"), None);
             }
             if l.can_clip {
-                row(O::ClippingMask, "Clipping Mask", Some(l.clipped));
+                row(O::ClippingMask, spoken("Clipping Mask"), Some(l.clipped));
             }
         }
         LayerType::Paint => {
@@ -299,7 +300,7 @@ fn layer_options(l: &LayerInfo, masked: bool, guided: bool) -> Vec<LayerOptionRo
             if !drawn_from_data && unlocked {
                 row(O::Fill, "Fill Layer", None);
                 row(O::Clear, "Clear", None);
-                row(O::AlphaLock, "Alpha Lock", Some(l.alpha_lock));
+                row(O::AlphaLock, spoken("Alpha Lock"), Some(l.alpha_lock));
             }
             // one mask each: with one, its Merge Mask comes last instead
             if !masked {
@@ -310,18 +311,18 @@ fn layer_options(l: &LayerInfo, masked: bool, guided: bool) -> Vec<LayerOptionRo
             }
             if l.text {
                 if unlocked {
-                    row(O::EditText, "Edit Text", None);
-                    row(O::Rasterize, "Rasterize", None);
+                    row(O::EditText, spoken("Edit Text"), None);
+                    row(O::Rasterize, spoken("Rasterize"), None);
                 }
             } else if l.plugin_kind.is_some() {
                 if guided || l.assisted {
-                    row(O::DrawingAssist, "Drawing Assist", Some(l.assisted));
+                    row(O::DrawingAssist, spoken("Drawing Assist"), Some(l.assisted));
                 }
                 // its strokes cleared, recoloured or restyled as strokes
                 if unlocked {
                     row(O::Clear, "Clear", None);
-                    row(O::Recolour, "Recolour", None);
-                    row(O::ApplyBrush, "Apply Brush", None);
+                    row(O::Recolour, spoken("Recolour"), None);
+                    row(O::ApplyBrush, spoken("Apply Brush"), None);
                     row(O::Rasterize, "Rasterize", None);
                 }
             } else {
@@ -339,14 +340,14 @@ fn layer_options(l: &LayerInfo, masked: bool, guided: bool) -> Vec<LayerOptionRo
     }
     if l.kind != LayerType::Mask && unlocked {
         if l.can_merge {
-            row(O::MergeDown, "Merge Down", None);
+            row(O::MergeDown, spoken("Merge Down"), None);
         }
         if l.can_combine {
-            row(O::CombineDown, "Combine Down", None);
+            row(O::CombineDown, spoken("Combine Down"), None);
         }
     }
     if masked && unlocked {
-        row(O::MergeMask, "Merge Mask", None);
+        row(O::MergeMask, spoken("Merge Mask"), None);
     }
     rows
 }
@@ -608,7 +609,7 @@ impl CanvasSession {
             d.set_current(frame);
             let id = d.add_layer();
             let n = procraft_engine::animation::frames(d).len();
-            d.rename(id, &format!("{} {n}", if pages { "Page" } else { "Frame" }));
+            d.rename(id, &format!("{} {n}", if pages { spoken("Page") } else { spoken("Frame") }));
             Some(id.0)
         })
         .unwrap_or(0)
@@ -946,7 +947,7 @@ impl CanvasSession {
     /// hidden by a group, by its layer (a mask) or by another shown alone stays so. Returns what
     /// the notice band says, or None if its box was ticked already.
     pub fn show_layer(&self, id: u64) -> Option<String> {
-        self.set_layer_visible(id, true).then(|| "Show layer".to_owned())
+        self.set_layer_visible(id, true).then(|| spoken("Show layer").to_owned())
     }
 
     /// The rows a drag of layer `id` in the panel takes along (see
@@ -1014,7 +1015,7 @@ impl CanvasSession {
 
     /// Shows or hides layer `id`: one step, named as measured ("Undo Toggle visibility").
     pub fn set_layer_visible(&self, id: u64, visible: bool) -> bool {
-        self.change("Toggle visibility", |d| {
+        self.change(spoken("Toggle visibility"), |d| {
             changed(d, id, |l| l.visible != visible)
                 .then(|| d.set_visible(LayerId(id), visible))
                 .filter(|ok| *ok)
@@ -1031,7 +1032,7 @@ impl CanvasSession {
         if solo.is_some_and(|s| self.shared.lock().doc.layer(s).is_none()) {
             return false;
         }
-        self.change("Solo visibility", |d| (d.solo != solo).then(|| d.solo = solo));
+        self.change(spoken("Solo visibility"), |d| (d.solo != solo).then(|| d.solo = solo));
         true
     }
 
@@ -1046,10 +1047,11 @@ impl CanvasSession {
     /// Returns what the notice band says, or None if nothing changed.
     pub fn tap_visibility(&self, id: u64) -> Option<String> {
         if self.solo().is_some() {
-            return self.set_solo(None).then(|| "Solo visibility off".to_owned());
+            return self.set_solo(None).then(|| spoken("Solo visibility off").to_owned());
         }
         let visible = self.shared.lock().doc.layer(LayerId(id))?.visible;
-        self.set_layer_visible(id, !visible).then(|| if visible { "Hide layer" } else { "Show layer" }.to_owned())
+        self.set_layer_visible(id, !visible)
+            .then(|| if visible { spoken("Hide layer") } else { "Show layer" }.to_owned())
     }
 
     /// Layer `id`'s visibility box held: it shows alone, or, alone already, every layer shows as
@@ -1057,7 +1059,7 @@ impl CanvasSession {
     pub fn hold_visibility(&self, id: u64) -> Option<String> {
         let on = self.solo() != Some(id);
         self.set_solo(on.then_some(id))
-            .then(|| if on { "Solo visibility on" } else { "Solo visibility off" }.to_owned())
+            .then(|| if on { spoken("Solo visibility on") } else { "Solo visibility off" }.to_owned())
     }
 
     /// Opacity 0..1; `done` ends the drag (one undo step for the whole drag).
@@ -1106,7 +1108,7 @@ impl CanvasSession {
 
     /// Turns layer `id`'s alpha lock on or off: one step, named as measured ("Undo Alpha Lock on").
     pub fn set_layer_alpha_lock(&self, id: u64, on: bool) -> bool {
-        self.change(if on { "Alpha Lock on" } else { "Alpha Lock off" }, |d| {
+        self.change(if on { spoken("Alpha Lock on") } else { spoken("Alpha Lock off") }, |d| {
             changed(d, id, |l| l.alpha_lock != on)
                 .then(|| d.set_alpha_lock(LayerId(id), on))
                 .filter(|ok| *ok)

@@ -632,7 +632,7 @@ fn a_folder_out_of_reach_is_told_once_and_again_after_it_was_reached() {
         told.extend(app.plugins.gallery_opened(Arc::clone(&app.store)).notice);
     }
     println!("folder out of reach through 5 saves and 5 gallery openings: told {} time(s)", told.len());
-    assert_eq!(told, [FOLDER_UNREACHABLE]);
+    assert_eq!(told, [FOLDER_UNREACHABLE()]);
     // the app goes on: the artwork as it was, nothing in the gallery changed
     assert_eq!(app.gallery().len(), 1);
     assert!(Stamp::of_artwork(&dir).is_some());
@@ -646,7 +646,7 @@ fn a_folder_out_of_reach_is_told_once_and_again_after_it_was_reached() {
         app.saved(&dir);
         again.extend(app.plugins.gallery_opened(Arc::clone(&app.store)).notice);
     }
-    assert_eq!(again, [FOLDER_UNREACHABLE]);
+    assert_eq!(again, [FOLDER_UNREACHABLE()]);
     // a folder picked again starts afresh
     app.access.unreachable.store(false, Ordering::Relaxed);
     assert!(app.plugins.set_folder(
@@ -663,7 +663,7 @@ fn a_session_tells_a_folder_out_of_reach_with_its_other_notices() {
     let s = CanvasSession::new(16, 16);
     s.use_plugins(Arc::clone(&app.plugins));
     app.folders().unreachable("gone");
-    assert_eq!(s.take_failure().as_deref(), Some(FOLDER_UNREACHABLE));
+    assert_eq!(s.take_failure().as_deref(), Some(FOLDER_UNREACHABLE()));
     assert_eq!(s.take_failure(), None);
 }
 

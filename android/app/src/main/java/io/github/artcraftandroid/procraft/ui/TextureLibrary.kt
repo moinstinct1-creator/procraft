@@ -46,6 +46,7 @@ import androidx.compose.ui.window.PopupProperties
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
 import io.github.artcraftandroid.procraft.core.PluginControl
 import io.github.artcraftandroid.procraft.core.PluginTexture
+import io.github.artcraftandroid.procraft.i18n.t
 
 private val TexturesVeil = Color(0x80000000)
 private val TexturesSheet get() = if (Pc.light) Color(0xFFF2F2F7) else Color(0xFF1C1C1E)
@@ -76,7 +77,7 @@ internal fun PluginTextureRow(control: PluginTexture, vm: CanvasViewModel) {
         Modifier.fillMaxWidth().height(44.dp).clickable { open = true }.padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(control.label, color = Pc.ActionsRow, fontSize = 17.sp, maxLines = 1)
+        Text(t(control.label), color = Pc.ActionsRow, fontSize = 17.sp, maxLines = 1)
         Box(Modifier.weight(1f))
         Text(textureName(vm, control), color = Pc.Accent, fontSize = 17.sp, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
     }
@@ -122,7 +123,7 @@ private fun TextureLibrary(vm: CanvasViewModel, key: String, onClose: () -> Unit
     val tiles = buildList {
         vm.grainLibrary.forEachIndexed { n, (name, image) -> add(Tile(name, image, n, null)) }
         own.forEach { (file, name, image) -> add(Tile(name, image, -1 - control.own.indexOf(file), file)) }
-        if (free >= 0) add(Tile("Add a picture", null, null, null))
+        if (free >= 0) add(Tile(t("Add a picture"), null, null, null))
     }
     PcPopup(atOrigin, onDismissRequest = onClose, properties = PopupProperties(focusable = true, clippingEnabled = false)) {
         Box(Modifier.fillMaxSize().background(TexturesVeil).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } }) {
@@ -131,7 +132,7 @@ private fun TextureLibrary(vm: CanvasViewModel, key: String, onClose: () -> Unit
                     .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false) } },
             ) {
                 Row(Modifier.fillMaxWidth().padding(start = 19.dp, end = 19.dp, top = 40.dp).height(39.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Textures", color = TexturesTitle, fontSize = 32.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+                    Text(t("Textures"), color = TexturesTitle, fontSize = 32.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
                     Text("Cancel", color = TexturesDim, fontSize = 17.sp, maxLines = 1, modifier = Modifier.clickable(onClick = onClose))
                 }
                 LazyVerticalGrid(
@@ -180,8 +181,8 @@ private fun TextureLibrary(vm: CanvasViewModel, key: String, onClose: () -> Unit
     deleting?.let { file ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Delete this picture?") },
-            text = { Text("It goes from the plugin's textures.") },
+            title = { Text(t("Delete this picture?")) },
+            text = { Text(t("It goes from the plugin's textures.")) },
             confirmButton = {
                 TextButton(onClick = {
                     vm.clearPluginFile(file)

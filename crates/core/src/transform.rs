@@ -7,6 +7,7 @@ use procraft_engine::transform::{Guides, Handle, Transform, TransformMode, conve
 use procraft_engine::warp;
 use procraft_gpu::Resample;
 
+use crate::i18n::spoken;
 use crate::{CanvasSession, State};
 
 /// How transformed pixels are resampled.
@@ -545,15 +546,15 @@ impl CanvasSession {
         let st = self.shared.lock();
         let current = st.doc.layer(st.doc.current());
         if current.is_some_and(|l| l.text.is_some()) {
-            "Rasterize the text to transform it"
+            spoken("Rasterize the text to transform it")
         } else if current.is_some_and(|l| l.plugin.is_some()) {
-            "Rasterize the layer to transform it"
+            spoken("Rasterize the layer to transform it")
         } else if st.selection.is_some() {
-            "Nothing is selected on this layer"
+            spoken("Nothing is selected on this layer")
         } else if current.is_some_and(|l| l.kind == LayerKind::Group) {
-            "This group is empty"
+            spoken("This group is empty")
         } else {
-            "This layer is empty"
+            spoken("This layer is empty")
         }
         .to_owned()
     }

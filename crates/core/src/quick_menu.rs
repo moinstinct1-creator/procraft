@@ -1,6 +1,7 @@
 //! The QuickMenu's actions: what each of its six buttons can be set to, by the name its picker
 //! lists, the picker's order, the buttons a menu starts with, and how the buttons are kept. What
 //! an action does stays with each app, as it opens their panels and tools.
+use crate::i18n::spoken;
 
 /// What a QuickMenu button can be set to. The adjustments are listed under Adjustments.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, uniffi::Enum)]
@@ -80,79 +81,82 @@ pub enum QuickAction {
 
 /// Each action: the name it is kept under (so a button keeps its action when the label changes),
 /// its label, and whether it is one of the adjustments.
-const ACTIONS: [(QuickAction, &str, &str, bool); 71] = [
-    (QuickAction::None, "NONE", "No Action", false),
-    (QuickAction::Guide2d, "GUIDE_2D", "2D Guide visibility", false),
-    (QuickAction::ActualSize, "ACTUAL_SIZE", "Actual size", false),
-    (QuickAction::AddText, "ADD_TEXT", "Add Text", false),
-    (QuickAction::AlphaLock, "ALPHA_LOCK", "Alpha Lock", false),
-    (QuickAction::AnimationAssist, "ANIMATION_ASSIST", "Animation Assist", false),
-    (QuickAction::BrushScaling, "BRUSH_SCALING", "Brush scaling", false),
-    (QuickAction::ClearLayer, "CLEAR_LAYER", "Clear layer", false),
-    (QuickAction::CopyPasteMenu, "COPY_PASTE_MENU", "Clipboard", false),
-    (QuickAction::Clone, "CLONE", "Clone", false),
-    (QuickAction::Copy, "COPY", "Copy", false),
-    (QuickAction::CopyCanvas, "COPY_CANVAS", "Copy canvas", false),
-    (QuickAction::Cut, "CUT", "Cut", false),
-    (QuickAction::DeleteLayer, "DELETE_LAYER", "Delete layer", false),
-    (QuickAction::DrawingAssist, "DRAWING_ASSIST", "Drawing Assist", false),
-    (QuickAction::DuplicateLayer, "DUPLICATE_LAYER", "Duplicate layer", false),
-    (QuickAction::Erase, "ERASE", "Erase", false),
-    (QuickAction::Eyedropper, "EYEDROPPER", "Eyedropper", false),
-    (QuickAction::FillLayer, "FILL_LAYER", "Fill layer", false),
-    (QuickAction::FitCanvas, "FIT_CANVAS", "Fit canvas", false),
-    (QuickAction::FlipHorizontal, "FLIP_HORIZONTAL", "Flip horizontally", false),
-    (QuickAction::FlipVertical, "FLIP_VERTICAL", "Flip vertically", false),
-    (QuickAction::Interface, "INTERFACE", "Full screen", false),
-    (QuickAction::GuideIsometric, "GUIDE_ISOMETRIC", "Isometric Guide visibility", false),
-    (QuickAction::LayerSelect, "LAYER_SELECT", "Layer Select", false),
-    (QuickAction::LayerOpacity, "LAYER_OPACITY", "Layer opacity", false),
-    (QuickAction::LayerVisibility, "LAYER_VISIBILITY", "Layer visibility", false),
-    (QuickAction::Liquify, "LIQUIFY", "Liquify", false),
-    (QuickAction::MergeDown, "MERGE_DOWN", "Merge down", false),
-    (QuickAction::NewLayer, "NEW_LAYER", "New layer", false),
-    (QuickAction::NextFrame, "NEXT_FRAME", "Next frame", false),
-    (QuickAction::OnionSkin, "ONION_SKIN", "Onion skin", false),
-    (QuickAction::Adjustments, "ADJUSTMENTS", "Open Adjustments", false),
-    (QuickAction::Colors, "COLORS", "Open Color panel", false),
-    (QuickAction::Layers, "LAYERS", "Open Layers panel", false),
-    (QuickAction::PageAssist, "PAGE_ASSIST", "Page Assist", false),
-    (QuickAction::Paint, "PAINT", "Paint", false),
-    (QuickAction::Paste, "PASTE", "Paste", false),
-    (QuickAction::GuidePerspective, "GUIDE_PERSPECTIVE", "Perspective Guide visibility", false),
-    (QuickAction::PreviousBrush, "PREVIOUS_BRUSH", "Previous brush", false),
-    (QuickAction::SwapColors, "SWAP_COLORS", "Previous color", false),
-    (QuickAction::PreviousFrame, "PREVIOUS_FRAME", "Previous frame", false),
-    (QuickAction::ProjectCanvas, "PROJECT_CANVAS", "Project canvas", false),
-    (QuickAction::QuickshapeOn, "QUICKSHAPE_ON", "QuickShape", false),
-    (QuickAction::Quickshape, "QUICKSHAPE", "QuickShape stroke", false),
-    (QuickAction::Recolor, "RECOLOR", "Recolor", false),
-    (QuickAction::Redo, "REDO", "Redo", false),
-    (QuickAction::Reference, "REFERENCE", "Reference", false),
-    (QuickAction::Brushes, "BRUSHES", "Select brush", false),
-    (QuickAction::SelectLayer, "SELECT_LAYER", "Select layer contents", false),
-    (QuickAction::Selection, "SELECTION", "Selection tool", false),
-    (QuickAction::CompanionMove, "COMPANION_MOVE", "Single touch move", false),
-    (QuickAction::CompanionZoom, "COMPANION_ZOOM", "Single touch zoom", false),
-    (QuickAction::Smudge, "SMUDGE", "Smudge", false),
-    (QuickAction::Solo, "SOLO", "Solo visibility", false),
-    (QuickAction::GuideSymmetry, "GUIDE_SYMMETRY", "Symmetry Guide visibility", false),
-    (QuickAction::Transform, "TRANSFORM", "Transform tool", false),
-    (QuickAction::Undo, "UNDO", "Undo", false),
-    (QuickAction::Bloom, "BLOOM", "Bloom", true),
-    (QuickAction::ChromaticAberration, "CHROMATIC_ABERRATION", "Chromatic Aberration", true),
-    (QuickAction::ColorBalance, "COLOR_BALANCE", "Color Balance", true),
-    (QuickAction::Curves, "CURVES", "Curves", true),
-    (QuickAction::GaussianBlur, "GAUSSIAN_BLUR", "Gaussian Blur", true),
-    (QuickAction::Glitch, "GLITCH", "Glitch", true),
-    (QuickAction::GradientMap, "GRADIENT_MAP", "Gradient Map", true),
-    (QuickAction::Halftone, "HALFTONE", "Halftone", true),
-    (QuickAction::Hsb, "HSB", "Hue, Saturation, Brightness", true),
-    (QuickAction::MotionBlur, "MOTION_BLUR", "Motion Blur", true),
-    (QuickAction::Noise, "NOISE", "Noise", true),
-    (QuickAction::PerspectiveBlur, "PERSPECTIVE_BLUR", "Perspective Blur", true),
-    (QuickAction::Sharpen, "SHARPEN", "Sharpen", true),
-];
+#[allow(non_snake_case)]
+fn ACTIONS() -> [(QuickAction, &'static str, &'static str, bool); 71] {
+    [
+        (QuickAction::None, "NONE", spoken("No Action"), false),
+        (QuickAction::Guide2d, "GUIDE_2D", spoken("2D Guide visibility"), false),
+        (QuickAction::ActualSize, "ACTUAL_SIZE", spoken("Actual size"), false),
+        (QuickAction::AddText, "ADD_TEXT", spoken("Add Text"), false),
+        (QuickAction::AlphaLock, "ALPHA_LOCK", "Alpha Lock", false),
+        (QuickAction::AnimationAssist, "ANIMATION_ASSIST", "Animation Assist", false),
+        (QuickAction::BrushScaling, "BRUSH_SCALING", "Brush scaling", false),
+        (QuickAction::ClearLayer, "CLEAR_LAYER", spoken("Clear layer"), false),
+        (QuickAction::CopyPasteMenu, "COPY_PASTE_MENU", spoken("Clipboard"), false),
+        (QuickAction::Clone, "CLONE", spoken("Clone"), false),
+        (QuickAction::Copy, "COPY", "Copy", false),
+        (QuickAction::CopyCanvas, "COPY_CANVAS", "Copy canvas", false),
+        (QuickAction::Cut, "CUT", "Cut", false),
+        (QuickAction::DeleteLayer, "DELETE_LAYER", spoken("Delete layer"), false),
+        (QuickAction::DrawingAssist, "DRAWING_ASSIST", "Drawing Assist", false),
+        (QuickAction::DuplicateLayer, "DUPLICATE_LAYER", spoken("Duplicate layer"), false),
+        (QuickAction::Erase, "ERASE", "Erase", false),
+        (QuickAction::Eyedropper, "EYEDROPPER", spoken("Eyedropper"), false),
+        (QuickAction::FillLayer, "FILL_LAYER", spoken("Fill layer"), false),
+        (QuickAction::FitCanvas, "FIT_CANVAS", spoken("Fit canvas"), false),
+        (QuickAction::FlipHorizontal, "FLIP_HORIZONTAL", spoken("Flip horizontally"), false),
+        (QuickAction::FlipVertical, "FLIP_VERTICAL", spoken("Flip vertically"), false),
+        (QuickAction::Interface, "INTERFACE", spoken("Full screen"), false),
+        (QuickAction::GuideIsometric, "GUIDE_ISOMETRIC", spoken("Isometric Guide visibility"), false),
+        (QuickAction::LayerSelect, "LAYER_SELECT", spoken("Layer Select"), false),
+        (QuickAction::LayerOpacity, "LAYER_OPACITY", spoken("Layer opacity"), false),
+        (QuickAction::LayerVisibility, "LAYER_VISIBILITY", spoken("Layer visibility"), false),
+        (QuickAction::Liquify, "LIQUIFY", "Liquify", false),
+        (QuickAction::MergeDown, "MERGE_DOWN", spoken("Merge down"), false),
+        (QuickAction::NewLayer, "NEW_LAYER", "New layer", false),
+        (QuickAction::NextFrame, "NEXT_FRAME", spoken("Next frame"), false),
+        (QuickAction::OnionSkin, "ONION_SKIN", spoken("Onion skin"), false),
+        (QuickAction::Adjustments, "ADJUSTMENTS", spoken("Open Adjustments"), false),
+        (QuickAction::Colors, "COLORS", spoken("Open Color panel"), false),
+        (QuickAction::Layers, "LAYERS", spoken("Open Layers panel"), false),
+        (QuickAction::PageAssist, "PAGE_ASSIST", "Page Assist", false),
+        (QuickAction::Paint, "PAINT", "Paint", false),
+        (QuickAction::Paste, "PASTE", "Paste", false),
+        (QuickAction::GuidePerspective, "GUIDE_PERSPECTIVE", spoken("Perspective Guide visibility"), false),
+        (QuickAction::PreviousBrush, "PREVIOUS_BRUSH", spoken("Previous brush"), false),
+        (QuickAction::SwapColors, "SWAP_COLORS", spoken("Previous color"), false),
+        (QuickAction::PreviousFrame, "PREVIOUS_FRAME", spoken("Previous frame"), false),
+        (QuickAction::ProjectCanvas, "PROJECT_CANVAS", "Project canvas", false),
+        (QuickAction::QuickshapeOn, "QUICKSHAPE_ON", spoken("QuickShape"), false),
+        (QuickAction::Quickshape, "QUICKSHAPE", spoken("QuickShape stroke"), false),
+        (QuickAction::Recolor, "RECOLOR", spoken("Recolor"), false),
+        (QuickAction::Redo, "REDO", "Redo", false),
+        (QuickAction::Reference, "REFERENCE", "Reference", false),
+        (QuickAction::Brushes, "BRUSHES", spoken("Select brush"), false),
+        (QuickAction::SelectLayer, "SELECT_LAYER", spoken("Select layer contents"), false),
+        (QuickAction::Selection, "SELECTION", spoken("Selection tool"), false),
+        (QuickAction::CompanionMove, "COMPANION_MOVE", spoken("Single touch move"), false),
+        (QuickAction::CompanionZoom, "COMPANION_ZOOM", spoken("Single touch zoom"), false),
+        (QuickAction::Smudge, "SMUDGE", "Smudge", false),
+        (QuickAction::Solo, "SOLO", "Solo visibility", false),
+        (QuickAction::GuideSymmetry, "GUIDE_SYMMETRY", spoken("Symmetry Guide visibility"), false),
+        (QuickAction::Transform, "TRANSFORM", spoken("Transform tool"), false),
+        (QuickAction::Undo, "UNDO", "Undo", false),
+        (QuickAction::Bloom, "BLOOM", spoken("Bloom"), true),
+        (QuickAction::ChromaticAberration, "CHROMATIC_ABERRATION", spoken("Chromatic Aberration"), true),
+        (QuickAction::ColorBalance, "COLOR_BALANCE", spoken("Color Balance"), true),
+        (QuickAction::Curves, "CURVES", spoken("Curves"), true),
+        (QuickAction::GaussianBlur, "GAUSSIAN_BLUR", spoken("Gaussian Blur"), true),
+        (QuickAction::Glitch, "GLITCH", spoken("Glitch"), true),
+        (QuickAction::GradientMap, "GRADIENT_MAP", spoken("Gradient Map"), true),
+        (QuickAction::Halftone, "HALFTONE", spoken("Halftone"), true),
+        (QuickAction::Hsb, "HSB", spoken("Hue, Saturation, Brightness"), true),
+        (QuickAction::MotionBlur, "MOTION_BLUR", spoken("Motion Blur"), true),
+        (QuickAction::Noise, "NOISE", spoken("Noise"), true),
+        (QuickAction::PerspectiveBlur, "PERSPECTIVE_BLUR", spoken("Perspective Blur"), true),
+        (QuickAction::Sharpen, "SHARPEN", spoken("Sharpen"), true),
+    ]
+}
 
 /// The buttons a QuickMenu starts with, clockwise from the top.
 const DEFAULTS: [QuickAction; 6] = [
@@ -165,7 +169,7 @@ const DEFAULTS: [QuickAction; 6] = [
 ];
 
 fn entry(action: QuickAction) -> (QuickAction, &'static str, &'static str, bool) {
-    ACTIONS.iter().copied().find(|e| e.0 == action).unwrap_or(ACTIONS[0])
+    ACTIONS().iter().copied().find(|e| e.0 == action).unwrap_or(ACTIONS()[0])
 }
 
 /// What an action's row and button say.
@@ -184,7 +188,7 @@ pub fn quick_action_adjusts(action: QuickAction) -> bool {
 #[uniffi::export]
 pub fn quick_actions_listed() -> Vec<Option<QuickAction>> {
     let mut rows: Vec<(&str, Option<QuickAction>)> =
-        ACTIONS.iter().filter(|e| !e.3).map(|e| (e.2, Some(e.0))).collect();
+        ACTIONS().iter().filter(|e| !e.3).map(|e| (e.2, Some(e.0))).collect();
     rows.push(("Adjustments", None));
     rows.sort_by(|a, b| a.0.cmp(b.0));
     rows.into_iter().map(|r| r.1).collect()
@@ -193,7 +197,7 @@ pub fn quick_actions_listed() -> Vec<Option<QuickAction>> {
 /// The rows under Adjustments, by name.
 #[uniffi::export]
 pub fn quick_adjustments_listed() -> Vec<QuickAction> {
-    let mut rows: Vec<(&str, QuickAction)> = ACTIONS.iter().filter(|e| e.3).map(|e| (e.2, e.0)).collect();
+    let mut rows: Vec<(&str, QuickAction)> = ACTIONS().iter().filter(|e| e.3).map(|e| (e.2, e.0)).collect();
     rows.sort_by(|a, b| a.0.cmp(b.0));
     rows.into_iter().map(|r| r.1).collect()
 }
@@ -202,8 +206,9 @@ pub fn quick_adjustments_listed() -> Vec<QuickAction> {
 /// nothing is kept or it is not six. A name not known any more is No Action.
 #[uniffi::export]
 pub fn quick_menu_slots(saved: Option<String>) -> Vec<QuickAction> {
-    let slots: Option<Vec<QuickAction>> = saved
-        .map(|s| s.split(',').map(|n| ACTIONS.iter().find(|e| e.1 == n).map_or(QuickAction::None, |e| e.0)).collect());
+    let slots: Option<Vec<QuickAction>> = saved.map(|s| {
+        s.split(',').map(|n| ACTIONS().iter().find(|e| e.1 == n).map_or(QuickAction::None, |e| e.0)).collect()
+    });
     slots.filter(|s| s.len() == DEFAULTS.len()).unwrap_or_else(|| DEFAULTS.to_vec())
 }
 
@@ -225,7 +230,7 @@ pub fn pen_button_actions(saved: Option<String>) -> Vec<Option<QuickAction>> {
         .unwrap_or_default()
         .split(',')
         .take(PEN_BUTTONS)
-        .map(|n| ACTIONS.iter().find(|e| e.1 == n).map(|e| e.0))
+        .map(|n| ACTIONS().iter().find(|e| e.1 == n).map(|e| e.0))
         .collect();
     actions.resize(PEN_BUTTONS, None);
     actions
@@ -298,7 +303,7 @@ fn menu_slots(saved: &str) -> Option<(Vec<QuickAction>, Vec<u64>)> {
         .split(',')
         .map(|n| match n.strip_prefix(BRUSH_KEPT).and_then(|k| k.parse::<u64>().ok()) {
             Some(key) => (QuickAction::Brushes, key),
-            None => (ACTIONS.iter().find(|e| e.1 == n).map_or(QuickAction::None, |e| e.0), 0),
+            None => (ACTIONS().iter().find(|e| e.1 == n).map_or(QuickAction::None, |e| e.0), 0),
         })
         .collect();
     (slots.len() == DEFAULTS.len()).then(|| slots.into_iter().unzip())
@@ -392,8 +397,8 @@ mod tests {
 
     #[test]
     fn every_action_is_named_once() {
-        for (i, e) in ACTIONS.iter().enumerate() {
-            assert!(ACTIONS.iter().skip(i + 1).all(|f| f.0 != e.0 && f.1 != e.1), "{e:?}");
+        for (i, e) in ACTIONS().iter().enumerate() {
+            assert!(ACTIONS().iter().skip(i + 1).all(|f| f.0 != e.0 && f.1 != e.1), "{e:?}");
         }
     }
 
@@ -464,7 +469,7 @@ mod tests {
         assert!(choices.contains(&Some(QuickAction::Undo)) && choices.contains(&Some(QuickAction::Redo)));
         assert!(choices.contains(&Some(QuickAction::Bloom)));
         assert!(!choices.contains(&Some(QuickAction::Brushes)));
-        assert_eq!(choices.len(), ACTIONS.len());
+        assert_eq!(choices.len(), ACTIONS().len());
     }
 
     #[test]

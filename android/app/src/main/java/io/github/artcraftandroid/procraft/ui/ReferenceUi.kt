@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
+import io.github.artcraftandroid.procraft.i18n.t
 import kotlin.math.roundToInt
 
 // the dark bars are glass, like the panels: what the picture has under them shows through, blurred
@@ -225,7 +226,7 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
                                     .clickable { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text("Import Image", color = Muted, fontSize = 16.sp)
+                                Text(t("Import Image"), color = Muted, fontSize = 16.sp)
                             }
                         }
                     }
@@ -259,7 +260,7 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
                                 .clickable { vm.addReferenceWindow(w) },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(PcIcons.Add, contentDescription = "Another reference window", tint = CloseInk, modifier = Modifier.size(18.dp))
+                            Icon(PcIcons.Add, contentDescription = t("Another reference window"), tint = CloseInk, modifier = Modifier.size(18.dp))
                         }
                     }
                     Box(
@@ -280,7 +281,7 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
                     horizontalArrangement = Arrangement.spacedBy(11.dp),
                 ) {
                     // on a model the third is the model itself; no Face without face tracking
-                    val kinds = listOf(CanvasViewModel.ReferenceMode.CANVAS to "Canvas", CanvasViewModel.ReferenceMode.IMAGE to "Image") +
+                    val kinds = listOf(CanvasViewModel.ReferenceMode.CANVAS to "Canvas", CanvasViewModel.ReferenceMode.IMAGE to t("Image")) +
                         listOfNotNull((CanvasViewModel.ReferenceMode.MODEL to "3D").takeIf { vm.modelOpen && w.index == 0 })
                     for ((mode, label) in kinds) {
                         val on = w.mode == mode

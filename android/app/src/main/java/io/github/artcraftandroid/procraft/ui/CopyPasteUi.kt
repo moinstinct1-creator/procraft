@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
+import io.github.artcraftandroid.procraft.i18n.t
 
 private val PanelFill get() = if (Pc.light) Color(0xFFE2E2E2) else Color(0xFF484848)
 private val PanelTitleInk get() = if (Pc.light) Color(0xFF393939) else Color(0xFFC5C5C5)
@@ -53,16 +54,16 @@ fun BoxScope.CopyPastePanel(vm: CanvasViewModel) {
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
             Box(Modifier.align(Alignment.TopCenter).padding(top = 5.dp).size(40.dp, 4.dp).clip(CircleShape).background(Color(0xFF7C7C7C)))
-            Text("Copy & Paste", color = PanelTitleInk, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.offset(x = 18.dp, y = 12.dp))
+            Text(t("Copy & Paste"), color = PanelTitleInk, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.offset(x = 18.dp, y = 12.dp))
             Box(Modifier.offset(x = 453.dp, y = 6.dp).size(40.dp).clip(CircleShape).background(CloseFill).clickable { vm.copyPasteOpen = false }, contentAlignment = Alignment.Center) {
                 Icon(PcIcons.Cross, contentDescription = "Close", tint = ButtonInk, modifier = Modifier.size(18.dp))
             }
             Row(Modifier.offset(y = 48.dp)) {
                 PanelButton(PcIcons.CopyCut, "Cut") { act(vm::cutLayer) }
                 PanelButton(PcIcons.CopyOne, "Copy") { act(vm::copyLayer) }
-                PanelButton(PcIcons.CopyAll, "Copy All") { act(vm::copyCanvas) }
+                PanelButton(PcIcons.CopyAll, t("Copy All")) { act(vm::copyCanvas) }
                 PanelButton(PcIcons.CopyDuplicate, "Duplicate") { act(vm::duplicateCurrent) }
-                PanelButton(PcIcons.CutPaste, "Cut & Paste") { act(vm::cutAndPaste) }
+                PanelButton(PcIcons.CutPaste, t("Cut & Paste")) { act(vm::cutAndPaste) }
                 PanelButton(PcIcons.PasteDown, "Paste", enabled = vm.canPaste) { act(vm::paste) }
             }
         }

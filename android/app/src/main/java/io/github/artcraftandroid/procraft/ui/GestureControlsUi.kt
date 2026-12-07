@@ -54,6 +54,7 @@ import io.github.artcraftandroid.procraft.canvas.heading
 import io.github.artcraftandroid.procraft.canvas.title
 import io.github.artcraftandroid.procraft.core.GesturePurpose
 import io.github.artcraftandroid.procraft.canvas.GestureSettings
+import io.github.artcraftandroid.procraft.i18n.t
 
 private val ScreenFill get() = if (Pc.light) Color(0xFFF3F3F3) else Color(0xFF1F1F1F)
 private val RailFill get() = if (Pc.light) Color(0xFFEBEBEB) else Color(0xFF272727)
@@ -217,7 +218,7 @@ fun GestureControls(vm: CanvasViewModel) {
                     Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(25.dp)).background(CardFill).clickable { resetting = true },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Reset to defaults", color = Ink, fontSize = 15.sp, maxLines = 1)
+                    Text(t("Reset to defaults"), color = Ink, fontSize = 15.sp, maxLines = 1)
                 }
             }
             Spacer(Modifier.height(40.dp))
@@ -225,8 +226,8 @@ fun GestureControls(vm: CanvasViewModel) {
     }
     Alert(
         if (resetting) Unit else null,
-        title = { "Reset gesture controls?" },
-        message = { "Every gesture goes back to how the app starts out." },
+        title = { t("Reset gesture controls?") },
+        message = { t("Every gesture goes back to how the app starts out.") },
         action = "Reset",
         onCancel = { resetting = false },
         onAction = {
@@ -255,7 +256,7 @@ private fun DelayRow(seconds: Float, enabled: Boolean, onChange: (Float) -> Unit
     val span = GestureSettings.MAX_DELAY_S - GestureSettings.MIN_DELAY_S
     val fraction = ((seconds - GestureSettings.MIN_DELAY_S) / span).coerceIn(0f, 1f)
     Row(Modifier.fillMaxWidth().height(50.dp).padding(start = 28.dp, end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Delay", color = Ink, fontSize = 15.sp, modifier = Modifier.width(74.dp))
+        Text(t("Delay"), color = Ink, fontSize = 15.sp, modifier = Modifier.width(74.dp))
         Box(
             Modifier.weight(1f).fillMaxHeight()
                 .then(

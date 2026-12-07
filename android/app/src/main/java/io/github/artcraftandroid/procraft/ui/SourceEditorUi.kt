@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
 import io.github.artcraftandroid.procraft.core.SourceKind
+import io.github.artcraftandroid.procraft.i18n.t
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -158,10 +159,10 @@ fun SourceEditor(vm: CanvasViewModel) {
             }
             Text(
                 when (kind) {
-                    SourceKind.SHAPE -> "Shape Editor"
-                    SourceKind.GRAIN -> "Grain Editor"
-                    SourceKind.METALLIC -> "Metallic Editor"
-                    SourceKind.ROUGHNESS -> "Roughness Editor"
+                    SourceKind.SHAPE -> t("Shape Editor")
+                    SourceKind.GRAIN -> t("Grain Editor")
+                    SourceKind.METALLIC -> t("Metallic Editor")
+                    SourceKind.ROUGHNESS -> t("Roughness Editor")
                 },
                 color = EditorTitle, fontSize = 22.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.offset(24.dp, if (landscape) 16.dp else 26.dp),
@@ -183,7 +184,7 @@ fun SourceEditor(vm: CanvasViewModel) {
                             }
                         }
                     }
-                    if (grain) CapsuleButton("Auto repeat", 107, on = repeating) { repeating = !repeating }
+                    if (grain) CapsuleButton(t("Auto repeat"), 107, on = repeating) { repeating = !repeating }
                     CapsuleButton("Cancel", 73) { vm.sourceEditing = null }
                 }
                 Spacer(Modifier.width(13.dp))
@@ -235,13 +236,13 @@ private fun ImportMenu(open: Boolean, onDismiss: () -> Unit, onPick: (Int) -> Un
         ) {
             Popover(320.dp, 160.dp, look, fill = Pc.LightPanel, corner = 24.dp, side = ArrowSide.TOP) {
                 Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
-                    Text("Image source options", color = Pc.LightText, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp, top = 16.dp, bottom = 12.dp))
+                    Text(t("Image source options"), color = Pc.LightText, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp, top = 16.dp, bottom = 12.dp))
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Pc.LightRow)) {
-                        MenuRow(PcIcons.SourcePhotoFill, "Import a photo", iconSize = 30.dp) { onPick(0) }
+                        MenuRow(PcIcons.SourcePhotoFill, t("Import a photo"), iconSize = 30.dp) { onPick(0) }
                         Box(Modifier.padding(start = 52.dp).fillMaxWidth().height(1.dp).background(Pc.LightSeparator))
-                        MenuRow(PcIcons.FolderFill, "Import a file", iconSize = 30.dp) { onPick(1) }
+                        MenuRow(PcIcons.FolderFill, t("Import a file"), iconSize = 30.dp) { onPick(1) }
                         Box(Modifier.padding(start = 52.dp).fillMaxWidth().height(1.dp).background(Pc.LightSeparator))
-                        MenuRow(PcIcons.SourceBooksFill, "Source Library", iconSize = 30.dp) { onPick(2) }
+                        MenuRow(PcIcons.SourceBooksFill, t("Source Library"), iconSize = 30.dp) { onPick(2) }
                     }
                     Spacer(Modifier.height(20.dp))
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Pc.LightRow)) {
@@ -277,16 +278,16 @@ private fun RepeatPanel(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            RepeatSlider("Grain scale", "%.1f".format(1f + scale * 3f).trimEnd('0').trimEnd('.'), scale, onScale)
-            RepeatSlider("Rotate", "${(rotate * 360f).roundToInt()}°", rotate, onRotate)
+            RepeatSlider(t("Grain scale"), "%.1f".format(1f + scale * 3f).trimEnd('0').trimEnd('.'), scale, onScale)
+            RepeatSlider(t("Rotate"), "${(rotate * 360f).roundToInt()}°", rotate, onRotate)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            RepeatSlider("Border overlap", if (overlap >= 1f) "Maximal" else if (overlap <= 0f) "None" else "${(overlap * 100).roundToInt()}%", overlap, onOverlap)
-            RepeatSlider("Mask hardness", if (hardness <= 0f) "Soft" else if (hardness >= 1f) "Hard" else "${(hardness * 100).roundToInt()}%", hardness, onHardness)
+            RepeatSlider(t("Border overlap"), if (overlap >= 1f) t("Maximal") else if (overlap <= 0f) "None" else "${(overlap * 100).roundToInt()}%", overlap, onOverlap)
+            RepeatSlider(t("Mask hardness"), if (hardness <= 0f) t("Soft") else if (hardness >= 1f) t("Hard") else "${(hardness * 100).roundToInt()}%", hardness, onHardness)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            RepeatSwitch("Mirror overlap", mirror, onMirror)
-            RepeatSwitch("Pyramid blending", pyramid, onPyramid)
+            RepeatSwitch(t("Mirror overlap"), mirror, onMirror)
+            RepeatSwitch(t("Pyramid blending"), pyramid, onPyramid)
         }
     }
 }
@@ -422,7 +423,7 @@ private fun LibrarySearch(query: String, onQuery: (String) -> Unit) {
             drawLine(LibraryHint, c + androidx.compose.ui.geometry.Offset(d, d), c + androidx.compose.ui.geometry.Offset(d + 5.dp.toPx(), d + 5.dp.toPx()), 2.4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
         }
         Box(Modifier.padding(start = 9.dp, end = 12.dp).weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (query.isEmpty()) Text("Search Library", color = LibraryHint, fontSize = 17.sp, maxLines = 1)
+            if (query.isEmpty()) Text(t("Search Library"), color = LibraryHint, fontSize = 17.sp, maxLines = 1)
             androidx.compose.foundation.text.BasicTextField(
                 query,
                 onValueChange = onQuery,

@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
 import io.github.artcraftandroid.procraft.core.ModelLight
+import io.github.artcraftandroid.procraft.i18n.t
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -73,17 +74,17 @@ private class Environment(val label: String, val asset: String, val icon: ImageV
 
 private val Environments by lazy {
     listOf(
-        Environment("Studio", "studio", PcIcons.EnvStudio),
-        Environment("Coast", "coast", PcIcons.EnvCoast),
-        Environment("Auditorium", "auditorium", PcIcons.EnvAuditorium),
-        Environment("City", "city", PcIcons.EnvCity),
-        Environment("Nightlife", "nightlife", PcIcons.EnvNightlife),
-        Environment("Portside", "portside", PcIcons.EnvPortside),
-        Environment("Industrial", "industrial", PcIcons.EnvIndustrial),
-        Environment("Sunrise", "sunrise", PcIcons.EnvSunrise),
-        Environment("Beach", "beach", PcIcons.EnvBeach),
-        Environment("Mountain", "mountain", PcIcons.EnvMountain),
-        Environment("Daytime", "daytime", PcIcons.EnvDaytime),
+        Environment(t("Studio"), "studio", PcIcons.EnvStudio),
+        Environment(t("Coast"), "coast", PcIcons.EnvCoast),
+        Environment(t("Auditorium"), "auditorium", PcIcons.EnvAuditorium),
+        Environment(t("City"), "city", PcIcons.EnvCity),
+        Environment(t("Nightlife"), "nightlife", PcIcons.EnvNightlife),
+        Environment(t("Portside"), "portside", PcIcons.EnvPortside),
+        Environment(t("Industrial"), "industrial", PcIcons.EnvIndustrial),
+        Environment(t("Sunrise"), "sunrise", PcIcons.EnvSunrise),
+        Environment(t("Beach"), "beach", PcIcons.EnvBeach),
+        Environment(t("Mountain"), "mountain", PcIcons.EnvMountain),
+        Environment(t("Daytime"), "daytime", PcIcons.EnvDaytime),
     )
 }
 
@@ -170,16 +171,16 @@ fun LightingStudio(vm: CanvasViewModel) {
             },
         )
         Box(Modifier.fillMaxWidth().height(85.dp).background(StudioBar).pointerInput(Unit) { detectTapGestures { environmentOpen = false } }) {
-            Text("Lighting Studio", color = StudioTitle, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.offset(32.dp, 27.dp))
+            Text(t("Lighting Studio"), color = StudioTitle, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.offset(32.dp, 27.dp))
             Row(Modifier.align(Alignment.TopEnd).padding(top = 21.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.height(43.dp).clip(CircleShape).background(PillFill).border(1.dp, PillEdge, CircleShape)) {
                     PillButton("Cancel", 73.dp, lit = false) { vm.closeLightingStudio(keep = false) }
-                    PillButton("Add Light", 92.dp, lit = false) {
+                    PillButton(t("Add Light"), 92.dp, lit = false) {
                         environmentOpen = false
                         lightOpen = null
                         vm.addLight()
                     }
-                    PillButton("Environment", 113.dp, lit = environmentOpen) { environmentOpen = !environmentOpen }
+                    PillButton(t("Environment"), 113.dp, lit = environmentOpen) { environmentOpen = !environmentOpen }
                 }
                 Spacer(Modifier.width(13.dp))
                 Box(Modifier.size(44.dp, 45.dp).clip(CircleShape).background(DoneBlue).clickable { vm.closeLightingStudio(keep = true) }, contentAlignment = Alignment.Center) {
@@ -233,7 +234,7 @@ private fun LightSettings(
         fill = SettingsFill,
         side = if (above) ArrowSide.BOTTOM else ArrowSide.TOP,
     ) {
-        Text("Light Settings", color = Pc.PanelTitle, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 16.dp, top = 5.dp).height(40.dp))
+        Text(t("Light Settings"), color = Pc.PanelTitle, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 16.dp, top = 5.dp).height(40.dp))
         Column(Modifier.padding(horizontal = 10.dp)) {
             Spacer(Modifier.height(10.dp))
             Column(Modifier.clip(RoundedCornerShape(14.dp)).background(SettingsGroup).padding(vertical = 5.dp)) {
@@ -258,7 +259,7 @@ private fun LightSettings(
                     androidx.compose.ui.graphics.lerp(SaturationStart, hue, light.saturation),
                 ) { vm.changeLight(index, light.copy(saturation = it)) }
                 LightSlider(
-                    "Intensity",
+                    t("Intensity"),
                     level(light.intensity),
                     light.intensity,
                     Brush.horizontalGradient(listOf(Color.Black, Color.White)),
@@ -353,7 +354,7 @@ private fun EnvironmentPopover(vm: CanvasViewModel, modifier: Modifier) {
                     .clickable { vm.changeEnvironmentShown(!vm.modelEnvironmentShown) }.padding(start = 16.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Show Environment", color = LabelInk, fontSize = 17.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                Text(t("Show Environment"), color = LabelInk, fontSize = 17.sp, maxLines = 1, modifier = Modifier.weight(1f))
                 Switch(vm.modelEnvironmentShown, enabled = true)
             }
             Spacer(Modifier.height(10.dp))
@@ -388,12 +389,12 @@ private fun ExposureSlider(value: Float, onChange: (Float) -> Unit) {
     val change by rememberUpdatedState(onChange)
     val current by rememberUpdatedState(value)
     val shown = when {
-        value <= 0f -> "Min"
+        value <= 0f -> t("Min")
         value >= MOST_EXPOSURE -> "Max"
         else -> "${(value * 100f).roundToInt()}%"
     }
     Box(Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(14.dp)).background(GroupFill)) {
-        Text("Exposure", color = DimInk, fontSize = 17.sp, maxLines = 1, modifier = Modifier.padding(start = 16.dp, top = 19.dp))
+        Text(t("Exposure"), color = DimInk, fontSize = 17.sp, maxLines = 1, modifier = Modifier.padding(start = 16.dp, top = 19.dp))
         Text(shown, color = Color.White, fontSize = 17.sp, maxLines = 1, modifier = Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 19.dp))
         Canvas(
             Modifier.fillMaxWidth().height(30.dp).align(Alignment.BottomStart).offset(y = (-13).dp).pointerInput(Unit) {

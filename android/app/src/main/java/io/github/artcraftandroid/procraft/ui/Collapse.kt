@@ -38,6 +38,7 @@ import io.github.artcraftandroid.procraft.core.LayoutBar
 import io.github.artcraftandroid.procraft.core.LayoutPiece
 import io.github.artcraftandroid.procraft.core.LayoutRect
 import io.github.artcraftandroid.procraft.core.WindowEdge
+import io.github.artcraftandroid.procraft.i18n.t
 import kotlin.math.roundToInt
 
 /** How long a slide into a side of the window or back out takes (Collapse to edge), easing out either way. */
@@ -78,7 +79,7 @@ private fun DrawScope.chevron(edge: WindowEdge, size: Float, ink: Color) {
 @Composable
 internal fun FloatingCollapse(modifier: Modifier, edge: WindowEdge, onCollapse: () -> Unit) {
     Box(
-        modifier.size(40.dp).semantics { contentDescription = "Collapse" }.clickable(onClick = onCollapse).drawBehind {
+        modifier.size(40.dp).semantics { contentDescription = t("Collapse") }.clickable(onClick = onCollapse).drawBehind {
             drawCircle(Color.White.copy(alpha = 0.15f), 8.5.dp.toPx())
             chevron(edge, 7.dp.toPx(), Color.Black.copy(alpha = 0.3f))
         },
@@ -139,7 +140,7 @@ private fun CollapsedTab(collapse: EdgeCollapse, px: Float, onTap: () -> Unit, o
     Box(
         Modifier.at(r, px).graphicsLayer { alpha = shown.value }.clip(RoundedCornerShape(50))
             .background(Pc.Bar)
-            .semantics { contentDescription = "Collapsed" }
+            .semantics { contentDescription = t("Collapsed") }
             .pointerInput(Unit) { detectTapGestures { tap() } }
             .pointerInput(Unit) {
                 var total = Offset.Zero

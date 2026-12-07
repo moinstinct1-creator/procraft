@@ -104,6 +104,7 @@ import io.github.artcraftandroid.procraft.core.blendCoast
 import io.github.artcraftandroid.procraft.core.blendCoastAt
 import io.github.artcraftandroid.procraft.core.blendTap
 import io.github.artcraftandroid.procraft.core.blendTapAt
+import io.github.artcraftandroid.procraft.i18n.t
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -247,7 +248,7 @@ fun LayersPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier, 
                     Modifier.padding(top = 12.dp).size(40.dp, 41.dp).clickable { if (!asks) vm.addLayer() else addMenu = true },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(PcIcons.PlusMedium, contentDescription = "New layer", tint = Pc.PanelGlyph, modifier = Modifier.requiredSize(41.dp))
+                    Icon(PcIcons.PlusMedium, contentDescription = t("New layer"), tint = Pc.PanelGlyph, modifier = Modifier.requiredSize(41.dp))
                     NewLayerMenu(addMenu && asks, kinds, filters.isNotEmpty(), vm, onDismiss = { addMenu = false }, onFilters = { filterList = true })
                 }
                 if (filterList) {
@@ -514,7 +515,7 @@ fun LayersPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier, 
                             itemsIndexed(shown, key = { _, l -> "layer ${l.id}" }) { index, l ->
                                 val end = lastMesh && index == shown.size - 1
                                 val shape = RoundedCornerShape(bottomStart = if (end) ListCorner else 0.dp, bottomEnd = if (end) ListCorner else 0.dp)
-                                layerItem(index, l, shape, GroupIndent, if (meshes.size > 1) "Shared" else null)
+                                layerItem(index, l, shape, GroupIndent, if (meshes.size > 1) t("Shared") else null)
                             }
                         }
                     }
@@ -538,8 +539,8 @@ fun LayersPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier, 
     // Delete on a locked layer's row: why not, OK alone
     Alert(
         if (vm.lockedDeleteTold) Unit else null,
-        title = { "Locked layer selection" },
-        message = { "A locked layer can’t be deleted. Unlock it first." },
+        title = { t("Locked layer selection") },
+        message = { t("A locked layer can’t be deleted. Unlock it first.") },
         action = "OK",
         icon = PcIcons.PageLocked,
         destructive = false,
@@ -550,8 +551,8 @@ fun LayersPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier, 
     // the title menu's Delete asks first
     Alert(
         if (deletingChosen) Unit else null,
-        title = { "Delete these layers?" },
-        message = { "Undo brings them back." },
+        title = { t("Delete these layers?") },
+        message = { t("Undo brings them back.") },
         action = "Delete",
         icon = PcIcons.Trash,
         onCancel = { deletingChosen = false },
@@ -578,17 +579,17 @@ private fun LayersTitleMenu(open: Boolean, vm: CanvasViewModel, onDismiss: () ->
         onDismiss,
         overPanel = true,
     ) {
-        MenuItem(PcIcons.MenuSelectAll, "Select All") {
+        MenuItem(PcIcons.MenuSelectAll, t("Select All")) {
             onDismiss()
             vm.pickAllLayers()
         }
         MenuDivider()
         if (picked) {
-            MenuItem(PcIcons.MenuGroup, "Group") {
+            MenuItem(PcIcons.MenuGroup, t("Group")) {
                 onDismiss()
                 vm.groupPicked()
             }
-            MenuItem(PcIcons.MenuMerge, "Merge") {
+            MenuItem(PcIcons.MenuMerge, t("Merge")) {
                 onDismiss()
                 vm.mergePicked()
             }
@@ -630,7 +631,7 @@ private fun NewLayerMenu(
         onDismiss,
         overPanel = true,
     ) {
-        MenuItem(PcIcons.MenuNewLayer, "Layer") {
+        MenuItem(PcIcons.MenuNewLayer, t("Layer")) {
             onDismiss()
             vm.addLayer()
         }
@@ -714,7 +715,7 @@ private fun SwipeRow(
     Box(Modifier.clipToBounds()) {
         if (offset.value < 0f) {
             Row(Modifier.matchParentSize(), horizontalArrangement = Arrangement.spacedBy(SwipeGap, Alignment.End)) {
-                SwipeAction(if (l.locked) "Unlock" else "Lock", SwipeFill, SwipeInk) {
+                SwipeAction(if (l.locked) "Unlock" else t("Lock"), SwipeFill, SwipeInk) {
                     vm.toggleLocked(l)
                     onOpen(false)
                 }
@@ -805,7 +806,7 @@ internal fun PanelHeader(
 private fun LockedName(l: LayerInfo, ink: Color, name: @Composable (Color, Modifier) -> Unit, modifier: Modifier) {
     Box(modifier, contentAlignment = Alignment.CenterStart) {
         // the padlock's glyph ends 12 short of the name
-        if (l.locked) Icon(PcIcons.LockRow, contentDescription = "Locked", tint = ink, modifier = Modifier.offset(x = 3.dp).size(17.dp))
+        if (l.locked) Icon(PcIcons.LockRow, contentDescription = t("Locked"), tint = ink, modifier = Modifier.offset(x = 3.dp).size(17.dp))
         name(ink, Modifier.padding(start = 29.dp, end = 6.dp))
     }
 }
@@ -852,7 +853,7 @@ private fun GroupRow(
         }
         LockedName(l, ink, name, Modifier.weight(1f))
         Box(Modifier.offset(x = 8.dp).size(44.dp, GroupHeight).clickable(onClick = onToggle), contentAlignment = Alignment.Center) {
-            Icon(if (l.collapsed) PcIcons.ChevronRight else PcIcons.ChevronDown, contentDescription = if (l.collapsed) "Open" else "Close", tint = ink, modifier = Modifier.size(16.dp))
+            Icon(if (l.collapsed) PcIcons.ChevronRight else PcIcons.ChevronDown, contentDescription = if (l.collapsed) t("Open") else "Close", tint = ink, modifier = Modifier.size(16.dp))
         }
         Box(Modifier.size(44.dp, GroupHeight).visibilityTouch(vm, l), contentAlignment = Alignment.Center) {
             CheckBox(l.visible && !l.soloedOut, if (l.current || l.picked) Color.White else Pc.CheckFill)
@@ -961,7 +962,7 @@ private fun LayerRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val ink = if (selected || l.picked) Color.White else Pc.PanelTitle
-        if (l.clipped) Icon(PcIcons.Clip, contentDescription = "Clipped", tint = ink, modifier = Modifier.size(16.dp))
+        if (l.clipped) Icon(PcIcons.Clip, contentDescription = t("Clipped"), tint = ink, modifier = Modifier.size(16.dp))
         // a mask's thumbnail and its layer's join into one, rounded only at the outer corners
         val corner = 4.dp
         val thumbShape = when {
@@ -978,11 +979,11 @@ private fun LayerRow(
         // what the layer is, under its name (which stays in the middle): the reference layer, one
         // drawing assist is on for, a private one, a model's layer shared by its texture set's meshes
         val tag = when {
-            l.reference && l.assisted -> "Assisted Reference"
+            l.reference && l.assisted -> t("Assisted Reference")
             l.reference -> subtitle?.let { "$it Reference" } ?: "Reference"
             subtitle != null -> subtitle
-            l.assisted -> "Assisted"
-            l.private -> "Private"
+            l.assisted -> t("Assisted")
+            l.private -> t("Private")
             else -> null
         }
         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
@@ -998,7 +999,7 @@ private fun LayerRow(
             Spacer(Modifier.width(10.dp))
             Box(Modifier.width(12.dp).height(47.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.requiredSize(44.dp, 47.dp).clickable(onClick = onCube), contentAlignment = Alignment.Center) {
-                    Icon(PcIcons.Tab3D, contentDescription = "Channels", tint = if (cubeLit) Pc.Accent else ink, modifier = Modifier.requiredSize(48.dp))
+                    Icon(PcIcons.Tab3D, contentDescription = t("Channels"), tint = if (cubeLit) Pc.Accent else ink, modifier = Modifier.requiredSize(48.dp))
                 }
             }
         }
@@ -1030,7 +1031,7 @@ private val TileFill = Color(0xFF3B3B3D)
 @OptIn(ExperimentalFoundationApi::class)
 private fun ChannelTray(vm: CanvasViewModel, l: LayerInfo) {
     Row(Modifier.fillMaxWidth().height(159.dp).background(TrayFill).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf("Color", "Roughness", "Metallic").forEachIndexed { c, label ->
+        listOf(t("Color"), "Roughness", "Metallic").forEachIndexed { c, label ->
             val chosen = l.current && vm.channelTileChosen && vm.modelChannel == c
             // held, a picture replaces what the channel holds
             val replace = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -1187,7 +1188,7 @@ private fun blendCode(vm: CanvasViewModel, blend: UInt): String {
     return if (words.size == 1) name.take(1) else words[0].take(1) + words[1].take(1).lowercase()
 }
 
-private val TWO_LETTER_BLENDS = setOf("Darken", "Shade", "Lighten", "Subtract", "Divide", "Saturation")
+private val TWO_LETTER_BLENDS get() = setOf(t("Darken"), t("Shade"), t("Lighten"), t("Subtract"), t("Divide"), "Saturation")
 
 @Composable
 private fun BlendEditor(vm: CanvasViewModel, l: LayerInfo, open: Boolean) {
@@ -1423,7 +1424,7 @@ private fun LayerOptions(open: Boolean, vm: CanvasViewModel, l: LayerInfo, rowY:
                     Option(r.label, checked = r.switchOn, enabled = r.enabled, onClick = { act(); onDone() })
                 }
                 for (action in actions) {
-                    Option(action.label, onClick = { onDone(); vm.runPluginAction(action.key) })
+                    Option(t(action.label), onClick = { onDone(); vm.runPluginAction(action.key) })
                 }
             }
             }
@@ -1599,7 +1600,7 @@ private fun PluginLayersRows(vm: CanvasViewModel) {
                 .clickable { vm.runPluginAction(action.key) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(action.label, color = Pc.PanelTitle, fontSize = 17.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 18.dp, end = 18.dp))
+            Text(t(action.label), color = Pc.PanelTitle, fontSize = 17.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 18.dp, end = 18.dp))
         }
     }
 }

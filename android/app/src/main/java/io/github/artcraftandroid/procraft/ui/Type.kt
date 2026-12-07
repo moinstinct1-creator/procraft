@@ -33,6 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.em
 import io.github.artcraftandroid.procraft.core.Plugins
+import io.github.artcraftandroid.procraft.i18n.Lang
+import io.github.artcraftandroid.procraft.i18n.tracking
 
 /** Touches leave no ripple: the controls show presses in their own ways, or not at all. */
 private object NoIndication : androidx.compose.foundation.IndicationNodeFactory {
@@ -48,6 +50,27 @@ private object NoIndication : androidx.compose.foundation.IndicationNodeFactory 
 private const val TRACKING = -0.045f
 
 /**
+ * The interface's faces: Inter, and while the interface speaks Arabic the bundled Noto Sans Arabic
+ * before it, so that Arabic is drawn with a face made for it rather than the system's Naskh, a book
+ * face; a Latin name that face hasn't (a brand's, a brush's) is taken from Inter after it.
+ */
+private fun interfaceFamily(assets: android.content.res.AssetManager, arabic: Boolean): FontFamily {
+    val inter = listOf(
+        "fonts/Inter-Regular.ttf" to FontWeight.Normal,
+        "fonts/Inter-Medium.ttf" to FontWeight.Medium,
+        "fonts/Inter-SemiBold.ttf" to FontWeight.SemiBold,
+        "fonts/Inter-Bold.ttf" to FontWeight.Bold,
+    )
+    val noto = listOf(
+        "fonts/NotoSansArabic-Regular.ttf" to FontWeight.Normal,
+        "fonts/NotoSansArabic-Medium.ttf" to FontWeight.Medium,
+        "fonts/NotoSansArabic-SemiBold.ttf" to FontWeight.SemiBold,
+        "fonts/NotoSansArabic-Bold.ttf" to FontWeight.Bold,
+    )
+    return FontFamily((if (arabic) noto + inter else inter).map { (file, weight) -> Font(file, assets, weight) })
+}
+
+/**
  * The app's theme: Inter (bundled in `assets/fonts`, OFL) for all text, with natural line heights
  * and no font padding, so text sits where the measured labels do. Interface text keeps its size
  * whatever the system font scale: sp equal dp inside the theme.
@@ -55,14 +78,9 @@ private const val TRACKING = -0.045f
 @Composable
 fun ProCraftTheme(interfaceSize: Float = 1f, clear: Clearance = Clearance(), content: @Composable () -> Unit) {
     val assets = LocalContext.current.assets
-    val text = remember(assets) {
-        val family = FontFamily(
-            Font("fonts/Inter-Regular.ttf", assets, FontWeight.Normal),
-            Font("fonts/Inter-Medium.ttf", assets, FontWeight.Medium),
-            Font("fonts/Inter-SemiBold.ttf", assets, FontWeight.SemiBold),
-            Font("fonts/Inter-Bold.ttf", assets, FontWeight.Bold),
-        )
-        TextStyle(fontFamily = family, letterSpacing = TRACKING.em, platformStyle = PlatformTextStyle(includeFontPadding = false))
+    val text = remember(assets, Lang.arabic) {
+        val family = interfaceFamily(assets, Lang.arabic)
+        TextStyle(fontFamily = family, letterSpacing = tracking(TRACKING).em, platformStyle = PlatformTextStyle(includeFontPadding = false))
     }
     val typography = remember(text) {
         val t = Typography()

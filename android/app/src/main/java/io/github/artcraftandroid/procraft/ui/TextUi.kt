@@ -79,6 +79,8 @@ import io.github.artcraftandroid.procraft.core.TextAlignment
 import io.github.artcraftandroid.procraft.core.TextInfo
 import io.github.artcraftandroid.procraft.core.TextRunInfo
 import io.github.artcraftandroid.procraft.core.TextStyleChange
+import io.github.artcraftandroid.procraft.i18n.t
+import io.github.artcraftandroid.procraft.i18n.tracking
 import kotlin.math.roundToInt
 
 private val SheetFill get() = if (Pc.light) Color(0xFFF3F6F7) else Color(0xFF535353)
@@ -321,8 +323,8 @@ private fun rememberKeyboardReach(): Int {
 fun RasterizePrompt(vm: CanvasViewModel) {
     Alert(
         if (vm.askRasterize) Unit else null,
-        title = { "Rasterize this text layer?" },
-        message = { "Its text can't be edited afterwards; you can paint on it." },
+        title = { t("Rasterize this text layer?") },
+        message = { t("Its text can't be edited afterwards; you can paint on it.") },
         action = "Rasterize",
         destructive = false,
         onCancel = { vm.askRasterize = false },
@@ -403,7 +405,7 @@ private fun TextBox(vm: CanvasViewModel, info: TextInfo) {
 private fun TextBar(vm: CanvasViewModel) {
     Row(Modifier.fillMaxWidth().height(44.dp).background(KeyboardBar).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.weight(1f))
-        Text("Edit style", color = SheetInk, fontSize = 15.sp, modifier = Modifier.clickable { vm.openTextStyle() }.padding(8.dp))
+        Text(t("Edit style"), color = SheetInk, fontSize = 15.sp, modifier = Modifier.clickable { vm.openTextStyle() }.padding(8.dp))
     }
 }
 
@@ -426,7 +428,7 @@ private fun TextStyleSheet(vm: CanvasViewModel, info: TextInfo) {
             .pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } },
     ) {
         Row(Modifier.fillMaxWidth().height(62.dp).background(SheetBar).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            SheetIcon(PcIcons.Keyboard, "Keyboard", Modifier.size(44.dp).clip(CircleShape).background(KeyboardDisc), 40.dp) { vm.textStyleOpen = false }
+            SheetIcon(PcIcons.Keyboard, t("Keyboard"), Modifier.size(44.dp).clip(CircleShape).background(KeyboardDisc), 40.dp) { vm.textStyleOpen = false }
             Spacer(Modifier.width(13.dp))
             Row(Modifier.height(40.dp).clip(RoundedCornerShape(12.dp)).background(SheetCapsule)) {
                 SheetIcon(PcIcons.TextCut, "Cut", Modifier.size(41.dp, 40.dp), 40.dp) { vm.copyText(cut = true) }
@@ -478,7 +480,7 @@ private fun TextStyleSheet(vm: CanvasViewModel, info: TextInfo) {
                 Modifier.align(Alignment.TopCenter).padding(top = 11.dp).height(34.dp).clip(CircleShape).background(SegmentTrack).padding(2.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                for ((i, label) in listOf("Typeface", "Design").withIndex()) {
+                for ((i, label) in listOf(t("Typeface"), t("Design")).withIndex()) {
                     Box(
                         Modifier.width(156.dp).height(30.dp).clip(CircleShape).background(if (i == page) Pc.Accent else Color.Transparent).clickable { page = i },
                         contentAlignment = Alignment.Center,
@@ -505,7 +507,7 @@ private fun shownLook(vm: CanvasViewModel, info: TextInfo): TextRunInfo = vm.tex
 private fun FontCard(vm: CanvasViewModel, info: TextInfo, modifier: Modifier) {
     val look = shownLook(vm, info)
     // Font and Style are one card split by a line: square where they meet
-    Card("Font", modifier, RoundedCornerShape(topStart = CardCorner, bottomStart = CardCorner)) {
+    Card(t("Font"), modifier, RoundedCornerShape(topStart = CardCorner, bottomStart = CardCorner)) {
         LazyColumn(Modifier.padding(start = 10.dp, end = 17.dp), contentPadding = PaddingValues(top = 6.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             items(TextRenderer.families) { f ->
                 Cell(f.name, f.family == look.font, TextRenderer.typeface(f.family, "Regular")) { vm.restyleText(TextStyleChange.Font(f.family)) }
@@ -517,7 +519,7 @@ private fun FontCard(vm: CanvasViewModel, info: TextInfo, modifier: Modifier) {
 @Composable
 private fun StyleCard(vm: CanvasViewModel, info: TextInfo, modifier: Modifier) {
     val look = shownLook(vm, info)
-    Card("Style", modifier, RoundedCornerShape(topEnd = CardCorner, bottomEnd = CardCorner)) {
+    Card(t("Style"), modifier, RoundedCornerShape(topEnd = CardCorner, bottomEnd = CardCorner)) {
         LazyColumn(Modifier.padding(start = 10.dp, end = 17.dp), contentPadding = PaddingValues(top = 6.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             items(TextRenderer.styles) { st ->
                 Cell(st.name, st.name == look.style, TextRenderer.typeface(look.font, st.name)) { vm.restyleText(TextStyleChange.Style(st.name)) }
@@ -535,10 +537,10 @@ private fun DesignCard(vm: CanvasViewModel, info: TextInfo, modifier: Modifier) 
     Card("Design", modifier) {
         Column(Modifier.padding(horizontal = 4.dp)) {
             DesignRow("Size", sizeToSlider(look.size), "%.1fpt".format(pt(look.size)), fromMiddle = false) { v -> vm.restyleText(TextStyleChange.Size(sliderToSize(v))) }
-            DesignRow("Kerning", look.kerning / 2f + 0.5f, "%.1f%%".format(look.kerning * 100f)) { v -> vm.restyleText(TextStyleChange.Kerning(v * 2f - 1f)) }
-            DesignRow("Tracking", look.tracking / 2f + 0.5f, "%.1f%%".format(look.tracking * 100f)) { v -> vm.restyleText(TextStyleChange.Tracking(v * 2f - 1f)) }
-            DesignRow("Leading", info.leading / 2f + 0.5f, "${pt(info.leading * info.size).roundToInt()}pt") { v -> vm.changeText { it.copy(leading = v * 2f - 1f) } }
-            DesignRow("Baseline", look.baseline / 2f + 0.5f, "${pt(look.baseline * look.size).roundToInt()}pt") { v -> vm.restyleText(TextStyleChange.Baseline(v * 2f - 1f)) }
+            DesignRow(t("Kerning"), look.kerning / 2f + 0.5f, "%.1f%%".format(look.kerning * 100f)) { v -> vm.restyleText(TextStyleChange.Kerning(v * 2f - 1f)) }
+            DesignRow(t("Tracking"), look.tracking / 2f + 0.5f, "%.1f%%".format(look.tracking * 100f)) { v -> vm.restyleText(TextStyleChange.Tracking(v * 2f - 1f)) }
+            DesignRow(t("Leading"), info.leading / 2f + 0.5f, "${pt(info.leading * info.size).roundToInt()}pt") { v -> vm.changeText { it.copy(leading = v * 2f - 1f) } }
+            DesignRow(t("Baseline"), look.baseline / 2f + 0.5f, "${pt(look.baseline * look.size).roundToInt()}pt") { v -> vm.restyleText(TextStyleChange.Baseline(v * 2f - 1f)) }
             DesignRow("Opacity", look.opacity, "%.1f%%".format(look.opacity * 100f), fromMiddle = false) { v -> vm.restyleText(TextStyleChange.Opacity(v)) }
         }
     }
@@ -558,7 +560,7 @@ private fun AttributesCard(vm: CanvasViewModel, info: TextInfo, modifier: Modifi
     val gridTall = if (wide) 36.dp else 35.dp
     // underline and outline the letters chosen's (on for all of them unless all have it already)
     val look = shownLook(vm, info)
-    Card("Attributes", modifier) {
+    Card(t("Attributes"), modifier) {
         Column(
             Modifier.padding(start = if (wide) 10.dp else 6.5.dp, end = if (wide) 10.dp else 6.5.dp, top = if (wide) 6.dp else 7.dp),
             verticalArrangement = Arrangement.spacedBy(if (wide) 20.dp else 4.dp),
@@ -570,8 +572,8 @@ private fun AttributesCard(vm: CanvasViewModel, info: TextInfo, modifier: Modifi
             }
             if (!wide) Spacer(Modifier.height(13.dp))
             val looks: @Composable (Modifier, Modifier, Modifier) -> Unit = { u, o, v ->
-                Attribute(PcIcons.TextUnderline, "Underline", look.underline, u, 38.dp, 36.dp) { vm.restyleText(TextStyleChange.Underline(!look.underline)) }
-                Attribute(PcIcons.TextOutline, "Outline", look.outline, o, 38.dp, 36.dp) { vm.restyleText(TextStyleChange.Outline(!look.outline)) }
+                Attribute(PcIcons.TextUnderline, t("Underline"), look.underline, u, 38.dp, 36.dp) { vm.restyleText(TextStyleChange.Underline(!look.underline)) }
+                Attribute(PcIcons.TextOutline, t("Outline"), look.outline, o, 38.dp, 36.dp) { vm.restyleText(TextStyleChange.Outline(!look.outline)) }
                 Attribute(PcIcons.TextVertical, "Vertical", info.vertical, v, 41.dp, 36.dp) { vm.changeText { it.copy(vertical = !it.vertical) } }
             }
             if (wide) {
@@ -582,7 +584,7 @@ private fun AttributesCard(vm: CanvasViewModel, info: TextInfo, modifier: Modifi
             }
             Row(Modifier.padding(top = if (wide) 4.dp else 0.dp).clickable { vm.changeText { it.copy(allCaps = !it.allCaps) } }, verticalAlignment = Alignment.CenterVertically) {
                 // two serif capitals all but touching
-                Text("TT", color = SheetInk, fontSize = 26.5.sp, fontFamily = FontFamily.Serif, letterSpacing = (-0.5).sp, modifier = Modifier.padding(start = 10.dp).width(50.5.dp))
+                Text(t("TT"), color = SheetInk, fontSize = 26.5.sp, fontFamily = FontFamily.Serif, letterSpacing = tracking(-0.5).sp, modifier = Modifier.padding(start = 10.dp).width(50.5.dp))
                 if (wide) Spacer(Modifier.weight(1f))
                 Switch(info.allCaps, enabled = true)
             }

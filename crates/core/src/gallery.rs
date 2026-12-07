@@ -3,6 +3,7 @@
 //! Each folder keeps the order of what is in it in order.txt: new folders go first, newest first,
 //! and keep their place from then on, so changing an artwork doesn't move it; only a drag does.
 
+use crate::i18n::spoken;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -19,7 +20,10 @@ const IMPORTING: &str = "import.run";
 const UNTITLED: &str = "Untitled Artwork";
 const STACK: &str = "Stack";
 /// The stack the gallery's recovery puts what it finds in.
-const RECOVERED: &str = "Recovered Artworks";
+#[allow(non_snake_case)]
+fn RECOVERED() -> &'static str {
+    crate::i18n::spoken("Recovered Artworks")
+}
 
 /// Held while the gallery's order or its folders are changed, or its order read to be kept, by any
 /// store in the app (the gallery's, and the home screen widget's reading it at the same moment):
@@ -265,7 +269,7 @@ pub struct GalleryPick {
 }
 
 fn artworks_told(n: usize) -> String {
-    if n == 1 { "1 artwork".to_owned() } else { format!("{n} artworks") }
+    if n == 1 { spoken("1 artwork").to_owned() } else { format!("{n} artworks") }
 }
 
 /// Of the `entries` shown (the gallery's, or `in_stack` a stack's), those `picked` (by folder) as
@@ -296,10 +300,10 @@ pub fn gallery_pick(entries: Vec<GalleryEntry>, picked: Vec<String>, in_stack: b
             (format!("Delete \u{201c}{name}\u{201d}?"), format!("Its {} {go} with it. {undone}", artworks_told(*count)))
         }
         _ if stacks.len() == n => {
-            (format!("Delete {n} stacks?"), format!("Their {} go with them. {undone}", artworks_told(artworks.len())))
+            (crate::i18n::delete_stacks(n), format!("Their {} go with them. {undone}", artworks_told(artworks.len())))
         }
         _ => (
-            format!("Delete {n} items?"),
+            crate::i18n::delete_items(n),
             format!("The stacks' artworks go with them, {} in all. {undone}", artworks_told(artworks.len())),
         ),
     };
@@ -955,7 +959,7 @@ impl ArtworkStore {
         }
         let stack = self.root.join(fresh_name());
         // named first: moved into a folder without its name file, they would be lost again
-        if fs::create_dir_all(&stack).is_err() || !write_stack_name(&stack, RECOVERED) {
+        if fs::create_dir_all(&stack).is_err() || !write_stack_name(&stack, RECOVERED()) {
             let _ = fs::remove_dir_all(&stack);
             return 0;
         }

@@ -36,6 +36,8 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.clipRect
+import io.github.artcraftandroid.procraft.i18n.t
+import io.github.artcraftandroid.procraft.i18n.tracking
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -282,7 +284,7 @@ private fun MenusPopover(
             .clip(RoundedCornerShape(PickerCorner)).background(PickerFill).pointerInput(Unit) { detectTapGestures { } },
     ) {
         Text(
-            "QuickMenu", color = PickerTitleInk, fontSize = 19.3.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+            t("QuickMenu"), color = PickerTitleInk, fontSize = 19.3.sp, fontWeight = FontWeight.Bold, maxLines = 1,
             modifier = Modifier.padding(start = 21.dp, top = 16.dp),
         )
         // the plus, its bars' ends round
@@ -383,7 +385,7 @@ private fun MenusPopover(
                             }
                         } else {
                             Text(
-                                name, color = if (on) Color.White else PickerRowInk, fontSize = RowText, letterSpacing = RowTracking,
+                                name, color = if (on) Color.White else PickerRowInk, fontSize = RowText, letterSpacing = tracking(ROW_TRACKING).em,
                                 fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, modifier = Modifier.offset(y = RowTextDrop),
                             )
                         }
@@ -434,10 +436,10 @@ private fun ActionPicker(
     // the page's title, where its way back goes, its rows and the one blue (in a list of its own,
     // the button's, else the first)
     val (title, back) = when (page) {
-        PickerPage.ACTIONS -> "Set Action" to null
+        PickerPage.ACTIONS -> t("Set Action") to null
         PickerPage.ADJUSTMENTS -> "Adjustments" to PickerPage.ACTIONS
         PickerPage.BRUSH_SETS -> "Brush Set" to PickerPage.ACTIONS
-        PickerPage.BRUSHES -> "Brushes" to PickerPage.BRUSH_SETS
+        PickerPage.BRUSHES -> t("Brushes") to PickerPage.BRUSH_SETS
     }
     val rows: List<PickerRow> = when (page) {
         PickerPage.ACTIONS -> QuickAction.LISTED.map { a ->
@@ -502,7 +504,7 @@ private fun ActionPicker(
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     Text(
-                        row.label, color = if (on) Color.White else PickerRowInk, fontSize = RowText, letterSpacing = RowTracking,
+                        row.label, color = if (on) Color.White else PickerRowInk, fontSize = RowText, letterSpacing = tracking(ROW_TRACKING).em,
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, modifier = Modifier.offset(y = RowTextDrop),
                     )
                     if (row.more) {
@@ -527,7 +529,7 @@ private val PickerRowPitch = PickerRowHeight + PickerRowGap
 private val PickerInset = 8.5.dp
 /** The rows' labels (as measured by ink): their size, letter spacing, and how far below the row's middle. */
 private val RowText = 15.1.sp
-private val RowTracking = (-0.024).em
+private const val ROW_TRACKING = -0.024f
 private val RowTextDrop = 0.75.dp
 private val PickerHeight = PickerHeader + PickerRowPitch * 6 - PickerRowGap + 6.dp
 private val PickerMargin = 8.dp

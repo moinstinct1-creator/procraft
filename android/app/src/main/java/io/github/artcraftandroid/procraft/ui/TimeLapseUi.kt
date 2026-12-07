@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
 import io.github.artcraftandroid.procraft.canvas.TimeLapse
+import io.github.artcraftandroid.procraft.i18n.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
@@ -121,8 +122,8 @@ fun TimeLapseReplay(vm: CanvasViewModel) {
             // edge to edge, under the header
             Image(it, contentDescription = "Time-lapse", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
         }
-        val why = if (missing) CanvasViewModel.TIME_LAPSE_MISSING.removeSuffix(".") else "The time-lapse can't be read on this device"
-        val empty = if (count == 0) "Nothing recorded yet" else why.takeIf { unreadable && shown == null }
+        val why = if (missing) CanvasViewModel.TIME_LAPSE_MISSING.removeSuffix(".") else t("The time-lapse can't be read on this device")
+        val empty = if (count == 0) t("Nothing recorded yet") else why.takeIf { unreadable && shown == null }
         if (empty != null) Text(empty, color = Color(0xFF8E8E93), fontSize = 17.sp, modifier = Modifier.align(Alignment.Center))
         // the time into the replay, in frames past the second
         val frames = index

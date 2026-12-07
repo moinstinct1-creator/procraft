@@ -48,6 +48,8 @@ import io.github.artcraftandroid.procraft.canvas.SelectionPopup
 import io.github.artcraftandroid.procraft.canvas.TransformPopup
 import io.github.artcraftandroid.procraft.core.LayerInfo
 import io.github.artcraftandroid.procraft.core.ToolKind
+import io.github.artcraftandroid.procraft.i18n.ArPhrases
+import io.github.artcraftandroid.procraft.i18n.t
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -167,7 +169,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                     // its glyph is drawn wider than it is tall: 50 units shown 36.7 by 32
                     androidx.compose.foundation.Image(
                         androidx.compose.ui.graphics.vector.rememberVectorPainter(PcIcons.FullScreen),
-                        contentDescription = "Show the interface",
+                        contentDescription = t("Show the interface"),
                         contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
                         colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Pc.SideGlyph),
                         modifier = Modifier.offset(y = 0.3.dp).requiredSize(36.7.dp, 32.dp),
@@ -642,30 +644,30 @@ private fun BlockedDialog(vm: CanvasViewModel) {
         vm.blocked,
         title = { (w, _) ->
             when (w) {
-                CanvasViewModel.Blocked.LOCKED -> "Layer is locked"
-                CanvasViewModel.Blocked.HIDDEN -> "Layer is hidden"
-                CanvasViewModel.Blocked.EMPTY_GROUP -> "Group is empty"
-                CanvasViewModel.Blocked.MESH_HIDDEN -> "Mesh is hidden"
-                CanvasViewModel.Blocked.MESH_LOCKED -> "Mesh is locked"
-                CanvasViewModel.Blocked.GROUP_HIDDEN -> "Group is hidden"
-                CanvasViewModel.Blocked.GROUP -> "Group is selected"
-                CanvasViewModel.Blocked.SEVERAL -> "Several layers are chosen"
-                CanvasViewModel.Blocked.ALPHA_LOCKED -> "Alpha Lock is on"
+                CanvasViewModel.Blocked.LOCKED -> t("Layer is locked")
+                CanvasViewModel.Blocked.HIDDEN -> t("Layer is hidden")
+                CanvasViewModel.Blocked.EMPTY_GROUP -> t("Group is empty")
+                CanvasViewModel.Blocked.MESH_HIDDEN -> t("Mesh is hidden")
+                CanvasViewModel.Blocked.MESH_LOCKED -> t("Mesh is locked")
+                CanvasViewModel.Blocked.GROUP_HIDDEN -> t("Group is hidden")
+                CanvasViewModel.Blocked.GROUP -> t("Group is selected")
+                CanvasViewModel.Blocked.SEVERAL -> t("Several layers are chosen")
+                CanvasViewModel.Blocked.ALPHA_LOCKED -> t("Alpha Lock is on")
             }
         },
         message = { (w, l) ->
             when (w) {
-                CanvasViewModel.Blocked.LOCKED -> "“${l.name}” can't be changed while it is locked."
+                CanvasViewModel.Blocked.LOCKED -> ArPhrases.locked(l.name)
                 CanvasViewModel.Blocked.HIDDEN, CanvasViewModel.Blocked.GROUP_HIDDEN -> hiddenMessage(l.name, vm.blockedBy)
-                CanvasViewModel.Blocked.EMPTY_GROUP -> "“${l.name}” holds no layers to change."
-                CanvasViewModel.Blocked.GROUP -> "“${l.name}” is a group: choose one of the layers in it."
-                CanvasViewModel.Blocked.SEVERAL -> "This works on one layer at a time: choose just one."
+                CanvasViewModel.Blocked.EMPTY_GROUP -> ArPhrases.noLayers(l.name)
+                CanvasViewModel.Blocked.GROUP -> ArPhrases.group(l.name)
+                CanvasViewModel.Blocked.SEVERAL -> t("This works on one layer at a time: choose just one.")
                 CanvasViewModel.Blocked.MESH_HIDDEN -> "“${vm.meantMeshName()}” can't be painted while it is hidden."
                 CanvasViewModel.Blocked.MESH_LOCKED -> "“${vm.meantMeshName()}” can't be painted while it is locked."
-                CanvasViewModel.Blocked.ALPHA_LOCKED -> "“${l.name}” can't be liquified while its alpha is locked."
+                CanvasViewModel.Blocked.ALPHA_LOCKED -> ArPhrases.alphaLocked(l.name)
             }
         },
-        action = "Open Layers",
+        action = t("Open Layers"),
         onCancel = { vm.answerBlocked(fix = false, openLayers = false) },
         onAction = { vm.answerBlocked(fix = false, openLayers = true) },
         icon = when (why) {
@@ -675,9 +677,9 @@ private fun BlockedDialog(vm: CanvasViewModel) {
         },
         destructive = false,
         extra = when (why) {
-            CanvasViewModel.Blocked.LOCKED, CanvasViewModel.Blocked.MESH_LOCKED -> "Unlock"
-            CanvasViewModel.Blocked.ALPHA_LOCKED -> "Turn Off"
-            CanvasViewModel.Blocked.HIDDEN, CanvasViewModel.Blocked.MESH_HIDDEN, CanvasViewModel.Blocked.GROUP_HIDDEN -> "Show"
+            CanvasViewModel.Blocked.LOCKED, CanvasViewModel.Blocked.MESH_LOCKED -> t("Unlock")
+            CanvasViewModel.Blocked.ALPHA_LOCKED -> t("Turn Off")
+            CanvasViewModel.Blocked.HIDDEN, CanvasViewModel.Blocked.MESH_HIDDEN, CanvasViewModel.Blocked.GROUP_HIDDEN -> t("Show")
             else -> null
         },
         onExtra = { vm.answerBlocked(fix = true, openLayers = false) },
@@ -686,12 +688,12 @@ private fun BlockedDialog(vm: CanvasViewModel) {
 
 /** Why layer or group [name], which would hide a change, takes none, by what hides it ([by]). */
 private fun hiddenMessage(name: String, by: io.github.artcraftandroid.procraft.core.HiddenBy?): String =
-    "“$name” can't be changed while " + when (by) {
-        io.github.artcraftandroid.procraft.core.HiddenBy.MASK_LAYER -> "its layer is hidden."
-        io.github.artcraftandroid.procraft.core.HiddenBy.GROUP -> "its group is hidden."
-        io.github.artcraftandroid.procraft.core.HiddenBy.INSIDE -> "a layer in it is hidden."
-        io.github.artcraftandroid.procraft.core.HiddenBy.SOLO -> "another layer is shown alone."
-        io.github.artcraftandroid.procraft.core.HiddenBy.ITSELF, null -> "it is hidden."
+    ArPhrases.changedWhile(name) + when (by) {
+        io.github.artcraftandroid.procraft.core.HiddenBy.MASK_LAYER -> t("its layer is hidden.")
+        io.github.artcraftandroid.procraft.core.HiddenBy.GROUP -> t("its group is hidden.")
+        io.github.artcraftandroid.procraft.core.HiddenBy.INSIDE -> t("a layer in it is hidden.")
+        io.github.artcraftandroid.procraft.core.HiddenBy.SOLO -> t("another layer is shown alone.")
+        io.github.artcraftandroid.procraft.core.HiddenBy.ITSELF, null -> t("it is hidden.")
     }
 
 /**
@@ -704,8 +706,8 @@ internal fun LeaveUnsavedAlert(vm: CanvasViewModel) {
         vm.leaveUnsaved,
         title = { it.title },
         message = { it.message },
-        action = "Leave Without Saving",
-        cancel = "Stay",
+        action = t("Leave Without Saving"),
+        cancel = t("Stay"),
         onCancel = { vm.stayUnsaved() },
         onAction = { vm.leaveWithoutSaving() },
     )
@@ -716,8 +718,8 @@ internal fun LeaveUnsavedAlert(vm: CanvasViewModel) {
 internal fun SharedLayerAlert(vm: CanvasViewModel) {
     Alert(
         vm.deletingShared,
-        title = { "Delete shared layer?" },
-        message = { "“${it.name}” is on every mesh of this texture set." },
+        title = { t("Delete shared layer?") },
+        message = { ArPhrases.sharedLayer(it.name) },
         action = "Delete",
         onCancel = { vm.deletingShared = null },
         onAction = {
@@ -732,8 +734,8 @@ internal fun SharedLayerAlert(vm: CanvasViewModel) {
 internal fun ModelWarningsAlert(vm: CanvasViewModel) {
     Alert(
         vm.modelWarnings.takeIf { it.isNotEmpty() },
-        title = { "Unsupported model features" },
-        message = { w -> "Painting on this model may not go as expected because of:\n" + w.joinToString("\n") },
+        title = { t("Unsupported model features") },
+        message = { w -> ArPhrases.modelWarnings(w.joinToString("\n")) },
         action = "OK",
         onCancel = { vm.modelWarnings = emptyList() },
         onAction = { vm.modelWarnings = emptyList() },

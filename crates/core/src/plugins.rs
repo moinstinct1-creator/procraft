@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::KeyCombo;
 use crate::hooks::Hooks;
+use crate::i18n::spoken;
 use crate::plugin_file::{self, Added, Manifest, Refusal, Replaced, Shape, Taken};
 use crate::plugin_run::{Hook, Running, Stop};
 
@@ -24,12 +25,15 @@ struct Moved {
     name: &'static str,
 }
 
-const MOVED: &[Moved] = &[
-    Moved { key: "eyedropper_layer", starts: 0.0, name: "Eyedropper picks from layer" },
-    Moved { key: "interface_size", starts: 1.0, name: "Interface size" },
-    Moved { key: "paste_into_mask", starts: 0.0, name: "Paste into masks" },
-    Moved { key: "fill_gap", starts: 0.0, name: "ColorDrop gap closing" },
-];
+#[allow(non_snake_case)]
+fn MOVED() -> [Moved; 4] {
+    [
+        Moved { key: "eyedropper_layer", starts: 0.0, name: spoken("Eyedropper picks from layer") },
+        Moved { key: "interface_size", starts: 1.0, name: spoken("Interface size") },
+        Moved { key: "paste_into_mask", starts: 0.0, name: spoken("Paste into masks") },
+        Moved { key: "fill_gap", starts: 0.0, name: spoken("ColorDrop gap closing") },
+    ]
+}
 
 impl Moved {
     /// Whether a value kept as `value` is one someone changed.
@@ -45,20 +49,26 @@ impl Moved {
 
 /// Whether `key` is a setting the app used to have.
 pub(crate) fn moved(key: &str) -> bool {
-    MOVED.iter().any(|moved| moved.key == key)
+    MOVED().iter().any(|moved| moved.key == key)
 }
 
 /// Whether `value`, kept under `key`, is a setting the app used to have that someone changed.
 fn moved_and_changed(key: &str, value: &str) -> bool {
-    MOVED.iter().any(|moved| moved.key == key && moved.changed(value))
+    MOVED().iter().any(|moved| moved.key == key && moved.changed(value))
 }
 
 /// Why a filter the app ended on, or that stopped the GPU, is off.
 pub(crate) const STOPPED_DRIVER: &str = "Switched off: it stopped the graphics driver.";
 /// Why a filter whose files no longer hold up can't open.
-const FILTER_DAMAGED: &str = "This filter's files don't hold up.";
+#[allow(non_snake_case)]
+fn FILTER_DAMAGED() -> &'static str {
+    crate::i18n::spoken("This filter's files don't hold up.")
+}
 /// What is told when the plugins' order couldn't be kept.
-const ORDER_UNKEPT: &str = "The plugins' order couldn't be saved.";
+#[allow(non_snake_case)]
+fn ORDER_UNKEPT() -> &'static str {
+    crate::i18n::spoken("The plugins' order couldn't be saved.")
+}
 
 /// Where one came from. The route decides this, never the plugin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -868,14 +878,14 @@ fn move_chosen(store: &std::path::Path, to: &PluginInfo, replaced: &Replaced, fr
 fn can_do(manifest: &Manifest) -> String {
     let filter = manifest.holds.contains(&PluginPart::Filter);
     let adds = filter.then_some(if manifest.shape.filters.len() > 1 {
-        "This plugin adds filters to Adjustments, which change only the layer you use them on."
+        spoken("This plugin adds filters to Adjustments, which change only the layer you use them on.")
     } else {
-        "This plugin adds a filter to Adjustments, which changes only the layer you use it on."
+        spoken("This plugin adds a filter to Adjustments, which changes only the layer you use it on.")
     });
     let brushes = manifest
         .holds
         .contains(&PluginPart::Brushes)
-        .then_some("This plugin comes with a set of brushes, added to your brush library when you turn it on.");
+        .then_some(spoken("This plugin comes with a set of brushes, added to your brush library when you turn it on."));
     let sentences: Vec<&str> = adds
         .into_iter()
         .chain(brushes)
@@ -1659,14 +1669,14 @@ impl Plugins {
                 listed.iter().find(|f| f.id == id && f.layer.is_none()).map(|f| (p, Some(f)))
             }
         });
-        let (plugin, listed) = found.ok_or_else(|| FILTER_DAMAGED.to_owned())?;
+        let (plugin, listed) = found.ok_or_else(|| FILTER_DAMAGED().to_owned())?;
         if let Some(problem) = &plugin.problem {
             return Err(problem.clone());
         }
-        let store = self.store.as_deref().ok_or_else(|| FILTER_DAMAGED.to_owned())?;
+        let store = self.store.as_deref().ok_or_else(|| FILTER_DAMAGED().to_owned())?;
         let path = listed.map_or(plugin_file::FILTER_CODE, |f| f.code.as_str());
         let read = plugin_file::read_filter_code(store, &plugin.id, &plugin.version, path);
-        let (manifest, text) = read.ok_or_else(|| FILTER_DAMAGED.to_owned())?;
+        let (manifest, text) = read.ok_or_else(|| FILTER_DAMAGED().to_owned())?;
         let (name, controls) = match listed {
             None => (manifest.name, manifest.controls),
             Some(f) => {
@@ -1677,7 +1687,7 @@ impl Plugins {
         let code = procraft_gpu::read_filter(&text, &plugin_file::value_names(&controls));
         let code = code.map_err(|why| {
             log::warn!("a kept filter's code was refused: {why}");
-            FILTER_DAMAGED.to_owned()
+            FILTER_DAMAGED().to_owned()
         })?;
         Ok(FilterToOpen { plugin: plugin.id.clone(), name, controls, code })
     }
@@ -1821,7 +1831,7 @@ impl Plugins {
             list.order_unkept_said = false;
             return None;
         }
-        (!std::mem::replace(&mut list.order_unkept_said, true)).then(|| ORDER_UNKEPT.to_owned())
+        (!std::mem::replace(&mut list.order_unkept_said, true)).then(|| ORDER_UNKEPT().to_owned())
     }
 
     /// The actions listed in `place` now, of the plugins that are on.
@@ -2046,7 +2056,8 @@ impl Plugins {
             return None;
         }
         let mut told = plugin_file::read_told(store);
-        let untold = MOVED.iter().filter(|moved| {
+        let moved_settings = MOVED();
+        let untold = moved_settings.iter().filter(|moved| {
             let changed = list.moved.iter().any(|(key, value)| key == moved.key && moved.changed(value));
             changed && !told.iter().any(|key| key == moved.key)
         });
@@ -6002,7 +6013,7 @@ mod tests {
         std::fs::create_dir_all(note.join("in the way")).unwrap();
         let plugins = at(&dir);
         assert_eq!(page(&plugins), [A, B, C]);
-        assert_eq!(plugins.move_plugin(B.to_owned(), 0).as_deref(), Some(ORDER_UNKEPT));
+        assert_eq!(plugins.move_plugin(B.to_owned(), 0).as_deref(), Some(ORDER_UNKEPT()));
         assert_eq!(plugins.move_plugin(C.to_owned(), 0), None, "said once");
         assert_eq!(page(&plugins), [C, B, A], "shown meanwhile");
         assert!(left_beside(&dir).is_empty(), "{:?}", left_beside(&dir));
@@ -6012,7 +6023,7 @@ mod tests {
         assert_eq!(page(&at(&dir)), [A, C, B]);
         std::fs::remove_file(&note).unwrap();
         std::fs::create_dir_all(note.join("in the way")).unwrap();
-        assert_eq!(plugins.move_plugin(B.to_owned(), 0).as_deref(), Some(ORDER_UNKEPT));
+        assert_eq!(plugins.move_plugin(B.to_owned(), 0).as_deref(), Some(ORDER_UNKEPT()));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

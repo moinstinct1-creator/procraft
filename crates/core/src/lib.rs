@@ -9,6 +9,7 @@
 //! passes the id it returns to [`CanvasSession::attach_window`]. The iPad app (UniFFI's Swift
 //! bindings) hands its canvas view's `CAMetalLayer` to `acquire_layer` (`layer.rs`) the same way,
 //! and the same render thread draws into it.
+use crate::i18n::spoken;
 
 uniffi::setup_scaffolding!();
 
@@ -56,6 +57,7 @@ mod history;
 mod hooks;
 mod host;
 mod hues;
+pub mod i18n;
 #[cfg(test)]
 mod import_tests;
 mod interface_size;
@@ -1642,10 +1644,10 @@ fn close_stroke(
 ) {
     // what undo calls it
     canvas.name_next_step(match canvas.stroke_tool() {
-        Some(StrokeTool::Erase) => "Erase stroke",
-        Some(StrokeTool::Smudge) => "Smudge stroke",
-        _ if canvas.is_pencil() => "Filter stroke",
-        _ => "Paint stroke",
+        Some(StrokeTool::Erase) => spoken("Erase stroke"),
+        Some(StrokeTool::Smudge) => spoken("Smudge stroke"),
+        _ if canvas.is_pencil() => spoken("Filter stroke"),
+        _ => spoken("Paint stroke"),
     });
     lay_stroke(canvas, builder, second, guide);
 }
@@ -3439,7 +3441,7 @@ impl CanvasSession {
             return Some(name);
         }
         if self.swap_crop(true) {
-            return Some("Crop canvas".to_owned());
+            return Some(spoken("Crop canvas").to_owned());
         }
         // recoloring, the fill open under the reticle is taken back first
         if self.recolor_step_aside() {

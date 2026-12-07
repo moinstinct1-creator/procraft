@@ -16,6 +16,7 @@ use cosmic_text::{
 use swash::scale::{Render, ScaleContext, Source};
 use swash::zeno::{Angle, Format, Stroke, Transform, Vector};
 
+use crate::i18n::spoken;
 use crate::text::{TextAlignment, TextInfo};
 
 /// The bundled face, as text layers name it.
@@ -319,14 +320,14 @@ pub struct TextTypeface {
 pub fn text_typefaces() -> Vec<TextTypeface> {
     let imported = imported().1.clone();
     [
-        ("Sans Serif", "sans-serif"),
-        ("Sans Serif Condensed", "sans-serif-condensed"),
+        (spoken("Sans Serif"), "sans-serif"),
+        (spoken("Sans Serif Condensed"), "sans-serif-condensed"),
         ("Serif", "serif"),
         ("Monospace", "monospace"),
-        ("Serif Monospace", "serif-monospace"),
+        (spoken("Serif Monospace"), "serif-monospace"),
         ("Casual", "casual"),
         ("Cursive", "cursive"),
-        ("Small Caps", "sans-serif-smallcaps"),
+        (spoken("Small Caps"), "sans-serif-smallcaps"),
         ("Inter", INTER),
     ]
     .into_iter()

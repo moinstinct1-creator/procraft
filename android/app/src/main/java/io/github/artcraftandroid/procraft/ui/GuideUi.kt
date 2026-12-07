@@ -49,6 +49,7 @@ import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
 import io.github.artcraftandroid.procraft.core.GuideType
 import io.github.artcraftandroid.procraft.core.GuideUnit
 import io.github.artcraftandroid.procraft.core.SymmetryType
+import io.github.artcraftandroid.procraft.i18n.t
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -155,7 +156,7 @@ fun GuideEditor(vm: CanvasViewModel) {
         Box(Modifier.fillMaxSize().pointerInteropFilter { e -> vm.canvasTouch?.invoke(e) ?: true })
         // the bars take their own touches
         Box(Modifier.fillMaxWidth().height(82.dp).background(GuideTop).pointerInput(Unit) { detectTapGestures { } }) {
-            Text("Drawing Guides", color = GuideTitle, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.offset(32.dp, 27.dp))
+            Text(t("Drawing Guides"), color = GuideTitle, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.offset(32.dp, 27.dp))
             Row(Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(73.dp, 43.dp).clip(CircleShape).background(GuideButton).border(1.dp, GuideButtonEdge, CircleShape).tap { vm.closeGuideEditor(keep = false) },
                     contentAlignment = Alignment.Center) {
@@ -170,7 +171,7 @@ fun GuideEditor(vm: CanvasViewModel) {
         ColorBar(g.hue, Modifier.offset(y = 84.dp)) { vm.setGuideLook(hue = it) }
         if (g.kind == GuideType.PERSPECTIVE && g.vanishing.isEmpty()) {
             Box(Modifier.offset(y = 94.dp).fillMaxWidth().height(24.dp).background(GuideNote).pointerInput(Unit) { detectTapGestures { } }, contentAlignment = Alignment.Center) {
-                Text("Tap to create vanishing points", color = GuideTitle, fontSize = 12.sp, maxLines = 1)
+                Text(t("Tap to create vanishing points"), color = GuideTitle, fontSize = 12.sp, maxLines = 1)
             }
         }
         GuideToolbar(vm, Modifier.align(Alignment.BottomCenter)) { keypad = SizeKeypad(g.sizeText, g.unit) }
@@ -247,7 +248,7 @@ private fun GridSizeKeypad(k: SizeKeypad, screenWidth: Dp, modifier: Modifier, o
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
         Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp).size(250.dp, 32.dp)) {
-            Text("Length", color = SheetInk, fontSize = 12.sp, maxLines = 1, modifier = Modifier.align(Alignment.CenterStart).padding(start = 16.dp))
+            Text(t("Length"), color = SheetInk, fontSize = 12.sp, maxLines = 1, modifier = Modifier.align(Alignment.CenterStart).padding(start = 16.dp))
             Text(k.typed, color = SheetInk, fontSize = 12.sp, maxLines = 1, modifier = Modifier.align(Alignment.CenterStart).padding(start = 160.dp))
         }
         Row(Modifier.align(Alignment.TopCenter).padding(top = 51.dp), horizontalArrangement = Arrangement.spacedBy(KeyGroups)) {
@@ -311,11 +312,11 @@ private fun ColorBar(hue: Float, modifier: Modifier, onChange: (Float) -> Unit) 
     }
 }
 
-private val GUIDE_KINDS = listOf(
-    Triple(GuideType.GRID, "2D Grid", 114.dp),
-    Triple(GuideType.ISOMETRIC, "Isometric", 123.dp),
+private val GUIDE_KINDS get() = listOf(
+    Triple(GuideType.GRID, t("2D Grid"), 114.dp),
+    Triple(GuideType.ISOMETRIC, t("Isometric"), 123.dp),
     Triple(GuideType.PERSPECTIVE, "Perspective", 138.dp),
-    Triple(GuideType.SYMMETRY, "Symmetry", 129.dp),
+    Triple(GuideType.SYMMETRY, t("Symmetry"), 129.dp),
 )
 
 private fun GuideType.icon() = when (this) {
@@ -342,20 +343,20 @@ private fun GuideToolbar(vm: CanvasViewModel, modifier: Modifier, onChip: () -> 
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth().height(54.dp).padding(start = 16.dp, end = 22.dp), horizontalArrangement = Arrangement.spacedBy(19.dp), verticalAlignment = Alignment.CenterVertically) {
                 OptionSlider("Opacity", g.opacity, shown(g.opacity, max = true), slider) { vm.setGuideLook(opacity = it) }
-                OptionSlider("Thickness", g.thickness, shown(g.thickness, max = true), slider) { vm.setGuideLook(thickness = it) }
+                OptionSlider(t("Thickness"), g.thickness, shown(g.thickness, max = true), slider) { vm.setGuideLook(thickness = it) }
                 when (g.kind) {
                     GuideType.GRID, GuideType.ISOMETRIC ->
-                        OptionSlider("Grid size", sizeToSlider(g.size), g.sizeLabel, slider, chip = true, onChip = onChip) { vm.setGuideLook(size = sliderToSize(it)) }
+                        OptionSlider(t("Grid size"), sizeToSlider(g.size), g.sizeLabel, slider, chip = true, onChip = onChip) { vm.setGuideLook(size = sliderToSize(it)) }
                     GuideType.SYMMETRY -> Box(
                         Modifier.size(slider, 40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF303030)).tap { vm.symmetryOptionsOpen = !vm.symmetryOptionsOpen },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("Options", color = GuideLabel, fontSize = 15.sp, maxLines = 1)
+                        Text(t("Options"), color = GuideLabel, fontSize = 15.sp, maxLines = 1)
                     }
                     GuideType.PERSPECTIVE -> Unit
                 }
                 Spacer(Modifier.weight(1f))
-                Text("Assisted Drawing", color = GuideLabel, fontSize = 15.sp, maxLines = 1)
+                Text(t("Assisted Drawing"), color = GuideLabel, fontSize = 15.sp, maxLines = 1)
                 Box(Modifier.tap { vm.setGuideAssisted(!g.assisted) }) { Switch(g.assisted, enabled = true) }
             }
         }
@@ -411,10 +412,10 @@ private fun SymmetryOptions(vm: CanvasViewModel, screenWidth: androidx.compose.u
     val buttonMiddle = if (wide) 8.dp + 16.dp + (slider + 19.dp) * 2 + slider / 2 else (screenWidth - 652.dp) / 2 + 16.dp + 150.dp
     val left = (buttonMiddle - 150.dp).coerceIn(0.dp, screenWidth - 300.dp)
     MenuPopover(buttonMiddle - left, left, if (wide) screenHeight - 89.dp else screenHeight - 98.dp) {
-        MenuTitle("Guide Options")
+        MenuTitle(t("Guide Options"))
         Spacer(Modifier.height(10.dp))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(MenuGroup)) {
-            listOf(SymmetryType.VERTICAL to "Vertical", SymmetryType.HORIZONTAL to "Horizontal", SymmetryType.QUADRANT to "Quadrant", SymmetryType.RADIAL to "Radial")
+            listOf(SymmetryType.VERTICAL to t("Vertical"), SymmetryType.HORIZONTAL to t("Horizontal"), SymmetryType.QUADRANT to t("Quadrant"), SymmetryType.RADIAL to t("Radial"))
                 .forEachIndexed { i, (kind, label) ->
                     if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(MenuLine))
                     val chosen = g.symmetry == kind
@@ -430,7 +431,7 @@ private fun SymmetryOptions(vm: CanvasViewModel, screenWidth: androidx.compose.u
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-            MenuLabel("Rotational Symmetry", MenuText, Modifier.weight(1f))
+            MenuLabel(t("Rotational Symmetry"), MenuText, Modifier.weight(1f))
             Box(Modifier.tap { vm.setGuideSymmetry(g.symmetry, !g.rotational) }) { Switch(g.rotational, enabled = true) }
         }
         Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {

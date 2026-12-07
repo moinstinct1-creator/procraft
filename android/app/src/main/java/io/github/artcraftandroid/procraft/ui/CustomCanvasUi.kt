@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
 import io.github.artcraftandroid.procraft.canvas.TimeLapseSettings
 import io.github.artcraftandroid.procraft.gallery.CanvasPreset
+import io.github.artcraftandroid.procraft.i18n.t
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -150,7 +151,7 @@ internal class KeypadFit(width: Dp, wide: Boolean, room: Dp) {
 
 /** The units sizes are typed in: the key's name (in full, and short on a compact keypad), the unit's (as presets keep it) and its mark. */
 internal enum class SizeUnit(val label: String, val short: String, val key: String, val mark: String) {
-    MILLIMETERS("Millimeters", "MM", "mm", "mm"), CENTIMETERS("Centimeters", "CM", "cm", "cm"), INCHES("Inches", "IN", "in", "″"), PIXELS("Pixels", "PX", "px", "px")
+    MILLIMETERS(t("Millimeters"), "MM", "mm", "mm"), CENTIMETERS(t("Centimeters"), "CM", "cm", "cm"), INCHES(t("Inches"), "IN", "in", "″"), PIXELS(t("Pixels"), "PX", "px", "px")
 }
 
 /** The fields the keypad types into. */
@@ -159,11 +160,11 @@ private enum class Field { WIDTH, HEIGHT, DPI }
 /** A section of the rail: its name, and its icon shown [size] across. */
 private class Section(val label: String, val icon: ImageVector, val size: Dp)
 
-private val Sections = listOf(
-    Section("Dimensions", PcIcons.InfoDimensions, 50.dp),
-    Section("Color profile", PcIcons.InfoProfile, 35.dp),
-    Section("Time-lapse settings", PcIcons.InfoVideo, 60.dp),
-    Section("Canvas properties", PcIcons.TabCanvas, 40.dp),
+private val Sections get() = listOf(
+    Section(t("Dimensions"), PcIcons.InfoDimensions, 50.dp),
+    Section(t("Color profile"), PcIcons.InfoProfile, 35.dp),
+    Section(t("Time-lapse settings"), PcIcons.InfoVideo, 60.dp),
+    Section(t("Canvas properties"), PcIcons.TabCanvas, 40.dp),
 )
 
 /**
@@ -174,7 +175,7 @@ private val Sections = listOf(
  */
 @Composable
 fun CustomCanvasScreen(vm: CanvasViewModel, onMade: () -> Unit) {
-    val start = remember { vm.editingPreset?.let { vm.canvasPresets.getOrNull(it) } ?: CanvasPreset("Untitled Canvas", "px", 1080f, 1080f, 300f) }
+    val start = remember { vm.editingPreset?.let { vm.canvasPresets.getOrNull(it) } ?: CanvasPreset(t("Untitled Canvas"), "px", 1080f, 1080f, 300f) }
     var section by remember { mutableIntStateOf(0) }
     var name by remember { mutableStateOf(start.name) }
     // the size in the unit chosen
@@ -244,7 +245,7 @@ fun CustomCanvasScreen(vm: CanvasViewModel, onMade: () -> Unit) {
             if (fit.narrow) {
                 Spacer(Modifier.height(8.dp))
             } else {
-                Text("Custom Canvas", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 17.dp))
+                Text(t("Custom Canvas"), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 17.dp))
             }
             Sections.forEachIndexed { i, s ->
                 val chosen = i == section
@@ -291,23 +292,23 @@ fun CustomCanvasScreen(vm: CanvasViewModel, onMade: () -> Unit) {
             }
             Spacer(Modifier.width(13.dp))
             Box(Modifier.size(44.dp, 45.dp).clip(CircleShape).background(DoneBlue).clickable { create() }, contentAlignment = Alignment.Center) {
-                Icon(PcIcons.DoneTick, contentDescription = "Create", tint = Color.White, modifier = Modifier.requiredSize(40.dp))
+                Icon(PcIcons.DoneTick, contentDescription = t("Create"), tint = Color.White, modifier = Modifier.requiredSize(40.dp))
             }
         }
         Column(Modifier.padding(start = fit.pageStart, end = 32.dp, top = 120.dp)) {
             when (section) {
                 0 -> {
                     Group {
-                        SizeRow("Width", if (field == Field.WIDTH && typed.isNotEmpty()) typed else CanvasPreset.number(width), unit.mark, field == Field.WIDTH) { commit(); field = Field.WIDTH }
+                        SizeRow(t("Width"), if (field == Field.WIDTH && typed.isNotEmpty()) typed else CanvasPreset.number(width), unit.mark, field == Field.WIDTH) { commit(); field = Field.WIDTH }
                         Line()
-                        SizeRow("Height", if (field == Field.HEIGHT && typed.isNotEmpty()) typed else CanvasPreset.number(height), unit.mark, field == Field.HEIGHT) { commit(); field = Field.HEIGHT }
+                        SizeRow(t("Height"), if (field == Field.HEIGHT && typed.isNotEmpty()) typed else CanvasPreset.number(height), unit.mark, field == Field.HEIGHT) { commit(); field = Field.HEIGHT }
                     }
                     Spacer(Modifier.height(24.dp))
                     Group {
                         SizeRow("DPI", if (field == Field.DPI && typed.isNotEmpty()) typed else "${dpi.roundToInt()}", "", field == Field.DPI) { commit(); field = Field.DPI }
                         Line()
                         val p = preset()
-                        SizeRow("Maximum Layers", "${vm.layersFor(p.width, p.height)}", "", false) {}
+                        SizeRow(t("Maximum Layers"), "${vm.layersFor(p.width, p.height)}", "", false) {}
                     }
                 }
                 1 -> {
@@ -330,7 +331,7 @@ fun CustomCanvasScreen(vm: CanvasViewModel, onMade: () -> Unit) {
                     }
                     Spacer(Modifier.height(24.dp))
                     Group {
-                        for ((i, label) in listOf("Low quality", "Good quality", "Studio quality", "Lossless").withIndex()) {
+                        for ((i, label) in listOf(t("Low quality"), t("Good quality"), t("Studio quality"), t("Lossless")).withIndex()) {
                             if (i > 0) Line()
                             ChoiceRow(label, i == quality, tick = true) { quality = i }
                         }
@@ -344,12 +345,12 @@ fun CustomCanvasScreen(vm: CanvasViewModel, onMade: () -> Unit) {
                             Modifier.fillMaxWidth().height(47.dp).clickable { picking = true }.padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("Background color", color = Ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                            Text(t("Background color"), color = Ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
                             Box(Modifier.size(24.dp).clip(CircleShape).background(Color(0xFF000000 or background.toLong())).border(1.dp, Color(0xFF555555), CircleShape))
                         }
                     }
                     Spacer(Modifier.height(24.dp))
-                    Group { SwitchLine("Background hidden", hidden) { hidden = it } }
+                    Group { SwitchLine(t("Background hidden"), hidden) { hidden = it } }
                 }
             }
         }
@@ -493,7 +494,7 @@ private fun Keypad(modifier: Modifier, fit: KeypadFit, unit: SizeUnit, onUnit: (
             Column {
                 Key(fit.backspace, KeyFill, Ink, 15.sp * fit.backspaceText, w, fit.backspaceHeight, description = "Backspace".takeIf { fit.compact }) { onKey("⌫") }
                 Spacer(Modifier.height(fit.commandGap))
-                Key("Next", KeyFill, Ink, commands, w, fit.nextHeight) { onNext() }
+                Key(t("Next"), KeyFill, Ink, commands, w, fit.nextHeight) { onNext() }
                 Spacer(Modifier.height(down))
                 Key("Done", KeyFill, Ink, commands, w, h * 2 + down) { onDone() }
             }
