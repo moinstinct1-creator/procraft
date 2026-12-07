@@ -334,6 +334,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         brushSlidersShown = !brushSlidersShown
         sliderPanel = null
         interfacePrefs.edit().putBoolean("brush_sliders_shown", brushSlidersShown).apply()
+        applyFitInsets()
     }
 
 
@@ -2649,7 +2650,10 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val atEdge = barMoved(io.github.artcraftandroid.procraft.core.LayoutBar.SIDE_BAR) == null
-        val side = if (showSideBar && atEdge) (io.github.artcraftandroid.procraft.ui.Pc.sideBarShown.value + io.github.artcraftandroid.procraft.ui.Pc.PopoverGap.value) * density else 0f
+        // the side bar's room is kept only while it is drawn: put away with the interface or with the
+        // sliders, a fitted canvas takes the whole screen back
+        val drawn = showSideBar && atEdge && !barsHidden && brushSlidersShown
+        val side = if (drawn) (io.github.artcraftandroid.procraft.ui.Pc.sideBarShown.value + io.github.artcraftandroid.procraft.ui.Pc.PopoverGap.value) * density else 0f
         // the top bar put away, a fitted canvas keeps that room too
         val top = if (topBarHidden) 0f else io.github.artcraftandroid.procraft.ui.Pc.barShown.value * density
         s.setFitInsets(if (rightHanded) 0f else side, top, if (rightHanded) side else 0f, 0f)
@@ -9626,6 +9630,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         if (!switchModes(ModeButton.Bars)) return
         barsHidden = !barsHidden
         if (barsHidden) panel = Panel.NONE
+        applyFitInsets()
     }
 
     /** A stroke finished: its layer's thumbnail and the undo state changed. */
