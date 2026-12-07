@@ -422,6 +422,8 @@ fn table() -> &'static HashMap<&'static str, &'static str> {
         strings.insert("This plugin's brushes can't be read.", "تعذّرت قراءة فرش هذه الإضافة.");
         strings.insert("This plugin's code can't run in ProCraft.", "شفرة هذه الإضافة لا تعمل في ProCraft.");
         strings.insert("This plugin's files don't match its list.", "ملفات هذه الإضافة لا تطابق قائمتها.");
+        strings.insert("Three fingers dragged up and down change the brush's size, across its opacity", "سحب ثلاثة أصابع لأعلى وأسفل يغيّر حجم الفرشاة، وإلى الجانبين عتامتها");
+        strings.insert("Three fingers for size and opacity", "ثلاثة أصابع للحجم والعتامة");
         strings.insert("Three fingers swiped down clear the layer", "سحب ثلاثة أصابع لأسفل يمسح الطبقة");
         strings.insert("Three fingers swiped down open the copy and paste menu", "سحب ثلاثة أصابع لأسفل يفتح قائمة النسخ واللصق");
         strings.insert("Three fingers swiped down open the quick menu", "سحب ثلاثة أصابع لأسفل يفتح القائمة السريعة");

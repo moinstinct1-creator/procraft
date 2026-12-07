@@ -1507,5 +1507,11 @@ internal object ArStrings {
         into["‹ Settings"] = "‹ الإعدادات"
         into["□ + Pen"] = "□ + قلم"
         into["□ + Touch"] = "□ + لمس"
+        // the top bar's button and its description, and the single touch bar's x, as he approved them
+        into["Hide top bar"] = "إخفاء الشريط العلوي"
+        into["Show top bar"] = "إظهار الشريط العلوي"
+        into["Hide the top bar"] = "إخفاء الشريط العلوي"
+        into["Show the top bar"] = "إظهار الشريط العلوي"
+        into["Put the single touch bar away"] = "إخفاء شريط اللمسة الواحدة"
     }
 }
