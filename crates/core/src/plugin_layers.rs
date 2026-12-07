@@ -49,9 +49,9 @@ use procraft_engine::input::Sample;
 use procraft_engine::selection::Mask;
 use procraft_engine::stroke::{InputSettings, StrokeBuilder};
 
+use crate::i18n::spoken;
 use crate::plugin_run::LayerAdded;
 use crate::{CanvasSession, PointerKind, Sliders, State, ToolKind};
-use crate::i18n::spoken;
 
 /// The most a layer's data may be, and the most its items to draw may take, in bytes.
 pub(crate) const MOST_DATA: usize = 64 << 20;

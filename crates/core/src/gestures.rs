@@ -7,8 +7,8 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use crate::touch::{GestureAction, TouchSettings};
 use crate::i18n::spoken;
+use crate::touch::{GestureAction, TouchSettings};
 
 /// What a gesture can do: the pages of Gesture controls.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, uniffi::Enum)]
@@ -206,7 +206,13 @@ pub fn gesture_options(purpose: GesturePurpose) -> Vec<GestureOption> {
             opt(T::FourTap, spoken("Four fingers tapped turn the last stroke into a shape"), false),
             opt(T::PenDoubleTap, "Turns the last stroke into a shape", false),
             opt(T::PenSqueeze, "Turns the last stroke into a shape", false),
-            own("DRAW_HOLD", spoken("Draw and hold"), spoken("Pausing at the end of a stroke turns it into a shape"), true, true),
+            own(
+                "DRAW_HOLD",
+                spoken("Draw and hold"),
+                spoken("Pausing at the end of a stroke turns it into a shape"),
+                true,
+                true,
+            ),
         ],
         GesturePurpose::Quickmenu => vec![
             opt(T::TapModify, spoken("Opens or closes the quick menu"), false),
@@ -225,7 +231,13 @@ pub fn gesture_options(purpose: GesturePurpose) -> Vec<GestureOption> {
             opt(T::FourTap, spoken("Four fingers tapped show or hide the interface"), true),
             opt(T::PenDoubleTap, spoken("Shows or hides the interface"), false),
             second(opt(T::PenSqueeze, "Shows or hides the interface", false)),
-            own("AUTO", spoken("Automatic Full Screen"), spoken("The interface steps aside while you paint"), false, true),
+            own(
+                "AUTO",
+                spoken("Automatic Full Screen"),
+                spoken("The interface steps aside while you paint"),
+                false,
+                true,
+            ),
         ],
         GesturePurpose::ClearLayer => vec![
             opt(T::Scrub, spoken("Rubbing three fingers back and forth clears the layer"), true),
@@ -261,7 +273,13 @@ pub fn gesture_options(purpose: GesturePurpose) -> Vec<GestureOption> {
             false,
         )],
         GesturePurpose::General => vec![
-            own("FINGER_PAINT", spoken("Painting with a finger"), spoken("One finger paints as the pen does"), true, false),
+            own(
+                "FINGER_PAINT",
+                spoken("Painting with a finger"),
+                spoken("One finger paints as the pen does"),
+                true,
+                false,
+            ),
             own(
                 "ONE_FINGER_PAN",
                 spoken("Move the canvas with one finger"),
@@ -276,7 +294,13 @@ pub fn gesture_options(purpose: GesturePurpose) -> Vec<GestureOption> {
                 false,
                 false,
             ),
-            own("ROTATE", spoken("Rotate with pinch zoom"), spoken("Two fingers turn the canvas as they zoom it"), true, false),
+            own(
+                "ROTATE",
+                spoken("Rotate with pinch zoom"),
+                spoken("Two fingers turn the canvas as they zoom it"),
+                true,
+                false,
+            ),
             own(
                 "LIQUIFY_ROLL",
                 spoken("Turn Liquify with the pen"),

@@ -6,9 +6,9 @@
 
 use std::f32::consts::{PI, TAU};
 
+use crate::i18n::spoken;
 use crate::touch::COMPANION_ZOOM_DISTANCE;
 use crate::{CanvasSession, TransformBox};
-use crate::i18n::spoken;
 
 /// How far R tapped turns the canvas, and the steps a turning drag with Shift lands on (radians,
 /// 15°).
@@ -533,14 +533,16 @@ const SHORTCUTS: &[(&str, &[Entry])] = &[
             entry(&[command("b")], "Color Balance"),
             entry(&[command(";")], spoken("Perspective guide on or off")),
             entry(&[alone("x")], spoken("Swap the colours")),
-            entry(&[alone("left"), alone("right"), alone("up"), alone("down")], spoken("Transforming: move it a pixel")).each(
-                &[
-                    spoken("Transforming: move it left"),
-                    spoken("Transforming: move it right"),
-                    spoken("Transforming: move it up"),
-                    spoken("Transforming: move it down"),
-                ],
-            ),
+            entry(
+                &[alone("left"), alone("right"), alone("up"), alone("down")],
+                spoken("Transforming: move it a pixel"),
+            )
+            .each(&[
+                spoken("Transforming: move it left"),
+                spoken("Transforming: move it right"),
+                spoken("Transforming: move it up"),
+                spoken("Transforming: move it down"),
+            ]),
         ],
     ),
     (
@@ -556,7 +558,8 @@ const SHORTCUTS: &[(&str, &[Entry])] = &[
     (
         spoken("Brush size"),
         &[
-            entry(&[command("["), command("]")], spoken("Smaller or bigger by 1%")).each(&[spoken("Smaller by 1%"), spoken("Bigger by 1%")]),
+            entry(&[command("["), command("]")], spoken("Smaller or bigger by 1%"))
+                .each(&[spoken("Smaller by 1%"), spoken("Bigger by 1%")]),
             entry(&[alone("["), alone("]")], spoken("By 5%")).each(&[spoken("Smaller by 5%"), spoken("Bigger by 5%")]),
             entry(&[(false, true, false, "["), (false, true, false, "]")], spoken("By 10%"))
                 .each(&[spoken("Smaller by 10%"), spoken("Bigger by 10%")]),
@@ -566,7 +569,8 @@ const SHORTCUTS: &[(&str, &[Entry])] = &[
         spoken("View"),
         &[
             entry(&[command("g")], spoken("Grey view, to check values")),
-            desktop(&[command("="), command("-")], spoken("Zoom in or out")).each(&[spoken("Zoom in"), spoken("Zoom out")]),
+            desktop(&[command("="), command("-")], spoken("Zoom in or out"))
+                .each(&[spoken("Zoom in"), spoken("Zoom out")]),
             desktop(&[command("0")], spoken("Fit the canvas")),
             drag("{command}Space and drag", &[command("space")], "Zoom"),
             desktop(&[alone("r"), (false, true, false, "r")], spoken("Turn the canvas 15° (with Shift, back)")).fixed(),

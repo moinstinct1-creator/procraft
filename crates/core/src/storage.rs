@@ -8,11 +8,11 @@
 //! they meet it. In tests they also meet the full disks a test makes ([`FullDisk`]): so many bytes
 //! taken, the rest refused as a real disk refuses it, the file left partly written.
 
+use crate::i18n::spoken;
 use std::io::{self, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use crate::i18n::spoken;
 
 /// What the apps say, once, when the storage is full.
 pub const NO_ROOM: &str = "Not enough storage: free some space to keep saving";

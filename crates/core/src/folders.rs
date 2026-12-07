@@ -29,9 +29,9 @@ use std::time::{Duration, Instant};
 use crate::CanvasSession;
 use crate::gallery::ArtworkStore;
 use crate::hooks::Hooks;
+use crate::i18n::spoken;
 use crate::plugin_run::Hook;
 use crate::plugins::Plugins;
-use crate::i18n::spoken;
 
 /// The extension of the packages written there: the app's own, as Share names them.
 pub(crate) const PACKAGE_EXTENSION: &str = "procraft";

@@ -7,8 +7,8 @@
 //! English.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Whether the interface speaks Arabic, as the settings last said.
 static ARABIC: AtomicBool = AtomicBool::new(true);
@@ -480,29 +480,17 @@ fn table() -> &'static HashMap<&'static str, &'static str> {
 
 /// `Grayish {name}`: a colour's name, the shade before it in English and after it in Arabic.
 pub fn shade_grayish(name: &str) -> String {
-    if arabic() {
-        format!("{name} مائل للرمادي")
-    } else {
-        format!("Grayish {name}")
-    }
+    if arabic() { format!("{name} مائل للرمادي") } else { format!("Grayish {name}") }
 }
 
 /// `Dark {name}`: a colour's name, the shade before it in English and after it in Arabic.
 pub fn shade_dark(name: &str) -> String {
-    if arabic() {
-        format!("{name} داكن")
-    } else {
-        format!("Dark {name}")
-    }
+    if arabic() { format!("{name} داكن") } else { format!("Dark {name}") }
 }
 
 /// `Light {name}`: a colour's name, the shade before it in English and after it in Arabic.
 pub fn shade_light(name: &str) -> String {
-    if arabic() {
-        format!("{name} فاتح")
-    } else {
-        format!("Light {name}")
-    }
+    if arabic() { format!("{name} فاتح") } else { format!("Light {name}") }
 }
 
 /// `Free some space to keep saving. {loses}`: what saving would lose, after the sentence.
@@ -525,20 +513,12 @@ pub fn too_big(what: impl std::fmt::Display, label: impl std::fmt::Display) -> S
 
 /// `Delete {n} items?`
 pub fn delete_items(n: impl std::fmt::Display) -> String {
-    if arabic() {
-        format!("حذف {n} عنصر؟")
-    } else {
-        format!("Delete {n} items?")
-    }
+    if arabic() { format!("حذف {n} عنصر؟") } else { format!("Delete {n} items?") }
 }
 
 /// `Delete {n} stacks?`
 pub fn delete_stacks(n: impl std::fmt::Display) -> String {
-    if arabic() {
-        format!("حذف {n} أكوام؟")
-    } else {
-        format!("Delete {n} stacks?")
-    }
+    if arabic() { format!("حذف {n} أكوام؟") } else { format!("Delete {n} stacks?") }
 }
 
 /// Speaks Arabic ([`true`]) or English ([`false`]) from now on: what the apps' settings say.

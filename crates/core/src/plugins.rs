@@ -13,9 +13,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::KeyCombo;
 use crate::hooks::Hooks;
+use crate::i18n::spoken;
 use crate::plugin_file::{self, Added, Manifest, Refusal, Replaced, Shape, Taken};
 use crate::plugin_run::{Hook, Running, Stop};
-use crate::i18n::spoken;
 
 /// A setting the app used to have and a plugin now brings: what it was kept under, as it started
 /// (a switch off is 0), and its name. Its value stays there for the plugin, whose control says so.

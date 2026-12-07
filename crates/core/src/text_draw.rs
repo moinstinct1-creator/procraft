@@ -16,8 +16,8 @@ use cosmic_text::{
 use swash::scale::{Render, ScaleContext, Source};
 use swash::zeno::{Angle, Format, Stroke, Transform, Vector};
 
-use crate::text::{TextAlignment, TextInfo};
 use crate::i18n::spoken;
+use crate::text::{TextAlignment, TextInfo};
 
 /// The bundled face, as text layers name it.
 const INTER: &str = "inter";
@@ -233,13 +233,39 @@ const ANDROID_GENERIC: [(&str, &[&str]); 8] = [
 
 /// The same on a computer: Windows', macOS's and Linux's nearest.
 const COMPUTER_GENERIC: [(&str, &[&str]); 8] = [
-    ("sans-serif", &[spoken("Segoe UI"), spoken("Helvetica Neue"), spoken("DejaVu Sans"), spoken("Liberation Sans"), spoken("Noto Sans"), "Arial"]),
-    ("sans-serif-condensed", &[spoken("Arial Narrow"), "Helvetica Neue", spoken("DejaVu Sans Condensed"), spoken("Liberation Sans Narrow")]),
-    ("serif", &[spoken("Times New Roman"), "Times", spoken("DejaVu Serif"), spoken("Liberation Serif"), "Noto Serif", "Georgia"]),
+    (
+        "sans-serif",
+        &[
+            spoken("Segoe UI"),
+            spoken("Helvetica Neue"),
+            spoken("DejaVu Sans"),
+            spoken("Liberation Sans"),
+            spoken("Noto Sans"),
+            "Arial",
+        ],
+    ),
+    (
+        "sans-serif-condensed",
+        &[spoken("Arial Narrow"), "Helvetica Neue", spoken("DejaVu Sans Condensed"), spoken("Liberation Sans Narrow")],
+    ),
+    (
+        "serif",
+        &[
+            spoken("Times New Roman"),
+            "Times",
+            spoken("DejaVu Serif"),
+            spoken("Liberation Serif"),
+            "Noto Serif",
+            "Georgia",
+        ],
+    ),
     ("monospace", &["Consolas", "Menlo", spoken("DejaVu Sans Mono"), spoken("Liberation Mono"), spoken("Courier New")]),
     ("serif-monospace", &["Courier New", "Courier", "Liberation Mono", "FreeMono"]),
     ("casual", &[spoken("Comic Sans MS"), spoken("Chalkboard SE"), spoken("Comic Neue")]),
-    ("cursive", &[spoken("Segoe Script"), spoken("Snell Roundhand"), spoken("Apple Chancery"), spoken("URW Chancery L")]),
+    (
+        "cursive",
+        &[spoken("Segoe Script"), spoken("Snell Roundhand"), spoken("Apple Chancery"), spoken("URW Chancery L")],
+    ),
     ("sans-serif-smallcaps", &["Segoe UI", "Helvetica Neue", "DejaVu Sans", "Liberation Sans", "Arial"]),
 ];
 

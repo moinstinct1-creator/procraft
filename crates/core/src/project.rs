@@ -18,8 +18,8 @@ use std::sync::Arc;
 use procraft_engine::document::{BlendMode, Document, LayerId, LayerKind};
 use procraft_engine::formats::{self, PsdKind, PsdLayer};
 
-use crate::{CanvasSession, MobileError};
 use crate::i18n::spoken;
+use crate::{CanvasSession, MobileError};
 
 /// The gallery thumbnail's longest side, pixels.
 pub const THUMBNAIL_SIDE: u32 = 512;

@@ -23,9 +23,9 @@ use std::sync::Arc;
 
 use parking_lot::Mutex;
 
+use crate::i18n::spoken;
 use crate::layers::ThumbnailImage;
 use crate::project::{PackageTimeLapse, file_error, write_atomically};
-use crate::i18n::spoken;
 
 /// The replay's and the video's frames a second.
 pub const TIME_LAPSE_FPS: u32 = 30;

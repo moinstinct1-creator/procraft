@@ -58,7 +58,6 @@
 //!   a part of the interface shows next to the rest of it, .5 to 2 (`part` by
 //!   [`crate::plugins::InterfacePart`]).
 //! - `procraft_floating_picker_only() -> i32`: for the hook `floating_picker_only`, whether the
-use crate::i18n::spoken;
 //!   floating colour window shows Classic's picker alone (not 0).
 //! - `procraft_hide_notice(kind: i32) -> i32`: for the hook `hide_notices` (interface 7), whether
 //!   the notice of something done goes by unseen (not 0), `kind` by [`crate::plugins::NoticeKind`]:
@@ -202,6 +201,7 @@ use crate::i18n::spoken;
 //!   if it has it, `procraft_brush_under(stroke: i32, len: i32) -> i32` takes the colours under the
 //!   dabs it asked about.
 
+use crate::i18n::spoken;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::{Duration, Instant};
 
@@ -563,7 +563,9 @@ impl Hook {
             Hook::HideUndoNotice => spoken("This plugin can hide the notice undo and redo show."),
             Hook::InterfaceColour => spoken("This plugin can change the interface's colours."),
             Hook::PinPanels => spoken("This plugin can keep panels open while you paint."),
-            Hook::OpacityTogether => spoken("This plugin can change the opacity of all the layers you've picked at once."),
+            Hook::OpacityTogether => {
+                spoken("This plugin can change the opacity of all the layers you've picked at once.")
+            }
             Hook::RandomiseBrush => spoken("This plugin can set a brush's settings at random in the brush studio."),
             Hook::ColourTriangle => spoken("This plugin can change how the colour panel's Classic picker looks."),
             Hook::QuickshapeCurve => spoken("This plugin can make QuickShape snap strokes to curves."),
@@ -577,7 +579,9 @@ impl Hook {
             Hook::Layers => spoken("This plugin can add kinds of layer whose strokes it keeps, and draw them again."),
             Hook::Brushes => spoken("This plugin can read brush files and draw their brushes its own way."),
             Hook::InterfacePartScale => spoken("This plugin can make parts of the interface bigger or smaller."),
-            Hook::FloatingPickerOnly => spoken("This plugin can show the floating colour window with its picker alone."),
+            Hook::FloatingPickerOnly => {
+                spoken("This plugin can show the floating colour window with its picker alone.")
+            }
             Hook::HideNotices => spoken("This plugin can hide the notices shown when something is done."),
             Hook::FloatingPanels => spoken("This plugin can let panels float in windows of their own."),
             Hook::GestureLock => spoken("This plugin can keep two-finger gestures from turning the canvas."),
@@ -585,7 +589,9 @@ impl Hook {
             Hook::Paper => spoken("This plugin can give the canvas a paper that your strokes and its background show."),
             Hook::ReferenceWindows => spoken("This plugin can let more than one Reference window be open."),
             Hook::Pressure => spoken("This plugin can change how hard your strokes press, a finger's too."),
-            Hook::BrushPreviewColour => spoken("This plugin can draw the brush library's sample strokes in another colour."),
+            Hook::BrushPreviewColour => {
+                spoken("This plugin can draw the brush library's sample strokes in another colour.")
+            }
             Hook::LayerLabel => spoken("This plugin can show a colour on the rows of layers it has marked."),
             Hook::SurroundPicture => spoken("This plugin can show a picture you pick round the canvas."),
             Hook::SliderLook => spoken("This plugin can change how the side bar's sliders look."),

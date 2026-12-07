@@ -6,9 +6,9 @@
 use procraft_engine::document::{Document, LayerId, LayerText, TextAlign, TextRun};
 use procraft_engine::geom::{Affine, IRect, Vec2};
 
+use crate::i18n::spoken;
 use crate::text_runs::{self, TextStyleChange, Typing};
 use crate::{CanvasSession, State};
-use crate::i18n::spoken;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum TextAlignment {

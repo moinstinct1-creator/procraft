@@ -6,8 +6,8 @@ use procraft_engine::geom::Vec2;
 use procraft_engine::selection::{ColourFlood, Combine, Mask, feather_radius};
 use procraft_gpu::FillPreview;
 
-use crate::{CanvasSession, State};
 use crate::i18n::spoken;
+use crate::{CanvasSession, State};
 
 /// How a new shape joins the selection there is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]

@@ -14,8 +14,8 @@ use procraft_engine::library::{BrushSet, SHELF};
 
 use crate::stock_library::{LEGACY_SET, LEGACY_SETS};
 
-use crate::{CanvasSession, State};
 use crate::i18n::spoken;
+use crate::{CanvasSession, State};
 
 /// A set in the library as it is now: the shipped sets as edited, and the user's own.
 #[derive(Clone)]

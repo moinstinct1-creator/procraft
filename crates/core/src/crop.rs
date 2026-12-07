@@ -6,16 +6,17 @@ use procraft_engine::crop::{crop, resample};
 use procraft_engine::view::View;
 use procraft_gpu::{Canvas, Gpu};
 
+use crate::i18n::spoken;
 use crate::layers::CANVAS_LAYERS;
 use crate::{CanvasSession, State};
-use crate::i18n::spoken;
 
 /// How long the canvas takes to shrink into place as crop begins.
 const CROP_SHRINK_SECONDS: f32 = 0.3;
 
 /// What the apps tell when the GPU's device is lost (see [`CanvasSession::take_failure`]).
-const LOST_SAID: &str =
-    spoken("The graphics stopped working. Go back to the gallery and open the artwork again: it comes back as last saved.");
+const LOST_SAID: &str = spoken(
+    "The graphics stopped working. Go back to the gallery and open the artwork again: it comes back as last saved.",
+);
 
 /// What the apps tell when a smudge stroke couldn't be begun, or couldn't go on.
 #[allow(non_snake_case)]

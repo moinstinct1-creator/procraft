@@ -54,10 +54,10 @@ mod grain_store;
 mod guide;
 mod held;
 mod history;
-pub mod i18n;
 mod hooks;
 mod host;
 mod hues;
+pub mod i18n;
 #[cfg(test)]
 mod import_tests;
 mod interface_size;

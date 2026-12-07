@@ -3,9 +3,9 @@
 //! so picking it again tells that rather than opening it at once into the same end: the gallery
 //! stays usable, and the artwork can be opened anyway, shared or deleted from there.
 
+use crate::i18n::spoken;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use crate::i18n::spoken;
 
 /// The file the marks are kept in, once the app has said where.
 static FILE: Mutex<Option<PathBuf>> = Mutex::new(None);

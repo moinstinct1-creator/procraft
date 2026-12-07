@@ -8,8 +8,8 @@ use procraft_engine::stroke::Stamp;
 use procraft_engine::view::View;
 use procraft_gpu::{LiquifyMode, LiquifyStamp};
 
-use crate::{CanvasSession, State, ViewCurve, ViewMotion};
 use crate::i18n::spoken;
+use crate::{CanvasSession, State, ViewCurve, ViewMotion};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum GuideType {
@@ -377,7 +377,11 @@ impl CanvasSession {
             let before = st.doc.clone();
             st.doc.set_assisted(owner, assisted);
             if let Some(canvas) = st.canvas.as_mut() {
-                canvas.name_next_step(if assisted { spoken("Drawing Assist on") } else { spoken("Drawing Assist off") });
+                canvas.name_next_step(if assisted {
+                    spoken("Drawing Assist on")
+                } else {
+                    spoken("Drawing Assist off")
+                });
                 canvas.record_document(before);
             }
         }

@@ -25,9 +25,9 @@ use procraft_gpu::{
     wgpu,
 };
 
+use crate::i18n::spoken;
 use crate::project::{THUMBNAIL_SIDE, file_error, pixels_hash, read_png, write_atomically, write_png};
 use crate::{CanvasSession, MobileError, PenSample, PointerKind, State, ToolKind};
-use crate::i18n::spoken;
 
 /// How far a one-finger drag turns the model: this many radians across the window's shorter
 /// side, wherever the finger is and however fast it goes (measured: 0.0122 rad a point on a 744
@@ -3488,8 +3488,9 @@ impl State {
                     tile: look.tile,
                     follows_camera: look.follows_camera,
                 };
-                let mut encoder =
-                    gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(spoken("3D material")) });
+                let mut encoder = gpu
+                    .device
+                    .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(spoken("3D material")) });
                 view.project_material(gpu, &mut encoder, part, k, canvas.stroke_view(), &look, target.stroke_target());
                 gpu.queue.submit([encoder.finish()]);
                 target.stroke_drawn(reach);
@@ -3621,7 +3622,8 @@ impl State {
         let Some(view) = scene.view.as_mut() else { return };
         view.set_convert(convert);
         view.set_grid(Some(grid));
-        let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(spoken("3D view")) });
+        let mut encoder =
+            gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(spoken("3D view")) });
         // each set's texture, its smaller levels made again when its picture has changed (the
         // current part's colour is the session's own unless a channel is painted on)
         scene.filtered.resize(scene.sets.len(), None);
@@ -3729,7 +3731,8 @@ fn stroke_grain(
         follows_camera: brush.setting("grain_follows_camera") >= 0.5,
     };
     let view = scene.view.as_mut()?;
-    let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(spoken("3D grain")) });
+    let mut encoder =
+        gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(spoken("3D grain")) });
     let grain = view.project_grain(gpu, &mut encoder, scene.current, &look);
     gpu.queue.submit([encoder.finish()]);
     grain

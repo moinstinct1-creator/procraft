@@ -2,8 +2,8 @@
 //! whether its amount is swiped across the canvas, and how much it starts at when painted on
 //! (Pencil).
 
-use crate::quick_menu::QuickAction;
 use crate::i18n::spoken;
+use crate::quick_menu::QuickAction;
 
 /// An adjustment from the Adjustments menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, uniffi::Enum)]

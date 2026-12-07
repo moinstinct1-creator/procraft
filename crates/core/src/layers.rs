@@ -1050,7 +1050,8 @@ impl CanvasSession {
             return self.set_solo(None).then(|| spoken("Solo visibility off").to_owned());
         }
         let visible = self.shared.lock().doc.layer(LayerId(id))?.visible;
-        self.set_layer_visible(id, !visible).then(|| if visible { spoken("Hide layer") } else { "Show layer" }.to_owned())
+        self.set_layer_visible(id, !visible)
+            .then(|| if visible { spoken("Hide layer") } else { "Show layer" }.to_owned())
     }
 
     /// Layer `id`'s visibility box held: it shows alone, or, alone already, every layer shows as
