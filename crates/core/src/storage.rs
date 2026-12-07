@@ -117,7 +117,7 @@ pub(crate) fn leave_unsaved_said(reason: &str, ever_saved: bool) -> (String, Str
         spoken("Leaving without saving loses this artwork.")
     };
     if says_full(reason) {
-        (spoken("Not enough storage").to_owned(), crate::i18n::free_space(&loses))
+        (spoken("Not enough storage").to_owned(), crate::i18n::free_space(loses))
     } else {
         (spoken("This artwork couldn't be saved").to_owned(), loses.to_owned())
     }
