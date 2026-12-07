@@ -785,9 +785,9 @@ private fun PluginsPage(vm: CanvasViewModel, onBack: () -> Unit) {
 private fun PluginHead(plugin: PluginInfo, modifier: Modifier = Modifier, lifted: Boolean = false) {
     Column(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(plugin.name, color = if (lifted) Color.White else Pc.PanelTitle, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(t(plugin.name), color = if (lifted) Color.White else Pc.PanelTitle, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
-        Text(plugin.description, color = if (lifted) Color.White else Pc.ActionsRow, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        Text(t(plugin.description), color = if (lifted) Color.White else Pc.ActionsRow, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         plugin.problem?.let { Text(it, color = if (lifted) Color.White else Pc.SlideValue, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp)) }
     }
 }
@@ -817,7 +817,7 @@ private fun PluginCard(plugin: PluginInfo, vm: CanvasViewModel, modifier: Modifi
                 }
                 for (action in feature.actions) {
                     Box(Modifier.fillMaxWidth().height(1.dp).background(Pc.ActionsSeparator))
-                    PluginActionRow(action.label) { vm.runPluginAction(action.key) }
+                    PluginActionRow(t(action.label)) { vm.runPluginAction(action.key) }
                 }
             }
         } else if (plugin.on && plugin.problem == null) {
@@ -827,7 +827,7 @@ private fun PluginCard(plugin: PluginInfo, vm: CanvasViewModel, modifier: Modifi
             }
             for (action in plugin.actions) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Pc.ActionsSeparator))
-                PluginActionRow(action.label) { vm.runPluginAction(action.key) }
+                PluginActionRow(t(action.label)) { vm.runPluginAction(action.key) }
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Pc.ActionsSeparator))
@@ -849,7 +849,7 @@ private fun PluginFeatureHead(feature: io.github.artcraftandroid.procraft.core.P
     ) {
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
             Text(switch.label, color = Pc.PanelTitle, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            if (feature.description.isNotEmpty()) Text(feature.description, color = Pc.ActionsRow, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+            if (feature.description.isNotEmpty()) Text(t(feature.description), color = Pc.ActionsRow, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
         }
         Switch(switch.on, true)
     }
@@ -859,7 +859,7 @@ private fun PluginFeatureHead(feature: io.github.artcraftandroid.procraft.core.P
 @Composable
 private fun PluginControlRow(control: PluginControl, vm: CanvasViewModel) {
     when (control) {
-        is PluginControl.Switch -> ActionRowView(Toggle(control.control.label, control.control.on) { vm.setPluginSwitch(control.control.key, it) })
+        is PluginControl.Switch -> ActionRowView(Toggle(t(control.control.label), control.control.on) { vm.setPluginSwitch(control.control.key, it) })
         is PluginControl.Slider -> {
             val choices = pluginSliderChoices(control.control)
             if (choices.isEmpty()) PluginSliderRow(control.control, vm::setPluginSlider)
@@ -891,7 +891,7 @@ private fun PluginCanvasRows(vm: CanvasViewModel) {
         }
         actions.forEachIndexed { i, action ->
             if (i > 0 || controls.isNotEmpty()) Box(Modifier.fillMaxWidth().height(1.dp).background(Pc.ActionsSeparator))
-            PluginActionRow(action.label) { vm.runPluginAction(action.key) }
+            PluginActionRow(t(action.label)) { vm.runPluginAction(action.key) }
         }
         if (edits) {
             if (controls.isNotEmpty() || actions.isNotEmpty()) Box(Modifier.fillMaxWidth().height(1.dp).background(Pc.ActionsSeparator))

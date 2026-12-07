@@ -128,7 +128,7 @@ fun AdjustmentsPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modif
         ) {
             if (showFilters) {
                 if (filters.isNotEmpty()) MenuGroup(filters) { filter -> MenuRow(filter.name) { vm.startPluginFilter(filter) } }
-                if (actions.isNotEmpty()) MenuGroup(actions) { action -> MenuRow(action.label) { vm.runPluginAction(action.key) } }
+                if (actions.isNotEmpty()) MenuGroup(actions) { action -> MenuRow(t(action.label)) { vm.runPluginAction(action.key) } }
             } else {
                 for (group in Adjustment.groups) {
                     MenuGroup(group) { a -> MenuRow(a.label) { vm.startAdjustment(a) } }
@@ -1386,7 +1386,7 @@ fun PluginFilterPanel(vm: CanvasViewModel, modifier: Modifier = Modifier) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(control.control.label, color = HsbLabel, fontSize = 16.sp, maxLines = 1)
+                        Text(t(control.control.label), color = HsbLabel, fontSize = 16.sp, maxLines = 1)
                         Box(Modifier.tap { vm.setPluginFilterSwitch(control.control.key, !control.control.on) }) { Switch(control.control.on, enabled = true) }
                     }
                     // (a filter has none)

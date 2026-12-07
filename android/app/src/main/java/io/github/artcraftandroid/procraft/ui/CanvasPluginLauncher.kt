@@ -55,7 +55,7 @@ internal fun CanvasPluginLauncher(vm: CanvasViewModel, modifier: Modifier = Modi
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
             modifier = Modifier.heightIn(max = 320.dp)) {
             actions.forEach { action ->
-                DropdownMenuItem(text = { Text(action.label) }, onClick = {
+                DropdownMenuItem(text = { Text(t(action.label)) }, onClick = {
                     expanded = false
                     vm.runPluginAction(action.key)
                 })

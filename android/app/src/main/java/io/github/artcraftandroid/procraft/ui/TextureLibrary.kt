@@ -77,7 +77,7 @@ internal fun PluginTextureRow(control: PluginTexture, vm: CanvasViewModel) {
         Modifier.fillMaxWidth().height(44.dp).clickable { open = true }.padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(control.label, color = Pc.ActionsRow, fontSize = 17.sp, maxLines = 1)
+        Text(t(control.label), color = Pc.ActionsRow, fontSize = 17.sp, maxLines = 1)
         Box(Modifier.weight(1f))
         Text(textureName(vm, control), color = Pc.Accent, fontSize = 17.sp, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
     }

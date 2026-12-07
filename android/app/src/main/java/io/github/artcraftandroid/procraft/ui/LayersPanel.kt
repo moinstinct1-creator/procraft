@@ -1424,7 +1424,7 @@ private fun LayerOptions(open: Boolean, vm: CanvasViewModel, l: LayerInfo, rowY:
                     Option(r.label, checked = r.switchOn, enabled = r.enabled, onClick = { act(); onDone() })
                 }
                 for (action in actions) {
-                    Option(action.label, onClick = { onDone(); vm.runPluginAction(action.key) })
+                    Option(t(action.label), onClick = { onDone(); vm.runPluginAction(action.key) })
                 }
             }
             }
@@ -1600,7 +1600,7 @@ private fun PluginLayersRows(vm: CanvasViewModel) {
                 .clickable { vm.runPluginAction(action.key) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(action.label, color = Pc.PanelTitle, fontSize = 17.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 18.dp, end = 18.dp))
+            Text(t(action.label), color = Pc.PanelTitle, fontSize = 17.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 18.dp, end = 18.dp))
         }
     }
 }

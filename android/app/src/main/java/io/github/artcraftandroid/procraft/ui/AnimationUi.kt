@@ -437,7 +437,7 @@ private fun ColumnScope.FrameOptionsPage(vm: CanvasViewModel) {
         for (action in actions) {
             RowLine()
             Row(Modifier.fillMaxWidth().height(44.dp).clickable { vm.runFrameAction(action.key) }.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(action.label, color = Pc.PanelTitle, fontSize = 17.sp)
+                Text(t(action.label), color = Pc.PanelTitle, fontSize = 17.sp)
             }
         }
     }
