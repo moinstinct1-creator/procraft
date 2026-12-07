@@ -123,7 +123,7 @@ private val Groups: List<Pair<String, List<Setting>>> get() = listOf(
             t("A tap lands where the finger first touched, even if it drifts before lifting."), false,
         ),
     ),
-    "Display" to listOf(
+    t("Display") to listOf(
         Toggle(
             CanvasViewModel.HIDE_TOP_BAR, t("Hide the Top Bar"),
             t("The top bar stays out of the way while you draw, leaving its room to the artwork. The side bar and the rest of the interface stay."),
@@ -149,7 +149,7 @@ private fun SettingsScreen(prefs: android.content.SharedPreferences, onDone: () 
         Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("ProCraft", color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Text("Done", color = Blue, fontSize = 17.sp, modifier = Modifier.clickable(onClick = onDone).padding(8.dp))
+                Text(t("Done"), color = Blue, fontSize = 17.sp, modifier = Modifier.clickable(onClick = onDone).padding(8.dp))
             }
             // the language the interface speaks, named in both so that it is found whichever one is
             // on: a tap switches it, and the page comes back in the other language
@@ -163,7 +163,7 @@ private fun SettingsScreen(prefs: android.content.SharedPreferences, onDone: () 
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("اللغة / Language", color = Ink, fontSize = 17.sp, modifier = Modifier.weight(1f))
-                    Text(if (Lang.arabic) "العربية" else "English", color = Blue, fontSize = 17.sp)
+                    Text(if (Lang.arabic) "العربية" else t("English"), color = Blue, fontSize = 17.sp)
                 }
             }
             for ((heading, rows) in Groups) {
@@ -197,7 +197,7 @@ private fun SettingsScreen(prefs: android.content.SharedPreferences, onDone: () 
                     }.padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Share Log", color = Blue, fontSize = 17.sp)
+                    Text(t("Share Log"), color = Blue, fontSize = 17.sp)
                 }
             }
         }
@@ -300,7 +300,7 @@ private fun Licences(onBack: () -> Unit) {
         androidx.compose.foundation.lazy.LazyColumn(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 24.dp)) {
             item {
                 Text(t("‹ Settings"), color = Blue, fontSize = 17.sp, modifier = Modifier.padding(top = 24.dp).clickable(onClick = onBack).padding(vertical = 8.dp))
-                Text("Licenses", color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
+                Text(t("Licenses"), color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
             }
             items(paragraphs.size) { i -> Text(paragraphs[i], color = Dim, fontSize = 13.sp, modifier = Modifier.padding(bottom = 12.dp)) }
         }

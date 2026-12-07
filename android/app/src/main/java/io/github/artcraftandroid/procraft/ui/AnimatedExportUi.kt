@@ -97,7 +97,7 @@ fun AnimatedExport(vm: CanvasViewModel, format: CanvasViewModel.Animated) {
         bytes = vm.exportAnimation(format, webReady, dither, perFramePalette, transparent, fps)?.length()
     }
     ExportScreen(
-        title = format.title,
+        title = t(format.title),
         name = vm.artworkTitle(),
         size = bytes?.let(::fileSize),
         exporting = exporting,
@@ -130,7 +130,7 @@ fun AnimatedExport(vm: CanvasViewModel, format: CanvasViewModel.Animated) {
                     shown = (shown + 1) % frames.size
                 }
             }
-            frames.getOrNull(shown)?.let { Image(it.asImageBitmap(), contentDescription = "Preview", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
+            frames.getOrNull(shown)?.let { Image(it.asImageBitmap(), contentDescription = t("Preview"), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
         },
     ) {
         Segments(listOf(t("Max Resolution"), t("Web Ready")), if (webReady) 1 else 0) { webReady = it == 1 }
@@ -189,7 +189,7 @@ private fun ExportScreen(
                     Icon(PcIcons.ChevronLeft, contentDescription = null, tint = TitleInk, modifier = Modifier.size(28.dp))
                 }
                 // on two lines, as there
-                Text("Export\nSettings", color = TitleInk, fontSize = 24.sp, fontWeight = FontWeight.Bold, lineHeight = 29.sp)
+                Text(t("Export\nSettings"), color = TitleInk, fontSize = 24.sp, fontWeight = FontWeight.Bold, lineHeight = 29.sp)
             }
         }
         Row(Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -197,7 +197,7 @@ private fun ExportScreen(
                 Modifier.height(43.dp).clip(CircleShape).background(CapsuleFill).border(1.dp, CapsuleEdge, CircleShape).clickable(onClick = onCancel).padding(horizontal = 13.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Cancel", color = Color(0xFFA5A5A5), fontSize = 17.sp)
+                Text(t("Cancel"), color = Color(0xFFA5A5A5), fontSize = 17.sp)
             }
             Spacer(Modifier.width(13.dp))
             Box(
@@ -237,7 +237,7 @@ fun ModelAnimatedExport(vm: CanvasViewModel, format: CanvasViewModel.Animated) {
     val scope = rememberCoroutineScope()
     var exporting by remember { mutableStateOf(false) }
     ExportScreen(
-        title = format.title,
+        title = t(format.title),
         name = vm.artworkTitle(),
         size = null,
         exporting = exporting,
@@ -268,11 +268,11 @@ fun ModelAnimatedExport(vm: CanvasViewModel, format: CanvasViewModel.Animated) {
                     shown = (shown + 1) % frames.size
                 }
             }
-            frames.getOrNull(shown)?.let { Image(it.asImageBitmap(), contentDescription = "Preview", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
+            frames.getOrNull(shown)?.let { Image(it.asImageBitmap(), contentDescription = t("Preview"), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
         },
     ) {
         val t = vm.turntable
-        Segments(listOf("720p", "1080p", "4K", "Square"), vm.turntableSize) { vm.turntableSize = it }
+        Segments(listOf("720p", "1080p", "4K", t("Square")), vm.turntableSize) { vm.turntableSize = it }
         Spacer(Modifier.height(14.5.dp))
         Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(14.dp)).background(ChoiceFill)) {
             ChoiceRow(t("Animated rotate"), !t.swing) { vm.turntable = t.copy(swing = false) }

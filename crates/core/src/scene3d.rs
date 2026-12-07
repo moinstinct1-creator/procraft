@@ -1550,7 +1550,7 @@ impl CanvasSession {
 
     /// Hides submesh `index` (not drawn or painted), or shows it again: an undo step.
     pub fn set_submesh_hidden(&self, index: u32, hidden: bool) {
-        let name = if hidden { "Hide Submesh" } else { "Show Submesh" };
+        let name = if hidden { spoken("Hide Submesh") } else { spoken("Show Submesh") };
         self.change_look(name, |look, mesh| set_flag(&mut look.hidden, mesh.submeshes.len(), index, hidden));
     }
 
@@ -1561,7 +1561,7 @@ impl CanvasSession {
 
     /// Locks submesh `index` (drawn, but taking no paint), or unlocks it: an undo step.
     pub fn set_submesh_locked(&self, index: u32, locked: bool) {
-        let name = if locked { "Lock mesh" } else { "Unlock mesh" };
+        let name = if locked { spoken("Lock mesh") } else { spoken("Unlock mesh") };
         self.change_look(name, |look, mesh| set_flag(&mut look.locked, mesh.submeshes.len(), index, locked));
     }
 
@@ -1657,7 +1657,7 @@ impl CanvasSession {
             let Some(scene) = st.scene.as_ref() else { return };
             scene.meant_meshes()
         };
-        self.change_look("Show Submesh", |look, mesh| {
+        self.change_look(spoken("Show Submesh"), |look, mesh| {
             look.hidden.resize(mesh.submeshes.len(), false);
             look.locked.resize(mesh.submeshes.len(), false);
             for i in meant {

@@ -56,15 +56,15 @@ fun BoxScope.CopyPastePanel(vm: CanvasViewModel) {
             Box(Modifier.align(Alignment.TopCenter).padding(top = 5.dp).size(40.dp, 4.dp).clip(CircleShape).background(Color(0xFF7C7C7C)))
             Text(t("Copy & Paste"), color = PanelTitleInk, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.offset(x = 18.dp, y = 12.dp))
             Box(Modifier.offset(x = 453.dp, y = 6.dp).size(40.dp).clip(CircleShape).background(CloseFill).clickable { vm.copyPasteOpen = false }, contentAlignment = Alignment.Center) {
-                Icon(PcIcons.Cross, contentDescription = "Close", tint = ButtonInk, modifier = Modifier.size(18.dp))
+                Icon(PcIcons.Cross, contentDescription = t("Close"), tint = ButtonInk, modifier = Modifier.size(18.dp))
             }
             Row(Modifier.offset(y = 48.dp)) {
-                PanelButton(PcIcons.CopyCut, "Cut") { act(vm::cutLayer) }
-                PanelButton(PcIcons.CopyOne, "Copy") { act(vm::copyLayer) }
+                PanelButton(PcIcons.CopyCut, t("Cut")) { act(vm::cutLayer) }
+                PanelButton(PcIcons.CopyOne, t("Copy")) { act(vm::copyLayer) }
                 PanelButton(PcIcons.CopyAll, t("Copy All")) { act(vm::copyCanvas) }
-                PanelButton(PcIcons.CopyDuplicate, "Duplicate") { act(vm::duplicateCurrent) }
+                PanelButton(PcIcons.CopyDuplicate, t("Duplicate")) { act(vm::duplicateCurrent) }
                 PanelButton(PcIcons.CutPaste, t("Cut & Paste")) { act(vm::cutAndPaste) }
-                PanelButton(PcIcons.PasteDown, "Paste", enabled = vm.canPaste) { act(vm::paste) }
+                PanelButton(PcIcons.PasteDown, t("Paste"), enabled = vm.canPaste) { act(vm::paste) }
             }
         }
     }

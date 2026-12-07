@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.artcraftandroid.procraft.i18n.t
 
 private val HeaderLabel get() = if (Pc.light) Color(0xFF3A3A3A) else Color(0xFFC5C5C5)
 private val ButtonLabel get() = if (Pc.light) Color(0xFF565656) else Color(0xFFA5A5A5)
@@ -75,7 +76,7 @@ fun ToolHeader(title: String, buttons: List<ToolButton>, onDone: () -> Unit, mod
                 Spacer(Modifier.width(13.dp))
             }
             Box(Modifier.size(44.dp).clip(CircleShape).background(DoneBlue).clickable(onClick = onDone), contentAlignment = Alignment.Center) {
-                Icon(PcIcons.DoneTick, contentDescription = "Done", tint = Color.White, modifier = Modifier.requiredSize(40.dp))
+                Icon(PcIcons.DoneTick, contentDescription = t("Done"), tint = Color.White, modifier = Modifier.requiredSize(40.dp))
             }
         }
     }

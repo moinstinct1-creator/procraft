@@ -62,7 +62,7 @@ internal fun textureName(vm: CanvasViewModel, control: PluginTexture): String {
         v < 0 -> control.own.getOrNull(-1 - v)?.let { key -> pluginFileName(vm, key) }
         else -> null
     }
-    return named ?: "None"
+    return named ?: t("None")
 }
 
 /** What the picture picked for the plugin's file control [key] is called, if one is. */
@@ -133,7 +133,7 @@ private fun TextureLibrary(vm: CanvasViewModel, key: String, onClose: () -> Unit
             ) {
                 Row(Modifier.fillMaxWidth().padding(start = 19.dp, end = 19.dp, top = 40.dp).height(39.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(t("Textures"), color = TexturesTitle, fontSize = 32.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
-                    Text("Cancel", color = TexturesDim, fontSize = 17.sp, maxLines = 1, modifier = Modifier.clickable(onClick = onClose))
+                    Text(t("Cancel"), color = TexturesDim, fontSize = 17.sp, maxLines = 1, modifier = Modifier.clickable(onClick = onClose))
                 }
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
@@ -187,9 +187,9 @@ private fun TextureLibrary(vm: CanvasViewModel, key: String, onClose: () -> Unit
                 TextButton(onClick = {
                     vm.clearPluginFile(file)
                     deleting = null
-                }) { Text("Delete", color = Color(0xFFFF453A)) }
+                }) { Text(t("Delete"), color = Color(0xFFFF453A)) }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(t("Cancel")) } },
         )
     }
 }

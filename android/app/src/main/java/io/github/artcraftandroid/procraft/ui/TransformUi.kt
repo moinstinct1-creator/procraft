@@ -287,18 +287,18 @@ fun TransformToolbar(vm: CanvasViewModel, screenWidth: Dp, modifier: Modifier = 
             if (vm.transformKind == TransformKind.WARP) {
                 ToolbarButton(PcIcons.AdvancedMesh, t("Advanced Mesh"), active = vm.advancedMesh, width = w, iconSize = 28.8.dp, labelSize = long) { vm.toggleAdvancedMesh() }
             } else {
-                ToolbarButton(PcIcons.Snapping, "Snapping", active = popup == TransformPopup.SNAPPING, width = w, iconSize = 44.dp) {
+                ToolbarButton(PcIcons.Snapping, t("Snapping"), active = popup == TransformPopup.SNAPPING, width = w, iconSize = 44.dp) {
                     vm.transformPopup = if (popup == TransformPopup.SNAPPING) TransformPopup.NONE else TransformPopup.SNAPPING
                 }
             }
-            ToolbarButton(PcIcons.FlipHorizontal, "Flip Horizontal", width = w, iconSize = 50.dp) { vm.transformAction(TransformAction.FLIP_HORIZONTAL) }
-            ToolbarButton(PcIcons.FlipVertical, "Flip Vertical", width = w, iconSize = 50.dp) { vm.transformAction(TransformAction.FLIP_VERTICAL) }
-            ToolbarButton(PcIcons.Rotate45, "Rotate 45°", width = w, iconSize = 44.dp) { vm.transformAction(TransformAction.ROTATE45) }
+            ToolbarButton(PcIcons.FlipHorizontal, t("Flip Horizontal"), width = w, iconSize = 50.dp) { vm.transformAction(TransformAction.FLIP_HORIZONTAL) }
+            ToolbarButton(PcIcons.FlipVertical, t("Flip Vertical"), width = w, iconSize = 50.dp) { vm.transformAction(TransformAction.FLIP_VERTICAL) }
+            ToolbarButton(PcIcons.Rotate45, t("Rotate 45°"), width = w, iconSize = 44.dp) { vm.transformAction(TransformAction.ROTATE45) }
             ToolbarButton(PcIcons.FitToCanvas, t("Fit to Canvas"), width = w, iconSize = 35.dp) { vm.transformAction(TransformAction.FIT_TO_CANVAS) }
             ToolbarButton(PcIcons.Interpolation, interpolationName(vm.interpolation, short = true), active = popup == TransformPopup.INTERPOLATION, width = w, iconSize = 44.dp) {
                 vm.transformPopup = if (popup == TransformPopup.INTERPOLATION) TransformPopup.NONE else TransformPopup.INTERPOLATION
             }
-            ToolbarButton(PcIcons.TransformReset, "Reset", width = w, iconSize = 44.dp) { vm.transformAction(TransformAction.RESET) }
+            ToolbarButton(PcIcons.TransformReset, t("Reset"), width = w, iconSize = 44.dp) { vm.transformAction(TransformAction.RESET) }
     }
 }
 
@@ -565,22 +565,22 @@ private fun InterpolationMenu(vm: CanvasViewModel) {
 @Composable
 private fun SnappingMenu(vm: CanvasViewModel) {
     val g = vm.guides
-    MenuTitle("Settings")
+    MenuTitle(t("Settings"))
     Spacer(Modifier.height(4.dp))
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(MenuGroupCorner)).background(MenuGroup)) {
-        SwitchRow("Magnetics", g.magnetics) { vm.changeGuides(g.copy(magnetics = !g.magnetics)) }
+        SwitchRow(t("Magnetics"), g.magnetics) { vm.changeGuides(g.copy(magnetics = !g.magnetics)) }
         Box(Modifier.fillMaxWidth().height(1.dp).background(MenuLine))
-        SwitchRow("Snapping", g.snapping) { vm.changeGuides(g.copy(snapping = !g.snapping)) }
+        SwitchRow(t("Snapping"), g.snapping) { vm.changeGuides(g.copy(snapping = !g.snapping)) }
     }
     Spacer(Modifier.height(10.dp))
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(MenuGroupCorner)).background(MenuGroup)) {
         // distance runs 1..50 points; at its default and below it reads as none
         val distance = (g.distance - SNAP_DISTANCE_MIN) / (SNAP_DISTANCE_MAX - SNAP_DISTANCE_MIN)
-        SliderRow(t("Distance"), distance, if (g.distance <= SNAP_DISTANCE_DEFAULT) "None" else "${g.distance.roundToInt()}") {
+        SliderRow(t("Distance"), distance, if (g.distance <= SNAP_DISTANCE_DEFAULT) t("None") else "${g.distance.roundToInt()}") {
             vm.changeGuides(g.copy(distance = (SNAP_DISTANCE_MIN + it * (SNAP_DISTANCE_MAX - SNAP_DISTANCE_MIN)).roundToInt().toFloat()))
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(MenuLine))
-        SliderRow(t("Velocity"), g.velocity / SNAP_VELOCITY_MAX, if (g.velocity >= SNAP_VELOCITY_MAX) "Max" else "${g.velocity.roundToInt()}") {
+        SliderRow(t("Velocity"), g.velocity / SNAP_VELOCITY_MAX, if (g.velocity >= SNAP_VELOCITY_MAX) t("Max") else "${g.velocity.roundToInt()}") {
             vm.changeGuides(g.copy(velocity = (it * SNAP_VELOCITY_MAX).roundToInt().toFloat()))
         }
     }

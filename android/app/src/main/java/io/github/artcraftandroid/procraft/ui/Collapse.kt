@@ -112,7 +112,7 @@ internal fun CollapseControls(vm: CanvasViewModel) {
                 if (at != null && place != null) {
                     Box(
                         Modifier.at(at, px).clip(CircleShape).background(Pc.Bar).keepsItsTouches()
-                            .semantics { contentDescription = "Collapse" }
+                            .semantics { contentDescription = t("Collapse") }
                             .clickable { vm.collapseBar(bar, true) }
                             .drawBehind { chevron(place.edge, size.width * 0.4f, Pc.BarGlyph) },
                     )

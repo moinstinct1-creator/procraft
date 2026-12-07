@@ -119,7 +119,7 @@ private fun GesturePagesCard(page: GesturePurpose, onPage: (GesturePurpose) -> U
     val shape = RoundedCornerShape(20.dp)
     val scroll = rememberScrollState()
     Column(Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp).width(320.dp).fillMaxHeight().clip(shape).background(RailFill).border(1.dp, CardEdge, shape)) {
-        Text("Gesture controls", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 24.dp, top = 19.dp))
+        Text(t("Gesture controls"), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 24.dp, top = 19.dp))
         Column(
             Modifier.scrollHint(scroll).verticalScroll(scroll).padding(start = 8.dp, end = 8.dp, top = 17.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -200,7 +200,7 @@ fun GestureControls(vm: CanvasViewModel) {
             Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 20.dp).size(44.dp, 45.dp).clip(CircleShape).background(DoneBlue).clickable { vm.gestureControlsOpen = false },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(PcIcons.DoneTick, contentDescription = "Done", tint = Color.White, modifier = Modifier.requiredSize(40.dp))
+            Icon(PcIcons.DoneTick, contentDescription = t("Done"), tint = Color.White, modifier = Modifier.requiredSize(40.dp))
         }
         Column(Modifier.padding(start = if (wide) WideContentStart else 105.dp, end = if (wide) WideContentEnd else 24.dp, top = 100.dp).verticalScroll(rememberScrollState())) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(CardFill)) {
@@ -234,7 +234,7 @@ fun GestureControls(vm: CanvasViewModel) {
         if (resetting) Unit else null,
         title = { t("Reset gesture controls?") },
         message = { t("Every gesture goes back to how the app starts out.") },
-        action = "Reset",
+        action = t("Reset"),
         onCancel = { resetting = false },
         onAction = {
             settings.resetAll()

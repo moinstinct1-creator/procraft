@@ -113,7 +113,7 @@ fun TransformNumeric(vm: CanvasViewModel) {
             side = if (open.right) ArrowSide.LEFT else ArrowSide.RIGHT,
         ) {
             Column(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp)) {
-                Text(if (open.angle) "Rotation" else "Dimensions", color = KeyInk, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp, top = 12.dp, bottom = 12.dp))
+                Text(if (open.angle) t("Rotation") else t("Dimensions"), color = KeyInk, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp, top = 12.dp, bottom = 12.dp))
                 if (open.angle) {
                     Row(Modifier.fillMaxWidth().height(41.dp).clip(RoundedCornerShape(10.dp)).background(FieldIdle), verticalAlignment = Alignment.CenterVertically) {
                         Text(t("Angle"), color = KeyInk, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
@@ -167,7 +167,7 @@ private fun NumberField(text: String, chosen: Boolean, onClick: () -> Unit) {
 private fun NumericKey(label: String, fill: Color, width: Int, onClick: () -> Unit) {
     Box(Modifier.size(width.dp, 48.dp).clip(RoundedCornerShape(9.dp)).background(fill).tap(onClick), contentAlignment = Alignment.Center) {
         if (label == "⌫") {
-            Icon(PcIcons.Backspace, contentDescription = "Back space", tint = KeyInk, modifier = Modifier.size(22.dp))
+            Icon(PcIcons.Backspace, contentDescription = t("Back space"), tint = KeyInk, modifier = Modifier.size(22.dp))
         } else {
             Text(label, color = KeyInk, fontSize = if (label.length > 1) 15.sp else 22.sp)
         }

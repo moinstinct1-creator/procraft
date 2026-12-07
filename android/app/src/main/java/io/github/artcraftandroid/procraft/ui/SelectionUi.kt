@@ -96,12 +96,12 @@ fun SelectionToolbar(vm: CanvasViewModel, screenWidth: Dp, modifier: Modifier = 
         // and only from a selection there is
         val joins = vm.selectionKind != SelectionKind.AUTOMATIC
         val removable = joins && has
-        ToolbarButton(PcIcons.SelectAdd, "Add", active = !removable || !vm.selectionRemoves, width = w, iconSize = 44.dp) {
+        ToolbarButton(PcIcons.SelectAdd, t("Add"), active = !removable || !vm.selectionRemoves, width = w, iconSize = 44.dp) {
             if (joins) vm.chooseSelectionRemoves(false)
         }
-        ToolbarButton(PcIcons.SelectRemove, "Remove", active = removable && vm.selectionRemoves, enabled = removable, width = w, iconSize = 44.dp) { vm.chooseSelectionRemoves(true) }
-        ToolbarButton(PcIcons.Invert, "Invert", enabled = has, width = w, iconSize = 44.dp) { vm.invertSelection() }
-        ToolbarButton(PcIcons.SelectCopyPaste, "Copy & Paste", enabled = has || drawing, width = w, iconSize = 44.dp, labelSize = long) { vm.copySelectionToLayer() }
+        ToolbarButton(PcIcons.SelectRemove, t("Remove"), active = removable && vm.selectionRemoves, enabled = removable, width = w, iconSize = 44.dp) { vm.chooseSelectionRemoves(true) }
+        ToolbarButton(PcIcons.Invert, t("Invert"), enabled = has, width = w, iconSize = 44.dp) { vm.invertSelection() }
+        ToolbarButton(PcIcons.SelectCopyPaste, t("Copy & Paste"), enabled = has || drawing, width = w, iconSize = 44.dp, labelSize = long) { vm.copySelectionToLayer() }
         ToolbarButton(PcIcons.Feather, t("Feather"), active = vm.selectionPopup == SelectionPopup.FEATHER, enabled = has || drawing, width = w, iconSize = 44.dp) {
             vm.openSelectionPopup(SelectionPopup.FEATHER)
         }
@@ -111,7 +111,7 @@ fun SelectionToolbar(vm: CanvasViewModel, screenWidth: Dp, modifier: Modifier = 
         ToolbarButton(PcIcons.ColorFill, t("Color Fill"), active = vm.colorFill, width = w, iconSize = 37.dp) { vm.toggleColorFill() }
         // on a model: a selection reaches every surface under it
         if (vm.modelOpen) ToolbarButton(PcIcons.XRay, t("X-Ray"), active = vm.selectionXRay, width = w, iconSize = 44.dp) { vm.toggleSelectionXRay() }
-        ToolbarButton(PcIcons.ClearSelection, "Clear", enabled = has || drawing, width = w, iconSize = 44.dp) { vm.clearSelection() }
+        ToolbarButton(PcIcons.ClearSelection, t("Clear"), enabled = has || drawing, width = w, iconSize = 44.dp) { vm.clearSelection() }
     }
 }
 
@@ -127,11 +127,11 @@ fun SelectionPopover(vm: CanvasViewModel, screenWidth: Dp, screenHeight: Dp) {
     MenuPopover(centre - left, left, toolbarButtonsTop(screenHeight), width) {
         when (popup) {
             SelectionPopup.FEATHER -> {
-                MenuTitle("Feather")
+                MenuTitle(t("Feather"))
                 Spacer(Modifier.height(4.dp))
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(MenuGroupCorner)).background(MenuGroup).padding(vertical = 8.dp)) {
                     val amount = vm.featherAmount
-                    SliderRow("Amount", amount, if (amount <= 0f) "None" else "${(amount * 100).roundToInt()}%", onEnd = { vm.featherLetGo() }) { vm.featherTo(it) }
+                    SliderRow(t("Amount"), amount, if (amount <= 0f) t("None") else "${(amount * 100).roundToInt()}%", onEnd = { vm.featherLetGo() }) { vm.featherTo(it) }
                 }
             }
             SelectionPopup.SAVED -> SavedSelections(vm)
@@ -180,7 +180,7 @@ private fun SavedSelectionRow(vm: CanvasViewModel, i: Int, open: Boolean, onOpen
             Modifier.align(Alignment.CenterEnd).padding(end = 13.dp).size(59.dp, 38.dp).clip(RoundedCornerShape(11.dp)).background(SavedDelete).tap(onDelete),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Delete", color = Color.White, fontSize = 15.sp, maxLines = 1)
+            Text(t("Delete"), color = Color.White, fontSize = 15.sp, maxLines = 1)
         }
         Row(
             Modifier.fillMaxSize().offset { IntOffset(x.roundToInt(), 0) }.clip(RoundedCornerShape(MenuGroupCorner)).background(MenuGroup)
@@ -207,7 +207,7 @@ private fun SavedSelectionRow(vm: CanvasViewModel, i: Int, open: Boolean, onOpen
                 vm.savedThumbnails[i]?.let { Image(it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
             }
             Spacer(Modifier.width(14.dp))
-            MenuLabel("Selection ${i + 1}", modifier = Modifier.weight(1f))
+            MenuLabel(t("Selection %s").format(i + 1), modifier = Modifier.weight(1f))
         }
     }
 }
@@ -279,7 +279,7 @@ fun SelectionOverlay(vm: CanvasViewModel, barTop: Dp) {
     }
     threshold?.let { (_, t) ->
         Box(Modifier.offset(y = barTop).fillMaxWidth().height(24.dp).background(Pc.MessageBar), contentAlignment = Alignment.Center) {
-            Text("Selection Threshold ${formatPercent(t)}", color = Pc.MessageText, fontSize = 14.sp)
+            Text(t("Selection Threshold %s").format(formatPercent(t)), color = Pc.MessageText, fontSize = 14.sp)
         }
     }
 }

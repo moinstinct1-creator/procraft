@@ -437,10 +437,10 @@ fun BrushLibrary(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier,
                         Modifier.size(63.dp, 32.dp).clickable { deleting = t("Delete these brushes?") to { vm.deletePickedBrushes() } },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("Delete", color = SwipeInk, fontSize = 15.sp, maxLines = 1)
+                        Text(t("Delete"), color = SwipeInk, fontSize = 15.sp, maxLines = 1)
                     }
                 } else Box(Modifier.padding(top = 12.dp).size(41.dp, 40.dp).clickable { adding = true }, contentAlignment = Alignment.Center) {
-                    Icon(PcIcons.PlusMedium, contentDescription = "Add", tint = Pc.PanelGlyph, modifier = Modifier.requiredSize(41.dp))
+                    Icon(PcIcons.PlusMedium, contentDescription = t("Add"), tint = Pc.PanelGlyph, modifier = Modifier.requiredSize(41.dp))
                     // hangs below the plus, their right edges in line
                     LibraryMenu(adding, androidx.compose.ui.graphics.TransformOrigin(1f, 0f), MenuPlace { a, size -> IntOffset(a.right - size.width, a.bottom) }, onDismiss = { adding = false }, overPanel = true) {
                         // the Recent set holds no brushes of its own to add one to
@@ -570,7 +570,7 @@ fun BrushLibrary(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier,
                         val below = with(density) { MenuTop.roundToPx() }
                         LibraryMenu(recentMenu, androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f), MenuPlace(below) { a, size -> IntOffset(a.left - size.width - left, a.center.y - size.height / 2) }, onDismiss = { recentMenu = false }) {
                             Box(Modifier.padding(vertical = 5.5.dp)) {
-                                MenuItem(PcIcons.MenuClear, "Clear") {
+                                MenuItem(PcIcons.MenuClear, t("Clear")) {
                                     recentMenu = false
                                     vm.clearRecentBrushes()
                                 }
@@ -691,13 +691,13 @@ fun BrushLibrary(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier,
                                 }
                             }
                             MenuDivider()
-                            MenuItem(PcIcons.MenuShare, "Share") {
+                            MenuItem(PcIcons.MenuShare, t("Share")) {
                                 setMenu = null
                                 share(null)
                             }
                             // the only set too: the library is then left with none
                             MenuDivider()
-                            MenuItem(PcIcons.MenuTrash, "Delete", Pc.MenuDanger) {
+                            MenuItem(PcIcons.MenuTrash, t("Delete"), Pc.MenuDanger) {
                                 setMenu = null
                                 deleting = t("Delete this set and its brushes?") to { vm.deleteBrushSet(i) }
                             }
@@ -748,13 +748,13 @@ fun BrushLibrary(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier,
                                         } else {
                                             SwipeAction(PcIcons.SwipePin, t("Pin")) { vm.pinRecentBrush(b, true) }
                                         },
-                                        SwipeAction(PcIcons.SwipeClear, "Clear") { vm.clearRecentBrush(b) },
+                                        SwipeAction(PcIcons.SwipeClear, t("Clear")) { vm.clearRecentBrush(b) },
                                     )
                                 } else {
                                     listOf(
-                                        SwipeAction(PcIcons.SwipeShare, "Share") { share(b) },
-                                        SwipeAction(PcIcons.SwipeDuplicate, "Duplicate") { vm.duplicateBrush(b) },
-                                        SwipeAction(PcIcons.SwipeTrash, "Delete", SwipeDelete, Color.White) { deleting = t("Delete this brush?") to { vm.deleteBrush(b) } },
+                                        SwipeAction(PcIcons.SwipeShare, t("Share")) { share(b) },
+                                        SwipeAction(PcIcons.SwipeDuplicate, t("Duplicate")) { vm.duplicateBrush(b) },
+                                        SwipeAction(PcIcons.SwipeTrash, t("Delete"), SwipeDelete, Color.White) { deleting = t("Delete this brush?") to { vm.deleteBrush(b) } },
                                     )
                                 },
                             ) {
@@ -876,23 +876,23 @@ fun BrushLibrary(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier,
                                     action()
                                 }
                                 if (recent) {
-                                    MenuItem(PcIcons.SwipeFind, "Find", iconSize = 26.dp) { pick { vm.findBrush(b) } }
+                                    MenuItem(PcIcons.SwipeFind, t("Find"), iconSize = 26.dp) { pick { vm.findBrush(b) } }
                                     if (pinned) {
-                                        MenuItem(PcIcons.SwipeUnpin, "Unpin", iconSize = 26.dp) { pick { vm.pinRecentBrush(b, false) } }
+                                        MenuItem(PcIcons.SwipeUnpin, t("Unpin"), iconSize = 26.dp) { pick { vm.pinRecentBrush(b, false) } }
                                     } else {
-                                        MenuItem(PcIcons.SwipePin, "Pin", iconSize = 26.dp) { pick { vm.pinRecentBrush(b, true) } }
+                                        MenuItem(PcIcons.SwipePin, t("Pin"), iconSize = 26.dp) { pick { vm.pinRecentBrush(b, true) } }
                                     }
                                 } else {
-                                    MenuItem(PcIcons.MenuRename, "Rename") { pick { vm.renamingBrush = key } }
-                                    MenuItem(PcIcons.MenuDuplicate, "Duplicate") { pick { vm.duplicateBrush(b) } }
+                                    MenuItem(PcIcons.MenuRename, t("Rename")) { pick { vm.renamingBrush = key } }
+                                    MenuItem(PcIcons.MenuDuplicate, t("Duplicate")) { pick { vm.duplicateBrush(b) } }
                                 }
                                 MenuDivider()
-                                MenuItem(PcIcons.MenuShare, "Share") { pick { share(b) } }
+                                MenuItem(PcIcons.MenuShare, t("Share")) { pick { share(b) } }
                                 MenuDivider()
                                 if (recent) {
-                                    MenuItem(PcIcons.MenuClear, "Clear") { pick { vm.clearRecentBrush(b) } }
+                                    MenuItem(PcIcons.MenuClear, t("Clear")) { pick { vm.clearRecentBrush(b) } }
                                 } else {
-                                    MenuItem(PcIcons.MenuTrash, "Delete", Pc.MenuDanger) { pick { deleting = "Delete this brush?" to { vm.deleteBrush(b) } } }
+                                    MenuItem(PcIcons.MenuTrash, t("Delete"), Pc.MenuDanger) { pick { deleting = t("Delete this brush?") to { vm.deleteBrush(b) } } }
                                 }
                             }
                         }
@@ -962,7 +962,7 @@ fun BrushLibrary(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier,
         deleting,
         title = { (title, _) -> title },
         message = { t("It can't be brought back.") },
-        action = "Delete",
+        action = t("Delete"),
         icon = PcIcons.Trash,
         onCancel = { deleting = null },
         onAction = { (_, action) ->
@@ -1108,11 +1108,11 @@ private fun LibraryTitleMenu(vm: CanvasViewModel, open: Boolean, onDismiss: () -
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     LibraryMenu(open, androidx.compose.ui.graphics.TransformOrigin(0f, 0f), MenuPlace { a, _ -> IntOffset(a.left, a.bottom) }, onDismiss = onDismiss, overPanel = true) {
-        MenuItem(PcIcons.MenuRename, "Rename") {
+        MenuItem(PcIcons.MenuRename, t("Rename")) {
             onDismiss()
             vm.renamingLibrary = vm.libraryPlace
         }
-        MenuItem(PcIcons.MenuShare, "Share") {
+        MenuItem(PcIcons.MenuShare, t("Share")) {
             onDismiss()
             scope.launch { vm.libraryFileToShare()?.let { shareFile(context, it, "application/octet-stream") } }
         }
@@ -1233,24 +1233,24 @@ private fun LibrariesPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier, 
                 },
             ) {
                 Box(Modifier.padding(top = 12.dp).size(41.dp, 40.dp).clickable { adding = true }, contentAlignment = Alignment.Center) {
-                    Icon(PcIcons.PlusMedium, contentDescription = "Add", tint = Pc.PanelGlyph, modifier = Modifier.requiredSize(41.dp))
+                    Icon(PcIcons.PlusMedium, contentDescription = t("Add"), tint = Pc.PanelGlyph, modifier = Modifier.requiredSize(41.dp))
                     LibraryMenu(adding, androidx.compose.ui.graphics.TransformOrigin(1f, 0f), MenuPlace { a, size -> IntOffset(a.right - size.width, a.bottom) }, onDismiss = { adding = false }, overPanel = true) {
                         if (showing) {
                             MenuItem(PcIcons.MenuNewLibrary, t("Create new library")) {
                                 adding = false
                                 vm.newLibrary()
                             }
-                            MenuItem(PcIcons.MenuFolder, "Import from Files") {
+                            MenuItem(PcIcons.MenuFolder, t("Import from Files")) {
                                 adding = false
                                 vm.pickBrushFile?.invoke()
                             }
                         } else {
-                            MenuItem(PcIcons.MenuNewSet, "Create new set") {
+                            MenuItem(PcIcons.MenuNewSet, t("Create new set")) {
                                 adding = false
                                 vm.newBrushSet()
                             }
                             MenuDivider(11.dp)
-                            MenuItem(PcIcons.MenuFolder, "Import from Files") {
+                            MenuItem(PcIcons.MenuFolder, t("Import from Files")) {
                                 adding = false
                                 vm.pickBrushFile?.invoke()
                             }
@@ -1291,17 +1291,17 @@ private fun LibrariesPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier, 
                     ) {
                         LibraryCard(vm, i, library, onOpen = { vm.openLibrary(i) }, onMenu = { cardMenu = i })
                         LibraryMenu(cardMenu == i, androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f), MenuPlace { a, size -> IntOffset(a.left + (a.width - size.width) / 2, a.top + a.height / 4) }, onDismiss = { cardMenu = null }) {
-                            MenuItem(PcIcons.MenuRename, "Rename") {
+                            MenuItem(PcIcons.MenuRename, t("Rename")) {
                                 cardMenu = null
                                 vm.renamingLibrary = i
                             }
-                            MenuItem(PcIcons.MenuDuplicate, "Duplicate") {
+                            MenuItem(PcIcons.MenuDuplicate, t("Duplicate")) {
                                 cardMenu = null
                                 vm.duplicateLibrary(i)
                             }
                             if (vm.brushLibraries.size > 1) {
                                 MenuDivider(11.dp)
-                                MenuItem(PcIcons.MenuTrash, "Delete", Pc.MenuDanger) {
+                                MenuItem(PcIcons.MenuTrash, t("Delete"), Pc.MenuDanger) {
                                     cardMenu = null
                                     vm.deletingLibrary = i
                                 }
@@ -1328,7 +1328,7 @@ private fun LibrariesPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier, 
         vm.deletingLibrary,
         title = { t("Delete this library?") },
         message = { t("Its sets and brushes go with it.") },
-        action = "Delete",
+        action = t("Delete"),
         onCancel = { vm.deletingLibrary = null },
         onAction = { vm.deleteLibrary(it) },
     )

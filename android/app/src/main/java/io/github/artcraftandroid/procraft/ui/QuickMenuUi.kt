@@ -371,7 +371,7 @@ private fun MenusPopover(
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("Delete", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(t("Delete"), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                     Box(
                         Modifier.offset { androidx.compose.ui.unit.IntOffset(offset.roundToInt(), 0) }.fillMaxSize()
@@ -437,14 +437,14 @@ private fun ActionPicker(
     // the button's, else the first)
     val (title, back) = when (page) {
         PickerPage.ACTIONS -> t("Set Action") to null
-        PickerPage.ADJUSTMENTS -> "Adjustments" to PickerPage.ACTIONS
-        PickerPage.BRUSH_SETS -> "Brush Set" to PickerPage.ACTIONS
+        PickerPage.ADJUSTMENTS -> t("Adjustments") to PickerPage.ACTIONS
+        PickerPage.BRUSH_SETS -> t("Brush Set") to PickerPage.ACTIONS
         PickerPage.BRUSHES -> t("Brushes") to PickerPage.BRUSH_SETS
     }
     val rows: List<PickerRow> = when (page) {
         PickerPage.ACTIONS -> QuickAction.LISTED.map { a ->
             when (a) {
-                null -> PickerRow("Adjustments", true) { page = PickerPage.ADJUSTMENTS }
+                null -> PickerRow(t("Adjustments"), true) { page = PickerPage.ADJUSTMENTS }
                 QuickAction.BRUSHES -> PickerRow(a.label, true) {
                     set = brush?.set?.toInt() ?: 0
                     page = PickerPage.BRUSH_SETS
@@ -478,7 +478,7 @@ private fun ActionPicker(
             verticalAlignment = Alignment.Top,
         ) {
             if (back != null) {
-                Icon(PcIcons.ChevronLeft, contentDescription = "Back", tint = PickerTitleInk, modifier = Modifier.size(24.dp))
+                Icon(PcIcons.ChevronLeft, contentDescription = t("Back"), tint = PickerTitleInk, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(4.dp))
             }
             Text(title, color = PickerTitleInk, fontSize = 19.3.sp, fontWeight = FontWeight.Bold, maxLines = 1)

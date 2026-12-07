@@ -72,8 +72,7 @@ private const val MOST_EXPOSURE = 5f
 /** The environments as the studio lists them: their names, assets and pictures. */
 private class Environment(val label: String, val asset: String, val icon: ImageVector)
 
-private val Environments by lazy {
-    listOf(
+private val Environments get() = listOf(
         Environment(t("Studio"), "studio", PcIcons.EnvStudio),
         Environment(t("Coast"), "coast", PcIcons.EnvCoast),
         Environment(t("Auditorium"), "auditorium", PcIcons.EnvAuditorium),
@@ -86,7 +85,6 @@ private val Environments by lazy {
         Environment(t("Mountain"), "mountain", PcIcons.EnvMountain),
         Environment(t("Daytime"), "daytime", PcIcons.EnvDaytime),
     )
-}
 
 /** The hue bar's colours, evenly spaced along it (as the lights take them). */
 private val HueStops = listOf(0xFFFF0000, 0xFFFF6E00, 0xFFFFDC00, 0xFF35FF00, 0xFF00FFEC, 0xFF0034FF, 0xFFAA00FF, 0xFFFF0000).map { Color(it) }
@@ -174,7 +172,7 @@ fun LightingStudio(vm: CanvasViewModel) {
             Text(t("Lighting Studio"), color = StudioTitle, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.offset(32.dp, 27.dp))
             Row(Modifier.align(Alignment.TopEnd).padding(top = 21.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.height(43.dp).clip(CircleShape).background(PillFill).border(1.dp, PillEdge, CircleShape)) {
-                    PillButton("Cancel", 73.dp, lit = false) { vm.closeLightingStudio(keep = false) }
+                    PillButton(t("Cancel"), 73.dp, lit = false) { vm.closeLightingStudio(keep = false) }
                     PillButton(t("Add Light"), 92.dp, lit = false) {
                         environmentOpen = false
                         lightOpen = null
@@ -184,7 +182,7 @@ fun LightingStudio(vm: CanvasViewModel) {
                 }
                 Spacer(Modifier.width(13.dp))
                 Box(Modifier.size(44.dp, 45.dp).clip(CircleShape).background(DoneBlue).clickable { vm.closeLightingStudio(keep = true) }, contentAlignment = Alignment.Center) {
-                    Icon(PcIcons.DoneTick, contentDescription = "Done", tint = Color.White, modifier = Modifier.requiredSize(40.dp))
+                    Icon(PcIcons.DoneTick, contentDescription = t("Done"), tint = Color.White, modifier = Modifier.requiredSize(40.dp))
                 }
             }
         }
@@ -234,7 +232,7 @@ private fun LightSettings(
         fill = SettingsFill,
         side = if (above) ArrowSide.BOTTOM else ArrowSide.TOP,
     ) {
-        Text(t("Light Settings"), color = Pc.PanelTitle, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 16.dp, top = 5.dp).height(40.dp))
+        Text(t("Light Settings"), color = Pc.PanelTitle, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 16.dp, top = 5.dp).heightIn(min = 40.dp))
         Column(Modifier.padding(horizontal = 10.dp)) {
             Spacer(Modifier.height(10.dp))
             Column(Modifier.clip(RoundedCornerShape(14.dp)).background(SettingsGroup).padding(vertical = 5.dp)) {
@@ -245,14 +243,14 @@ private fun LightSettings(
                     if (light.hue >= 1f) 360 else hsv[0].roundToInt()
                 }
                 LightSlider(
-                    "Hue",
-                    if (light.saturation <= 0f) "None" else "$degrees°",
+                    t("Hue"),
+                    if (light.saturation <= 0f) t("None") else "$degrees°",
                     light.hue,
                     Brush.horizontalGradient(HueStops),
                     hue,
                 ) { vm.changeLight(index, light.copy(hue = it)) }
                 LightSlider(
-                    "Saturation",
+                    t("Saturation"),
                     level(light.saturation),
                     light.saturation,
                     Brush.horizontalGradient(listOf(SaturationStart, hue)),
@@ -269,11 +267,11 @@ private fun LightSettings(
             Spacer(Modifier.height(10.dp))
             Column(Modifier.clip(RoundedCornerShape(14.dp)).background(SettingsGroup)) {
                 Box(Modifier.fillMaxWidth().height(44.dp).clickable { vm.deleteLight(index); onDone() }.padding(start = 16.dp), contentAlignment = Alignment.CenterStart) {
-                    Text("Delete", color = LabelInk, fontSize = 17.sp, maxLines = 1)
+                    Text(t("Delete"), color = LabelInk, fontSize = 17.sp, maxLines = 1)
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(RowLine))
                 Box(Modifier.fillMaxWidth().height(44.dp).clickable { vm.duplicateLight(index); onDone() }.padding(start = 16.dp), contentAlignment = Alignment.CenterStart) {
-                    Text("Duplicate", color = LabelInk, fontSize = 17.sp, maxLines = 1)
+                    Text(t("Duplicate"), color = LabelInk, fontSize = 17.sp, maxLines = 1)
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -283,8 +281,8 @@ private fun LightSettings(
 
 /** A share shown as the light's sliders show it: None, a percentage, or Max. */
 private fun level(v: Float) = when {
-    v <= 0f -> "None"
-    v >= 1f -> "Max"
+    v <= 0f -> t("None")
+    v >= 1f -> t("Max")
     else -> "${(v * 100f).roundToInt()}%"
 }
 
@@ -346,7 +344,7 @@ private fun PillButton(label: String, width: androidx.compose.ui.unit.Dp, lit: B
 @Composable
 private fun EnvironmentPopover(vm: CanvasViewModel, modifier: Modifier) {
     Popover(350.dp, 0.dp, modifier.pointerInput(Unit) { detectTapGestures { } }, fill = PopoverFill, side = ArrowSide.NONE) {
-        Text("Environment", color = Pc.PanelTitle, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 26.dp, top = 8.dp).height(40.dp))
+        Text(t("Environment"), color = Pc.PanelTitle, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 26.dp, top = 8.dp).heightIn(min = 40.dp))
         Column(Modifier.padding(horizontal = 10.dp)) {
             Spacer(Modifier.height(13.dp))
             Row(
@@ -390,7 +388,7 @@ private fun ExposureSlider(value: Float, onChange: (Float) -> Unit) {
     val current by rememberUpdatedState(value)
     val shown = when {
         value <= 0f -> t("Min")
-        value >= MOST_EXPOSURE -> "Max"
+        value >= MOST_EXPOSURE -> t("Max")
         else -> "${(value * 100f).roundToInt()}%"
     }
     Box(Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(14.dp)).background(GroupFill)) {

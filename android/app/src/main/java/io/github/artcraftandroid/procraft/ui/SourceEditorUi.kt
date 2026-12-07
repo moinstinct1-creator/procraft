@@ -173,7 +173,7 @@ fun SourceEditor(vm: CanvasViewModel) {
             ) {
                 Row(Modifier.height(43.dp).clip(CircleShape).background(CapsuleFill).border(1.dp, CapsuleEdge, CircleShape), verticalAlignment = Alignment.CenterVertically) {
                     Box {
-                        CapsuleButton("Import", 71) { importing = true }
+                        CapsuleButton(t("Import"), 71) { importing = true }
                         ImportMenu(importing, onDismiss = { importing = false }) { choice ->
                             importing = false
                             when (choice) {
@@ -185,7 +185,7 @@ fun SourceEditor(vm: CanvasViewModel) {
                         }
                     }
                     if (grain) CapsuleButton(t("Auto repeat"), 107, on = repeating) { repeating = !repeating }
-                    CapsuleButton("Cancel", 73) { vm.sourceEditing = null }
+                    CapsuleButton(t("Cancel"), 73) { vm.sourceEditing = null }
                 }
                 Spacer(Modifier.width(13.dp))
                 Box(
@@ -194,7 +194,7 @@ fun SourceEditor(vm: CanvasViewModel) {
                     },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(PcIcons.DoneTick, contentDescription = "Done", tint = Color.White, modifier = Modifier.requiredSize(40.dp))
+                    Icon(PcIcons.DoneTick, contentDescription = t("Done"), tint = Color.White, modifier = Modifier.requiredSize(40.dp))
                 }
             }
             if (repeating) RepeatPanel(
@@ -246,7 +246,7 @@ private fun ImportMenu(open: Boolean, onDismiss: () -> Unit, onPick: (Int) -> Un
                     }
                     Spacer(Modifier.height(20.dp))
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Pc.LightRow)) {
-                        MenuRow(PcIcons.TextPaste, "Paste", iconSize = 40.dp) { onPick(3) }
+                        MenuRow(PcIcons.TextPaste, t("Paste"), iconSize = 40.dp) { onPick(3) }
                     }
                 }
             }
@@ -282,7 +282,7 @@ private fun RepeatPanel(
             RepeatSlider(t("Rotate"), "${(rotate * 360f).roundToInt()}°", rotate, onRotate)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            RepeatSlider(t("Border overlap"), if (overlap >= 1f) t("Maximal") else if (overlap <= 0f) "None" else "${(overlap * 100).roundToInt()}%", overlap, onOverlap)
+            RepeatSlider(t("Border overlap"), if (overlap >= 1f) t("Maximal") else if (overlap <= 0f) t("None") else "${(overlap * 100).roundToInt()}%", overlap, onOverlap)
             RepeatSlider(t("Mask hardness"), if (hardness <= 0f) t("Soft") else if (hardness >= 1f) t("Hard") else "${(hardness * 100).roundToInt()}%", hardness, onHardness)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -367,11 +367,11 @@ private fun SourceLibrary(vm: CanvasViewModel, grain: Boolean, onPick: (Int) -> 
                 .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false) } },
         ) {
             Row(Modifier.fillMaxWidth().padding(start = 19.dp, end = 19.dp, top = 69.dp).height(39.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Source Library", color = LibraryTitle, fontSize = 32.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
-                Text("Cancel", color = LibraryDim, fontSize = 17.sp, maxLines = 1, modifier = Modifier.tap(onCancel))
+                Text(t("Source Library"), color = LibraryTitle, fontSize = 32.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+                Text(t("Cancel"), color = LibraryDim, fontSize = 17.sp, maxLines = 1, modifier = Modifier.tap(onCancel))
             }
             Row(Modifier.padding(start = 43.dp, top = 25.dp).height(45.dp), verticalAlignment = Alignment.CenterVertically) {
-                for ((label, isGrain) in listOf("Shape Source" to false, "Grain Source" to true)) {
+                for ((label, isGrain) in listOf(t("Shape Source") to false, t("Grain Source") to true)) {
                     Box(Modifier.padding(end = 11.dp).size(115.dp, 41.dp).tap { showGrains = isGrain }, contentAlignment = Alignment.Center) {
                         Text(label, color = if (showGrains == isGrain) Pc.MenuInk else LibraryDim, fontSize = 17.sp, maxLines = 1)
                     }

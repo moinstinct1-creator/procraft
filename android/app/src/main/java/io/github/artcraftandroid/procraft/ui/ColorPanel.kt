@@ -287,7 +287,7 @@ fun ColorPanel(vm: CanvasViewModel, arrowX: Dp, screenHeight: Dp, modifier: Modi
                         Modifier.padding(top = 19.dp).size(44.dp).clip(CircleShape).background(Pc.Accent).clickable { vm.endBackgroundPick() },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(PcIcons.DoneTick, contentDescription = "Done", tint = Color.White, modifier = Modifier.requiredSize(40.dp))
+                        Icon(PcIcons.DoneTick, contentDescription = t("Done"), tint = Color.White, modifier = Modifier.requiredSize(40.dp))
                     }
                 }
             } else if (vm.colorMode == ColorMode.PALETTES) {
@@ -417,7 +417,7 @@ fun FloatingColors(vm: CanvasViewModel, maxWidth: Dp, maxHeight: Dp) {
         vm.panelLayout.setColoursSize(FloatingWidth.value, height.value)
         val shown = vm.shownPiece(io.github.artcraftandroid.procraft.core.LayoutPiece.COLOURS)
         if (shown?.folded == true) {
-            FloatingTab(vm, io.github.artcraftandroid.procraft.core.LayoutPiece.COLOURS, shown, if (vm.colorMode == ColorMode.PALETTES) "Palettes" else "Colors")
+            FloatingTab(vm, io.github.artcraftandroid.procraft.core.LayoutPiece.COLOURS, shown, if (vm.colorMode == ColorMode.PALETTES) t("Palettes") else t("Colors"))
             return
         }
         val density = LocalDensity.current.density
@@ -462,7 +462,7 @@ fun FloatingColors(vm: CanvasViewModel, maxWidth: Dp, maxHeight: Dp) {
                     }
                 },
             )
-            val title = if (vm.colorMode == ColorMode.PALETTES) "Palettes" else "Colors"
+            val title = if (vm.colorMode == ColorMode.PALETTES) t("Palettes") else t("Colors")
             Box(Modifier.padding(start = 18.dp, top = 4.dp).height(40.dp), contentAlignment = Alignment.CenterStart) {
                 Text(title, color = Pc.PanelTitle, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             }
@@ -660,7 +660,7 @@ fun CompactColors(vm: CanvasViewModel, c: ColorPick, arrowX: Dp, modifier: Modif
     var mode by remember { mutableStateOf(ColorMode.DISC) }
     Popover(CompactWidth, arrowX, modifier, fill = CompactFill, side = side) {
         // a 16.5 cap, as measured over a gradient stop
-        Text("Colors", color = Pc.PanelTitle, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 18.dp, top = 9.dp, bottom = 5.dp))
+        Text(t("Colors"), color = Pc.PanelTitle, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 18.dp, top = 9.dp, bottom = 5.dp))
         CompactBody(vm, c, mode)
         CompactTabs(mode) { mode = it }
     }
@@ -1404,10 +1404,10 @@ private fun Palettes(vm: CanvasViewModel, c: ColorPick, listHeight: Dp) {
     var renaming by remember { mutableStateOf<Int?>(null) }
     val cards = vm.paletteCards
     Row(Modifier.padding(horizontal = 8.5.dp).fillMaxWidth().height(36.dp).clip(RoundedCornerShape(9.dp)).background(Pc.SetCell).padding(2.dp)) {
-        for ((on, icon, label) in listOf(Triple(!cards, PcIcons.CardCompact, "Compact"), Triple(cards, PcIcons.CardStack, "Cards"))) {
+        for ((on, icon, label) in listOf(Triple(!cards, PcIcons.CardCompact, t("Compact")), Triple(cards, PcIcons.CardStack, t("Cards")))) {
             Row(
                 Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(7.dp)).background(if (on) Pc.Accent else Color.Transparent)
-                    .clickable { vm.changePaletteCards(label == "Cards") },
+                    .clickable { vm.changePaletteCards(label == t("Cards")) },
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1428,7 +1428,7 @@ private fun Palettes(vm: CanvasViewModel, c: ColorPick, listHeight: Dp) {
                 Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (i == vm.defaultPalette) {
                         Box(Modifier.padding(start = 11.5.dp).size(20.dp).clip(CircleShape).background(Pc.Accent), contentAlignment = Alignment.Center) {
-                            Icon(PcIcons.Tick, contentDescription = "Default", tint = Color.White, modifier = Modifier.size(14.dp))
+                            Icon(PcIcons.Tick, contentDescription = t("Default"), tint = Color.White, modifier = Modifier.size(14.dp))
                         }
                     }
                     // a tap on the name renames it in place
@@ -1470,17 +1470,17 @@ private fun PaletteMenu(vm: CanvasViewModel, i: Int) {
                     vm.chooseDefaultPalette(i)
                 }
             }
-            MenuItem(PcIcons.MenuDuplicate, "Duplicate") {
+            MenuItem(PcIcons.MenuDuplicate, t("Duplicate")) {
                 open = false
                 vm.duplicatePalette(i)
             }
-            MenuItem(PcIcons.MenuShare, "Share") {
+            MenuItem(PcIcons.MenuShare, t("Share")) {
                 open = false
                 scope.launch { vm.paletteFile(i)?.let { shareFile(context, it, "application/octet-stream") } }
             }
             if (vm.palettes.size > 1) {
                 MenuDivider()
-                MenuItem(PcIcons.MenuTrash, "Delete", Pc.MenuDanger) {
+                MenuItem(PcIcons.MenuTrash, t("Delete"), Pc.MenuDanger) {
                     open = false
                     vm.deletePalette(i)
                 }
@@ -1521,7 +1521,7 @@ private fun NewPaletteButton(vm: CanvasViewModel) {
             }
             MenuItem(PcIcons.MenuCamera, t("New from camera")) {
                 open = false
-                runCatching { camera.launch(photo) }.onFailure { vm.message = "No camera app is available." }
+                runCatching { camera.launch(photo) }.onFailure { vm.message = t("No camera app is available.") }
             }
             MenuItem(PcIcons.MenuFolder, t("New from file")) {
                 open = false
@@ -1866,7 +1866,7 @@ private fun HexPad(onKey: (Char) -> Unit, onBack: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             HexKey(Modifier.width(158.dp), { onKey('0') }) { Text("0", color = HexKeyInk, fontSize = 21.sp) }
             HexKey(Modifier.width(77.dp), onBack) {
-                Icon(PcIcons.HexBackspace, contentDescription = "Delete", tint = HexBackInk, modifier = Modifier.size(24.dp))
+                Icon(PcIcons.HexBackspace, contentDescription = t("Delete"), tint = HexBackInk, modifier = Modifier.size(24.dp))
             }
         }
     }
@@ -1907,7 +1907,7 @@ private fun History(vm: CanvasViewModel, c: ColorPick) {
                 .background(Pc.SetCell).clickable { vm.clearHistory() },
             contentAlignment = Alignment.Center,
         ) {
-            Text("Clear", color = Pc.ClearText, fontSize = 13.sp)
+            Text(t("Clear"), color = Pc.ClearText, fontSize = 13.sp)
         }
     }
     HistoryStrip(vm, c)
@@ -1938,7 +1938,7 @@ private fun ShortBottom(vm: CanvasViewModel, c: ColorPick) {
     val history = vm.colorHistoryShown || palette == null
     Box(Modifier.fillMaxWidth().height(if (history) 44.dp else 34.dp)) {
         Text(
-            if (history) "History" else palette?.name.orEmpty(),
+            if (history) t("History") else palette?.name.orEmpty(),
             color = Pc.PanelTitle,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
@@ -2022,7 +2022,7 @@ private val Modes get() = listOf(
     Triple(ColorMode.CLASSIC, PcIcons.ModeClassic, t("Classic")),
     Triple(ColorMode.HARMONY, PcIcons.ModeHarmony, t("Harmony")),
     Triple(ColorMode.VALUE, PcIcons.ModeValue, t("Value")),
-    Triple(ColorMode.PALETTES, PcIcons.ModePalettes, "Palettes"),
+    Triple(ColorMode.PALETTES, PcIcons.ModePalettes, t("Palettes")),
 )
 
 @Composable

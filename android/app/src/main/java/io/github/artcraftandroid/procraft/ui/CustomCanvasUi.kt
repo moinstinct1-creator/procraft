@@ -144,7 +144,7 @@ internal class KeypadFit(width: Dp, wide: Boolean, room: Dp) {
 
     /** Backspace's word, and the commands' words and ⌫ as a share of the tablet's (its 15, for
      * 18 point type): compact, Next and Done at 16 and ⌫ at 28; the tablet's as narrowed. */
-    val backspace = if (compact) "⌫" else "Backspace"
+    val backspace = if (compact) "⌫" else t("Backspace")
     val commandsText = if (compact) 16f / 18f else scale
     val backspaceText = if (compact) 28f / 18f else scale
 }
@@ -287,8 +287,8 @@ fun CustomCanvasScreen(vm: CanvasViewModel, onMade: () -> Unit) {
         Row(Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             // Cancel, and Import beside it on the colour profile page
             Row(Modifier.height(43.dp).clip(CircleShape).background(CapsuleFill).border(1.dp, CapsuleEdge, CircleShape), verticalAlignment = Alignment.CenterVertically) {
-                CapsuleText("Cancel") { vm.closeCustomCanvas() }
-                if (section == 1) CapsuleText("Import") { importer.launch(arrayOf("*/*")) }
+                CapsuleText(t("Cancel")) { vm.closeCustomCanvas() }
+                if (section == 1) CapsuleText(t("Import")) { importer.launch(arrayOf("*/*")) }
             }
             Spacer(Modifier.width(13.dp))
             Box(Modifier.size(44.dp, 45.dp).clip(CircleShape).background(DoneBlue).clickable { create() }, contentAlignment = Alignment.Center) {
@@ -492,11 +492,11 @@ private fun Keypad(modifier: Modifier, fit: KeypadFit, unit: SizeUnit, onUnit: (
                 }
             }
             Column {
-                Key(fit.backspace, KeyFill, Ink, 15.sp * fit.backspaceText, w, fit.backspaceHeight, description = "Backspace".takeIf { fit.compact }) { onKey("⌫") }
+                Key(fit.backspace, KeyFill, Ink, 15.sp * fit.backspaceText, w, fit.backspaceHeight, description = t("Backspace").takeIf { fit.compact }) { onKey("⌫") }
                 Spacer(Modifier.height(fit.commandGap))
                 Key(t("Next"), KeyFill, Ink, commands, w, fit.nextHeight) { onNext() }
                 Spacer(Modifier.height(down))
-                Key("Done", KeyFill, Ink, commands, w, h * 2 + down) { onDone() }
+                Key(t("Done"), KeyFill, Ink, commands, w, h * 2 + down) { onDone() }
             }
         }
     }
