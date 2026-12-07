@@ -36,6 +36,16 @@ internal fun CanvasPluginLauncher(vm: CanvasViewModel, modifier: Modifier = Modi
     val actions = remember(vm.pluginList) { vm.plugins.actionsIn(PluginPlace.CANVAS) }
     var expanded by remember(actions) { mutableStateOf(false) }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // the top bar put away, this brings it back: the same setting as Preferences' switch, and
+        // only while it is away
+        if (vm.topBarHidden) {
+            Box(Modifier.sizeIn(minWidth = 64.dp, minHeight = 48.dp)
+                .clip(RoundedCornerShape(14.dp)).background(Pc.ActionsGroup)
+                .semantics { contentDescription = "Show the top bar" }
+                .clickable { vm.changeTopBarHidden(false) }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                Text("Show top bar", color = Pc.Accent, fontSize = 14.sp)
+            }
+        }
         Box(Modifier.sizeIn(minWidth = 64.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(14.dp)).background(Pc.ActionsGroup)
             .semantics { contentDescription = if (vm.brushSlidersShown) "Hide Size and Opacity" else "Show Size and Opacity" }

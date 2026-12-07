@@ -2531,6 +2531,15 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     var topBarHidden by mutableStateOf(interfacePrefs.getBoolean(HIDE_TOP_BAR, false))
         private set
 
+    /** The top bar put away or brought back: the canvas's own button and Preferences' switch are one setting. */
+    fun changeTopBarHidden(on: Boolean) {
+        if (topBarHidden == on) return
+        feedback()
+        topBarHidden = on
+        interfacePrefs.edit().putBoolean(HIDE_TOP_BAR, on).apply()
+        applyFitInsets()
+    }
+
     /** New artworks don't record their time-lapse. */
     var timeLapseDisabled = interfacePrefs.getBoolean(NO_TIME_LAPSE, false)
         private set
