@@ -619,14 +619,14 @@ fun GalleryScreen(vm: CanvasViewModel) {
             val rows = fit.more.map { action ->
                 val label = when (action) {
                     GalleryAction.SELECT -> t("Select")
-                    GalleryAction.IMPORT -> "Import"
+                    GalleryAction.IMPORT -> t("Import")
                     GalleryAction.PHOTO -> t("Photo")
-                    GalleryAction.STACK -> "Stack"
-                    GalleryAction.PREVIEW -> "Preview"
-                    GalleryAction.SHARE -> "Share"
-                    GalleryAction.DUPLICATE -> "Duplicate"
-                    GalleryAction.DELETE -> "Delete"
-                    GalleryAction.MORE -> "More"
+                    GalleryAction.STACK -> t("Stack")
+                    GalleryAction.PREVIEW -> t("Preview")
+                    GalleryAction.SHARE -> t("Share")
+                    GalleryAction.DUPLICATE -> t("Duplicate")
+                    GalleryAction.DELETE -> t("Delete")
+                    GalleryAction.MORE -> t("More")
                 }
                 val enabled = when (action) {
                     GalleryAction.SELECT, GalleryAction.IMPORT, GalleryAction.PHOTO -> true
@@ -789,7 +789,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
         deletingSelected,
         title = { p -> p.deleteTitle },
         message = { p -> p.deleteMessage },
-        action = "Delete",
+        action = t("Delete"),
         icon = PcIcons.Trash,
         onCancel = { deletingSelected = null },
         onAction = { p ->
@@ -802,7 +802,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
         deletingStack,
         title = { st -> ArPhrases.delete(st.name) },
         message = { st -> ArPhrases.itsArtworksGo(st.artworks.size) },
-        action = "Delete",
+        action = t("Delete"),
         icon = PcIcons.Trash,
         onCancel = { deletingStack = null },
         onAction = { st ->
@@ -814,7 +814,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
         deleting,
         title = { a -> ArPhrases.delete(a.name) },
         message = { t("This can't be undone.") },
-        action = "Delete",
+        action = t("Delete"),
         icon = PcIcons.Trash,
         onCancel = { deleting = null },
         onAction = { a ->
@@ -903,7 +903,7 @@ private fun GalleryHeader(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
-                        Icon(PcIcons.ChevronLeft, contentDescription = "Back", tint = ink, modifier = Modifier.size(28.dp))
+                        Icon(PcIcons.ChevronLeft, contentDescription = t("Back"), tint = ink, modifier = Modifier.size(28.dp))
                     }
                     GalleryTitle(name, ink, fit, Modifier)
                 }
@@ -1013,7 +1013,7 @@ private fun SelectHeader(
                 }
             }
             Box(Modifier.padding(start = 13.dp).size(44.dp, 45.dp).clip(CircleShape).background(Pc.tinted(Color(0xFF0190FF))).clickable(onClick = onDone), contentAlignment = Alignment.Center) {
-                Icon(PcIcons.DoneTick, contentDescription = "Done", tint = Color.White, modifier = Modifier.requiredSize(40.dp))
+                Icon(PcIcons.DoneTick, contentDescription = t("Done"), tint = Color.White, modifier = Modifier.requiredSize(40.dp))
             }
         }
     }
@@ -1355,10 +1355,10 @@ private fun SwipeActions(open: Float, modifier: Modifier, onShare: (androidx.com
         },
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        for ((label, delete, action) in listOf(Triple("Share", false, { onShare(shareAt) }), Triple("Duplicate", false, onDuplicate), Triple("Delete", true, onDelete))) {
+        for ((label, delete, action) in listOf(Triple(t("Share"), false, { onShare(shareAt) }), Triple(t("Duplicate"), false, onDuplicate), Triple(t("Delete"), true, onDelete))) {
             Box(
                 Modifier.size(SwipePillWidth, SwipePillHeight)
-                    .then(if (label == "Share") Modifier.onGloballyPositioned { shareAt = it.boundsInWindow() } else Modifier)
+                    .then(if (label == t("Share")) Modifier.onGloballyPositioned { shareAt = it.boundsInWindow() } else Modifier)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (delete) SwipeDeleteFill else SwipePillFill).clickable(onClick = action),
                 contentAlignment = Alignment.Center,
@@ -1532,7 +1532,7 @@ private fun StackCell(
             Thumbnail(top, version, chosen, wash = wash)
         }
         Text(s.name, color = if (chosen == true) Color.White else Pc.GalleryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 12.dp))
-        Text("${s.artworks.size} artworks", color = Pc.GallerySize, fontSize = 10.sp)
+        Text(t("%d artworks").format(s.artworks.size), color = Pc.GallerySize, fontSize = 10.sp)
     }
 }
 
@@ -1891,7 +1891,7 @@ private fun NewCanvasPanel(
     Popover(NewCanvasWidth, arrowX, modifier, fill = Pc.LightPanel, corner = 32.dp) {
         Box(Modifier.fillMaxWidth()) {
             Text(
-                "New canvas",
+                t("New canvas"),
                 color = Pc.LightText,
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold,
@@ -1968,9 +1968,9 @@ private fun SwipeRow(p: CanvasPreset, modifier: Modifier, open: Boolean, onOpen:
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SwipeButton("Edit", EditFill, EditInk, onEdit)
+            SwipeButton(t("Edit"), EditFill, EditInk, onEdit)
             Spacer(Modifier.width(3.dp))
-            SwipeButton("Delete", DeleteFill, Color.White, onDelete)
+            SwipeButton(t("Delete"), DeleteFill, Color.White, onDelete)
         }
         PresetRow(
             p.name, p.label, p.profile,

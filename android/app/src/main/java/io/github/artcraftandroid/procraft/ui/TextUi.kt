@@ -325,7 +325,7 @@ fun RasterizePrompt(vm: CanvasViewModel) {
         if (vm.askRasterize) Unit else null,
         title = { t("Rasterize this text layer?") },
         message = { t("Its text can't be edited afterwards; you can paint on it.") },
-        action = "Rasterize",
+        action = t("Rasterize"),
         destructive = false,
         onCancel = { vm.askRasterize = false },
         onAction = {
@@ -431,23 +431,23 @@ private fun TextStyleSheet(vm: CanvasViewModel, info: TextInfo) {
             SheetIcon(PcIcons.Keyboard, t("Keyboard"), Modifier.size(44.dp).clip(CircleShape).background(KeyboardDisc), 40.dp) { vm.textStyleOpen = false }
             Spacer(Modifier.width(13.dp))
             Row(Modifier.height(40.dp).clip(RoundedCornerShape(12.dp)).background(SheetCapsule)) {
-                SheetIcon(PcIcons.TextCut, "Cut", Modifier.size(41.dp, 40.dp), 40.dp) { vm.copyText(cut = true) }
+                SheetIcon(PcIcons.TextCut, t("Cut"), Modifier.size(41.dp, 40.dp), 40.dp) { vm.copyText(cut = true) }
                 Spacer(Modifier.width(7.dp))
-                SheetIcon(PcIcons.TextCopy, "Copy", Modifier.size(41.dp, 40.dp), 40.dp) { vm.copyText(cut = false) }
+                SheetIcon(PcIcons.TextCopy, t("Copy"), Modifier.size(41.dp, 40.dp), 40.dp) { vm.copyText(cut = false) }
                 Spacer(Modifier.width(7.dp))
-                SheetIcon(PcIcons.TextPaste, "Paste", Modifier.size(41.dp, 40.dp), 40.dp) { vm.pasteText() }
+                SheetIcon(PcIcons.TextPaste, t("Paste"), Modifier.size(41.dp, 40.dp), 40.dp) { vm.pasteText() }
             }
             Spacer(Modifier.weight(1f))
             Row(Modifier.height(43.dp).clip(CircleShape).background(SheetCapsule), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Import", color = CapsuleInk, fontSize = 15.sp,
+                    t("Import"), color = CapsuleInk, fontSize = 15.sp,
                     modifier = Modifier.clickable { importFont.launch(arrayOf("font/ttf", "font/otf", "font/sfnt", "font/collection", "application/font-sfnt", "application/x-font-ttf", "application/x-font-otf", "application/octet-stream")) }.padding(horizontal = 14.dp),
                 )
-                Text("Cancel", color = CapsuleInk, fontSize = 15.sp, modifier = Modifier.clickable { vm.cancelTextStyle() }.padding(horizontal = 14.dp))
+                Text(t("Cancel"), color = CapsuleInk, fontSize = 15.sp, modifier = Modifier.clickable { vm.cancelTextStyle() }.padding(horizontal = 14.dp))
             }
             Spacer(Modifier.width(13.dp))
             Box(Modifier.size(44.dp, 45.dp).clip(CircleShape).background(DoneBlue).clickable { vm.endText(true) }, contentAlignment = Alignment.Center) {
-                Icon(PcIcons.DoneTick, contentDescription = "Done", tint = Color.White, modifier = Modifier.requiredSize(40.dp))
+                Icon(PcIcons.DoneTick, contentDescription = t("Done"), tint = Color.White, modifier = Modifier.requiredSize(40.dp))
             }
         }
         // wide (landscape), the four cards side by side; narrow, Typeface or Design, switched below
@@ -534,14 +534,14 @@ private fun DesignCard(vm: CanvasViewModel, info: TextInfo, modifier: Modifier) 
     val pt = { px: Float -> px * 72f / dpi }
     // the letters chosen's, but the leading the whole text's
     val look = shownLook(vm, info)
-    Card("Design", modifier) {
+    Card(t("Design"), modifier) {
         Column(Modifier.padding(horizontal = 4.dp)) {
-            DesignRow("Size", sizeToSlider(look.size), "%.1fpt".format(pt(look.size)), fromMiddle = false) { v -> vm.restyleText(TextStyleChange.Size(sliderToSize(v))) }
+            DesignRow(t("Size"), sizeToSlider(look.size), "%.1fpt".format(pt(look.size)), fromMiddle = false) { v -> vm.restyleText(TextStyleChange.Size(sliderToSize(v))) }
             DesignRow(t("Kerning"), look.kerning / 2f + 0.5f, "%.1f%%".format(look.kerning * 100f)) { v -> vm.restyleText(TextStyleChange.Kerning(v * 2f - 1f)) }
             DesignRow(t("Tracking"), look.tracking / 2f + 0.5f, "%.1f%%".format(look.tracking * 100f)) { v -> vm.restyleText(TextStyleChange.Tracking(v * 2f - 1f)) }
             DesignRow(t("Leading"), info.leading / 2f + 0.5f, "${pt(info.leading * info.size).roundToInt()}pt") { v -> vm.changeText { it.copy(leading = v * 2f - 1f) } }
             DesignRow(t("Baseline"), look.baseline / 2f + 0.5f, "${pt(look.baseline * look.size).roundToInt()}pt") { v -> vm.restyleText(TextStyleChange.Baseline(v * 2f - 1f)) }
-            DesignRow("Opacity", look.opacity, "%.1f%%".format(look.opacity * 100f), fromMiddle = false) { v -> vm.restyleText(TextStyleChange.Opacity(v)) }
+            DesignRow(t("Opacity"), look.opacity, "%.1f%%".format(look.opacity * 100f), fromMiddle = false) { v -> vm.restyleText(TextStyleChange.Opacity(v)) }
         }
     }
 }
@@ -574,7 +574,7 @@ private fun AttributesCard(vm: CanvasViewModel, info: TextInfo, modifier: Modifi
             val looks: @Composable (Modifier, Modifier, Modifier) -> Unit = { u, o, v ->
                 Attribute(PcIcons.TextUnderline, t("Underline"), look.underline, u, 38.dp, 36.dp) { vm.restyleText(TextStyleChange.Underline(!look.underline)) }
                 Attribute(PcIcons.TextOutline, t("Outline"), look.outline, o, 38.dp, 36.dp) { vm.restyleText(TextStyleChange.Outline(!look.outline)) }
-                Attribute(PcIcons.TextVertical, "Vertical", info.vertical, v, 41.dp, 36.dp) { vm.changeText { it.copy(vertical = !it.vertical) } }
+                Attribute(PcIcons.TextVertical, t("Vertical"), info.vertical, v, 41.dp, 36.dp) { vm.changeText { it.copy(vertical = !it.vertical) } }
             }
             if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { looks(Modifier.weight(94f), Modifier.weight(94f), Modifier.weight(111f)) }

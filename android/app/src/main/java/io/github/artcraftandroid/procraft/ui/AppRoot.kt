@@ -720,7 +720,7 @@ internal fun SharedLayerAlert(vm: CanvasViewModel) {
         vm.deletingShared,
         title = { t("Delete shared layer?") },
         message = { ArPhrases.sharedLayer(it.name) },
-        action = "Delete",
+        action = t("Delete"),
         onCancel = { vm.deletingShared = null },
         onAction = {
             vm.deletingShared = null
@@ -736,7 +736,7 @@ internal fun ModelWarningsAlert(vm: CanvasViewModel) {
         vm.modelWarnings.takeIf { it.isNotEmpty() },
         title = { t("Unsupported model features") },
         message = { w -> ArPhrases.modelWarnings(w.joinToString("\n")) },
-        action = "OK",
+        action = t("OK"),
         onCancel = { vm.modelWarnings = emptyList() },
         onAction = { vm.modelWarnings = emptyList() },
         destructive = false,
@@ -754,7 +754,7 @@ internal fun ImportTroubleAlert(vm: CanvasViewModel) {
         vm.importTrouble,
         title = { it.first },
         message = { it.second },
-        action = "OK",
+        action = t("OK"),
         onCancel = { vm.importTrouble = null },
         onAction = { vm.importTrouble = null },
         destructive = false,

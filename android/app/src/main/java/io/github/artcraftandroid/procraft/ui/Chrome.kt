@@ -129,7 +129,7 @@ private fun ActionButtons(vm: CanvasViewModel, fit: Pc.BarFit, upright: Boolean)
             Text(t("Gallery"), color = Pc.BarText, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
         }
     }
-    ActionButton(PcIcons.Actions, "Actions", fit.button, selected = vm.panel == Panel.ACTIONS, upright = upright) { vm.toggle(Panel.ACTIONS) }
+    ActionButton(PcIcons.Actions, t("Actions"), fit.button, selected = vm.panel == Panel.ACTIONS, upright = upright) { vm.toggle(Panel.ACTIONS) }
     ActionButton(PcIcons.Adjustments, t("Adjustments"), fit.button, selected = vm.panel == Panel.ADJUSTMENTS || vm.adjustment != null || vm.opacityLayer != null || vm.recoloring, upright = upright) { vm.adjustmentsPressed() }
     // lit while the selection tool is open, or while something is selected
     ActionButton(PcIcons.Selection, t("Selection"), fit.button, selected = vm.selecting || vm.hasSelection, glyph = 33.dp, upright = upright) { vm.toggleSelecting() }
@@ -516,7 +516,7 @@ private fun SliderPanel(vm: CanvasViewModel, which: CanvasViewModel.SliderPanel,
         Text(
             androidx.compose.ui.text.buildAnnotatedString {
                 pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
-                append(if (size) "Size" else "Opacity")
+                append(if (size) t("Size") else t("Opacity"))
                 pop()
                 append(" ${sideSliderShownPercent(size, value)}%")
             },
@@ -533,7 +533,7 @@ private fun SliderPanel(vm: CanvasViewModel, which: CanvasViewModel.SliderPanel,
             Box(Modifier.offset(150.dp, 6.dp).size(32.dp).tap { vm.toggleNotch(size) }, contentAlignment = Alignment.Center) {
                 Icon(
                     if (onNotch) PcIcons.NotchRemove else PcIcons.NotchAdd,
-                    contentDescription = if (onNotch) "Remove" else t("Save"),
+                    contentDescription = if (onNotch) t("Remove") else t("Save"),
                     tint = SliderPanelInk,
                     modifier = Modifier.size(24.dp),
                 )

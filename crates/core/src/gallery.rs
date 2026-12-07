@@ -292,7 +292,7 @@ pub fn gallery_pick(entries: Vec<GalleryEntry>, picked: Vec<String>, in_stack: b
         })
         .collect();
     let n = chosen.len();
-    let undone = "This can't be undone.";
+    let undone = crate::i18n::spoken("This can't be undone.");
     let (delete_title, delete_message) = match stacks.as_slice() {
         [] => (format!("Delete {}?", artworks_told(n)), undone.to_owned()),
         [(name, count)] if n == 1 => {

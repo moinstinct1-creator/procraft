@@ -99,9 +99,9 @@ fun BoxScope.TouchCompanion(vm: CanvasViewModel) {
                 // held, Undo clears the current layer instead
                 CompanionButton(Modifier.weight(1f), PcIcons.Undo, t("Undo"), false, 30.dp, onHold = { vm.clearCurrentLayer() }) { vm.undo() }
                 Spacer(Modifier.width(CompanionButtonGap))
-                CompanionButton(Modifier.weight(1f), PcIcons.Redo, "Redo", false, 30.dp) { vm.redo() }
+                CompanionButton(Modifier.weight(1f), PcIcons.Redo, t("Redo"), false, 30.dp) { vm.redo() }
                 Spacer(Modifier.width(CompanionButtonGap))
-                CompanionButton(Modifier.weight(1f), PcIcons.Zoom, "Zoom", vm.companionMode == CanvasViewModel.CompanionMode.ZOOM, 22.dp) {
+                CompanionButton(Modifier.weight(1f), PcIcons.Zoom, t("Zoom"), vm.companionMode == CanvasViewModel.CompanionMode.ZOOM, 22.dp) {
                     vm.toggleCompanionMode(CanvasViewModel.CompanionMode.ZOOM)
                 }
                 Spacer(Modifier.width(CompanionButtonGap))

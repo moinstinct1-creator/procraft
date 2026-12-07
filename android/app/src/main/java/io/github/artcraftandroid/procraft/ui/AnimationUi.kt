@@ -159,12 +159,12 @@ fun BoxScope.AnimationBar(vm: CanvasViewModel) {
                 val pages = vm.animation?.pages == true
                 Row(Modifier.fillMaxWidth().padding(start = BarInset, end = BarInset, top = 8.dp).height(30.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (pages) "Page Assist" else if (vm.playingFrame != null) t("Pause") else t("Play"), color = BarInk, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                        if (pages) t("Page Assist") else if (vm.playingFrame != null) t("Pause") else t("Play"), color = BarInk, fontSize = 17.sp, fontWeight = FontWeight.Bold,
                         modifier = if (pages) Modifier else Modifier.clickable { vm.togglePlaying() },
                     )
                     Spacer(Modifier.weight(1f))
                     if (!pages) BarText(
-                        "Settings",
+                        t("Settings"),
                         // measured inside the row's padding
                         Modifier.onGloballyPositioned { c -> settingsAt = BarInset + with(density) { (c.positionInParent().x + c.size.width / 2f).toDp() } },
                     ) {
@@ -268,9 +268,9 @@ private fun Timeline(vm: CanvasViewModel, width: Dp, modifier: Modifier) {
 /** Timeline place [slot]'s name: "Frame N", counting only the frames that play, else "Background" or "Foreground". */
 private fun frameLabel(vm: CanvasViewModel, slot: Int, frame: Int): String {
     val played = vm.playedSlots
-    if (slot !in played) return if (frame == 0) "Background" else t("Foreground")
+    if (slot !in played) return if (frame == 0) t("Background") else t("Foreground")
     val first = played.firstOrNull()?.let { vm.frameSlots.getOrNull(it) } ?: 0
-    return "Frame ${frame - first + 1}"
+    return t("Frame %s").format(frame - first + 1)
 }
 
 /** A panel standing on the bar, its arrow pointing down at [arrowX] from its left edge. */
@@ -299,7 +299,7 @@ private fun DownPopover(width: Dp, arrowX: Dp, modifier: Modifier, content: @Com
 @Composable
 private fun ColumnScope.AnimationSettingsPage(vm: CanvasViewModel, onColors: () -> Unit) {
     val a = vm.animation ?: return
-    Text("Settings", color = Pc.PanelTitle, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 14.dp, top = 11.dp, bottom = 21.dp))
+    Text(t("Settings"), color = Pc.PanelTitle, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 14.dp, top = 11.dp, bottom = 21.dp))
     Group {
         for ((i, pair) in listOf(AnimationPlayback.LOOP to t("Loop"), AnimationPlayback.PING_PONG to t("Ping-Pong"), AnimationPlayback.ONE_SHOT to t("One Shot")).withIndex()) {
             val (mode, label) = pair
@@ -318,7 +318,7 @@ private fun ColumnScope.AnimationSettingsPage(vm: CanvasViewModel, onColors: () 
     SliderGroup {
         ValueSlider(t("Frames Per Second"), "${a.fps}", (a.fps.toFloat() - 1f) / 59f) { v -> vm.changeAnimation { it.copy(fps = (1 + (v * 59f).roundToInt()).toUInt()) } }
         val onion = a.onionFrames.toInt()
-        ValueSlider(t("Onion skin frames"), when (onion) { 0 -> "None"; MAX_ONION -> "Max"; else -> "$onion" }, onion / MAX_ONION.toFloat()) { v ->
+        ValueSlider(t("Onion skin frames"), when (onion) { 0 -> t("None"); MAX_ONION -> t("Max"); else -> "$onion" }, onion / MAX_ONION.toFloat()) { v ->
             vm.changeAnimation { it.copy(onionFrames = (v * MAX_ONION).roundToInt().toUInt()) }
         }
         ValueSlider(t("Onion skin opacity"), "${(a.onionOpacity * 100).roundToInt()} %", a.onionOpacity) { v -> vm.changeAnimation { it.copy(onionOpacity = v) } }
@@ -352,11 +352,11 @@ private fun ColumnScope.OnionColorsPage(vm: CanvasViewModel, onBack: () -> Unit)
     // the back button at the panel's very edge
     Row(Modifier.offset(x = (-8).dp).fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp, 34.dp).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
-            Icon(PcIcons.ChevronLeft, contentDescription = "Back", tint = Pc.SlideValue, modifier = Modifier.requiredSize(34.dp))
+            Icon(PcIcons.ChevronLeft, contentDescription = t("Back"), tint = Pc.SlideValue, modifier = Modifier.requiredSize(34.dp))
         }
-        Text("Colors", color = Pc.PanelTitle, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text(t("Colors"), color = Pc.PanelTitle, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         Text(
-            "Reset", color = Pc.SlideValue, fontSize = 17.sp,
+            t("Reset"), color = Pc.SlideValue, fontSize = 17.sp,
             modifier = Modifier.clickable {
                 vm.changeAnimation { it.copy(before = listOf(0f, 0f, 0f), after = listOf(0f, 0f, 0f)) }
                 c.setRgb(0)
@@ -411,7 +411,7 @@ private fun ColumnScope.FrameOptionsPage(vm: CanvasViewModel) {
     Text(if (a.pages) t("Page options") else t("Frame options"), color = Pc.PanelTitle, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 14.dp, top = 11.dp, bottom = 15.dp))
     if (!a.pages) {
         SliderGroup(top = 4.dp) {
-            ValueSlider(t("Hold duration"), if (hold == 0) "None" else "$hold", hold / CanvasViewModel.MAX_HOLD.toFloat(), onEnd = vm::endFrameHold) { v ->
+            ValueSlider(t("Hold duration"), if (hold == 0) t("None") else "$hold", hold / CanvasViewModel.MAX_HOLD.toFloat(), onEnd = vm::endFrameHold) { v ->
                 vm.changeFrameHold((v * CanvasViewModel.MAX_HOLD).roundToInt())
             }
         }
@@ -419,11 +419,11 @@ private fun ColumnScope.FrameOptionsPage(vm: CanvasViewModel) {
     }
     Group {
         Row(Modifier.fillMaxWidth().height(44.dp).clickable { vm.duplicateFrame() }.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Duplicate", color = Pc.PanelTitle, fontSize = 17.sp)
+            Text(t("Duplicate"), color = Pc.PanelTitle, fontSize = 17.sp)
         }
         RowLine()
         Row(Modifier.fillMaxWidth().height(44.dp).clickable { vm.deleteFrame() }.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Delete", color = Pc.PanelTitle, fontSize = 17.sp)
+            Text(t("Delete"), color = Pc.PanelTitle, fontSize = 17.sp)
         }
         // a plugin's in-betweens: a frame drawn between this one and the next
         if (vm.tweensOn && !a.pages && vm.heldPlace == 0 && index < last) {
@@ -447,9 +447,9 @@ private fun ColumnScope.FrameOptionsPage(vm: CanvasViewModel) {
     if (foreground || background) {
         Spacer(Modifier.height(10.dp))
         Group {
-            if (foreground) ToggleRow("Foreground", a.foreground, 44.dp) { vm.changeAnimation { it.copy(foreground = !it.foreground) } }
+            if (foreground) ToggleRow(t("Foreground"), a.foreground, 44.dp) { vm.changeAnimation { it.copy(foreground = !it.foreground) } }
             if (foreground && background) RowLine()
-            if (background) ToggleRow("Background", a.background, 44.dp) { vm.changeAnimation { it.copy(background = !it.background) } }
+            if (background) ToggleRow(t("Background"), a.background, 44.dp) { vm.changeAnimation { it.copy(background = !it.background) } }
         }
     }
 }

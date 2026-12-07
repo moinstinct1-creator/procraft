@@ -301,7 +301,7 @@ internal fun FloatingMenuButton(modifier: Modifier, menu: WindowMenu) {
             }
             menu.onFold?.let { row(t("Fold"), it) }
             row(t("Hide"), menu.onHide)
-            row(if (menu.pinned) "Unpin" else t("Pin to Top"), menu.onPin)
+            row(if (menu.pinned) t("Unpin") else t("Pin to Top"), menu.onPin)
             row(t("Reset Position"), menu.onReset)
             menu.onCollapseAll?.let { row(if (menu.anyCollapsed) t("Open All") else t("Collapse All"), it) }
         }
@@ -344,7 +344,7 @@ internal fun PieceGrabber(vm: CanvasViewModel, piece: LayoutPiece, modifier: Mod
 @Composable
 internal fun FloatingFold(modifier: Modifier, onFold: () -> Unit) {
     Box(
-        modifier.size(40.dp).semantics { contentDescription = "Fold" }.clickable(onClick = onFold).drawBehind {
+        modifier.size(40.dp).semantics { contentDescription = t("Fold") }.clickable(onClick = onFold).drawBehind {
             drawCircle(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.15f), 8.5.dp.toPx())
             val d = 3.6.dp.toPx()
             drawLine(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.3f), center + Offset(-d, 0f), center + Offset(d, 0f), 1.3.dp.toPx())
@@ -378,7 +378,7 @@ internal fun FloatingTab(vm: CanvasViewModel, piece: LayoutPiece, shown: PieceSh
             shown.width.dp,
             0.dp,
             at.height(shown.height.dp)
-                .semantics { contentDescription = "$title, folded" }
+                .semantics { contentDescription = t("%s, folded").format(title) }
                 .pointerInput(Unit) { detectTapGestures { vm.foldPiece(piece, false) } }
                 .pointerInput(Unit) { dragsFrame({ now }, sizing = false, { tabNow }, { dp }) },
             side = ArrowSide.NONE,
@@ -544,16 +544,16 @@ internal fun floatingWindowSlots(order: List<LayoutPiece>): List<Pair<LayoutPiec
 
 /** A floating piece's name, on its tab. */
 internal fun pieceTitle(piece: LayoutPiece): String = when (piece) {
-    LayoutPiece.LAYERS -> "Layers"
-    LayoutPiece.BRUSHES -> "Brush library"
-    LayoutPiece.COLOURS -> "Colors"
-    LayoutPiece.ACTIONS -> "Actions"
-    LayoutPiece.ADJUSTMENTS -> "Adjustments"
+    LayoutPiece.LAYERS -> t("Layers")
+    LayoutPiece.BRUSHES -> t("Brush library")
+    LayoutPiece.COLOURS -> t("Colors")
+    LayoutPiece.ACTIONS -> t("Actions")
+    LayoutPiece.ADJUSTMENTS -> t("Adjustments")
     LayoutPiece.ADJUSTING -> t("Adjustment")
-    LayoutPiece.SELECTION -> "Selection"
-    LayoutPiece.TRANSFORM -> "Transform"
+    LayoutPiece.SELECTION -> t("Selection")
+    LayoutPiece.TRANSFORM -> t("Transform")
     LayoutPiece.LIQUIFY -> t("Liquify")
-    LayoutPiece.REFERENCE -> "Reference"
+    LayoutPiece.REFERENCE -> t("Reference")
 }
 
 /** The Actions panel or the Adjustments menu floating where the layout has it, at the floating windows' size. */
@@ -762,7 +762,7 @@ fun BoxScope.EditLayoutHandles(vm: CanvasViewModel) {
         asking,
         title = { if (it.first == null) t("Save Layout") else t("Rename Layout") },
         message = { "" },
-        action = if (asking?.first == null) "Save" else "Rename",
+        action = if (asking?.first == null) t("Save") else t("Rename"),
         onCancel = { asking = null },
         onAction = { (from, _) ->
             if (from == null) vm.saveLayout(text) else vm.renameLayout(from, text)
@@ -782,7 +782,7 @@ fun BoxScope.EditLayoutHandles(vm: CanvasViewModel) {
             Box(
                 Modifier.offset { IntOffset((r.x * d).roundToInt(), (r.y * d).roundToInt()) }.size(r.width.dp, r.height.dp)
                     .border(2.dp, Pc.Accent, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                    .semantics { contentDescription = "Move" }
+                    .semantics { contentDescription = t("Move") }
                     .pointerInput(bar) {
                         var total = Offset.Zero
                         detectDragGestures(
@@ -817,10 +817,10 @@ fun BoxScope.EditLayoutHandles(vm: CanvasViewModel) {
         // Collapse to edge: every bar and window against a side into it, or back out
         if (vm.layoutLook.collapse) {
             val any = vm.anyCollapsed()
-            rows += (if (any) "Open All" else "Collapse All") to { vm.collapseAll(!any) }
+            rows += (if (any) t("Open All") else t("Collapse All")) to { vm.collapseAll(!any) }
         }
-        rows += "Reset" to { vm.resetLayout() }
-        rows += "Done" to { vm.doneEditLayout() }
+        rows += t("Reset") to { vm.resetLayout() }
+        rows += t("Done") to { vm.doneEditLayout() }
         for ((label, act) in rows) {
             androidx.compose.material3.Text(
                 label,
@@ -858,13 +858,13 @@ private fun NamedLayoutsList(vm: CanvasViewModel, onAsk: (Pair<String?, String>)
                         modifier = Modifier.weight(1f),
                     )
                     androidx.compose.material3.Text(
-                        "Rename",
+                        t("Rename"),
                         color = Pc.Accent,
                         fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp),
                         modifier = Modifier.clickable { onAsk(name to name) }.padding(horizontal = 8.dp, vertical = 10.dp),
                     )
                     androidx.compose.material3.Text(
-                        "Delete",
+                        t("Delete"),
                         color = Pc.Accent,
                         fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp),
                         modifier = Modifier.clickable { vm.deleteLayout(name) }.padding(horizontal = 8.dp, vertical = 10.dp),
@@ -872,7 +872,7 @@ private fun NamedLayoutsList(vm: CanvasViewModel, onAsk: (Pair<String?, String>)
                 }
             }
             androidx.compose.material3.Text(
-                "Save Layout",
+                t("Save Layout"),
                 color = Pc.Accent,
                 fontSize = androidx.compose.ui.unit.TextUnit(17f, androidx.compose.ui.unit.TextUnitType.Sp),
                 modifier = Modifier.fillMaxWidth().height(44.dp).clickable { onAsk(null to vm.nextLayoutName()) }.padding(horizontal = 16.dp, vertical = 12.dp),

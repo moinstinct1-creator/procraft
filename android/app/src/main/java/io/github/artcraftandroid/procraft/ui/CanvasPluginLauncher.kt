@@ -59,7 +59,7 @@ internal fun CanvasPluginLauncher(vm: CanvasViewModel, modifier: Modifier = Modi
             .clickable {
                 if (actions.size == 1) vm.runPluginAction(actions.first().key) else expanded = true
             }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-            Text(if (actions.size == 1) actions.first().label else "Plugins", color = Pc.Accent, fontSize = 16.sp)
+            Text(if (actions.size == 1) actions.first().label else t("Plugins"), color = Pc.Accent, fontSize = 16.sp)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
             modifier = Modifier.heightIn(max = 320.dp)) {

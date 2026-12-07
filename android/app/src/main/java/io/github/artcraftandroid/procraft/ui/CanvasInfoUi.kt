@@ -123,9 +123,9 @@ private class InfoTab(val label: String, val icon: ImageVector, val size: Dp)
 
 private val InfoTabs get() = listOf(
     InfoTab(t("About this artwork"), PcIcons.InfoAbout, 39.dp),
-    InfoTab("Dimensions", PcIcons.InfoDimensions, 51.dp),
-    InfoTab("Layers", PcIcons.InfoLayers, 35.dp),
-    InfoTab("Color profile", PcIcons.InfoProfile, 33.dp),
+    InfoTab(t("Dimensions"), PcIcons.InfoDimensions, 51.dp),
+    InfoTab(t("Layers"), PcIcons.InfoLayers, 35.dp),
+    InfoTab(t("Color profile"), PcIcons.InfoProfile, 33.dp),
     InfoTab(t("Video settings"), PcIcons.InfoVideo, 55.dp),
     InfoTab(t("Statistics"), PcIcons.InfoStatistics, 35.dp),
 )
@@ -220,12 +220,12 @@ fun CanvasInfo(vm: CanvasViewModel) {
         Row(Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             // Cancel, with Import before it on the colour profile page
             Row(Modifier.height(43.dp).clip(CircleShape).background(CapsuleFill).border(1.dp, CapsuleEdge, CircleShape), verticalAlignment = Alignment.CenterVertically) {
-                if (page == 3) CapsuleText("Import") { importer.launch(arrayOf("*/*")) }
-                CapsuleText("Cancel") { close() }
+                if (page == 3) CapsuleText(t("Import")) { importer.launch(arrayOf("*/*")) }
+                CapsuleText(t("Cancel")) { close() }
             }
             Spacer(Modifier.width(13.dp))
             Box(Modifier.size(44.dp, 45.dp).clip(CircleShape).background(DoneBlue).clickable { done() }, contentAlignment = Alignment.Center) {
-                Icon(PcIcons.DoneTick, contentDescription = "Done", tint = Color.White, modifier = Modifier.requiredSize(40.dp))
+                Icon(PcIcons.DoneTick, contentDescription = t("Done"), tint = Color.White, modifier = Modifier.requiredSize(40.dp))
             }
         }
         Column(Modifier.padding(start = if (wide) WideContentStart else 105.dp, end = if (wide) WideContentEnd else 24.dp, top = 100.dp).verticalScroll(rememberScrollState())) {
@@ -278,7 +278,7 @@ fun CanvasInfo(vm: CanvasViewModel) {
                     val (quality, resolution, codec) = io.github.artcraftandroid.procraft.core.timeLapseSettingNames(vm.timeLapseSettings().core())
                     Rows(
                         listOf(
-                            "Video length" to "%02d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60),
+                            t("Video length") to "%02d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60),
                             t("Video quality") to quality,
                             t("Video resolution") to resolution,
                             t("Video file size") to megabytes(bytes),

@@ -71,7 +71,7 @@ internal fun FilterLayerList(filters: List<PluginLayerFilter>, onPick: (String) 
             ) {
                 Row(Modifier.fillMaxWidth().padding(start = 19.dp, end = 19.dp, top = 30.dp).height(39.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(t("Filter Layer"), color = FiltersTitle, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
-                    Text("Cancel", color = FiltersDim, fontSize = 17.sp, maxLines = 1, modifier = Modifier.clickable(onClick = onClose))
+                    Text(t("Cancel"), color = FiltersDim, fontSize = 17.sp, maxLines = 1, modifier = Modifier.clickable(onClick = onClose))
                 }
                 LazyColumn(Modifier.fillMaxWidth().padding(start = 19.dp, end = 19.dp, top = 14.dp, bottom = 19.dp)) {
                     for ((group, list) in groups) {

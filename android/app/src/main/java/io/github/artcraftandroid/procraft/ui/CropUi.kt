@@ -169,9 +169,9 @@ fun BoxScope.CropOverlay(vm: CanvasViewModel) {
     ToolHeader(
         t("Crop and Resize"),
         listOf(
-            ToolButton("Cancel") { vm.endCrop(false) },
-            ToolButton("Settings", chosen = vm.cropSettingsOpen) { vm.cropSettingsOpen = !vm.cropSettingsOpen },
-            ToolButton("Reset") { vm.resetCrop() },
+            ToolButton(t("Cancel")) { vm.endCrop(false) },
+            ToolButton(t("Settings"), chosen = vm.cropSettingsOpen) { vm.cropSettingsOpen = !vm.cropSettingsOpen },
+            ToolButton(t("Reset")) { vm.resetCrop() },
         ),
         onDone = { vm.endCrop(true) },
         modifier = Modifier.align(Alignment.TopCenter),
@@ -198,8 +198,8 @@ private fun BoxScope.SizeReadout(vm: CanvasViewModel) {
     ) {
         Box(Modifier.size(148.dp, 54.dp).clip(RoundedCornerShape(8.dp)).background(PopoverFill)) {
             // each row's name from its left half, its value to the right; 8 either side of the middle
-            ReadoutRow("Width", shown.width, Modifier.align(Alignment.TopStart).padding(top = 3.dp))
-            ReadoutRow("Height", shown.height, Modifier.align(Alignment.TopStart).padding(top = 35.dp))
+            ReadoutRow(t("Width"), shown.width, Modifier.align(Alignment.TopStart).padding(top = 3.dp))
+            ReadoutRow(t("Height"), shown.height, Modifier.align(Alignment.TopStart).padding(top = 35.dp))
         }
     }
 }
@@ -218,7 +218,7 @@ private fun CropSettings(vm: CanvasViewModel, modifier: Modifier) {
     Popover(348.dp, 174.5.dp, modifier, fill = PopoverFill, corner = 24.dp) {
         Column(Modifier.padding(10.dp)) {
             Box(Modifier.height(40.dp), contentAlignment = Alignment.CenterStart) {
-                Text("Settings", color = SettingsInk, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 14.dp))
+                Text(t("Settings"), color = SettingsInk, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 14.dp))
             }
             val (w, h) = vm.cropSize
             Row(Modifier.padding(top = 10.dp).fillMaxWidth().height(44.dp).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -236,7 +236,7 @@ private fun CropSettings(vm: CanvasViewModel, modifier: Modifier) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(RowLine))
                 SwitchRow(t("Resample canvas"), vm.cropResample, vm::changeCropResample)
                 Box(Modifier.fillMaxWidth().height(1.dp).background(RowLine))
-                SwitchRow("Snapping", vm.cropSnapping, vm::changeCropSnapping)
+                SwitchRow(t("Snapping"), vm.cropSnapping, vm::changeCropSnapping)
             }
             Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(64.dp).clip(RoundedCornerShape(14.dp)).background(GroupFill)) {
                 RotationSlider(vm.cropAngle) { vm.changeCropAngle(it) }
@@ -285,7 +285,7 @@ private fun RotationSlider(radians: Float, onChange: (Float) -> Unit) {
     val degrees = Math.toDegrees(radians.toDouble()).toFloat()
     Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
         Row {
-            Text("Rotation", color = SettingsInk, fontSize = 17.sp, modifier = Modifier.weight(1f))
+            Text(t("Rotation"), color = SettingsInk, fontSize = 17.sp, modifier = Modifier.weight(1f))
             Text("%.1f°".format(degrees), color = SettingsInk, fontSize = 17.sp)
         }
         Box(

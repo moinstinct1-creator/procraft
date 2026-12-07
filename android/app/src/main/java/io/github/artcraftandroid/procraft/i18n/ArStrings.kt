@@ -17,6 +17,7 @@ internal object ArStrings {
         part4(this)
         part5(this)
         part6(this)
+        part7(this)
     }
 
     private fun part1(into: MutableMap<String, String>) {
@@ -1513,5 +1514,36 @@ internal object ArStrings {
         into["Hide the top bar"] = "إخفاء الشريط العلوي"
         into["Show the top bar"] = "إظهار الشريط العلوي"
         into["Put the single touch bar away"] = "إخفاء شريط اللمسة الواحدة"
+    }
+
+    /**
+     * The wording he approved after the workbook: the strings its rows had no line for, kept here
+     * until they are added to it and generated like the rest.
+     */
+    private fun part7(into: MutableMap<String, String>) {
+        into["Display"] = "العرض"
+        into["Hide the Top Bar"] = "إخفاء الشريط العلوي"
+        into["The top bar stays out of the way while you draw, leaving its room to the artwork. The side bar and the rest of the interface stay."] = "يبتعد الشريط العلوي أثناء الرسم ويترك مكانه للعمل، ويبقى الشريط الجانبي وبقية الواجهة."
+        into["Crisp Pixels From"] = "وضوح العنصورات"
+        into["Never"] = "أبدًا"
+        into["English"] = "الإنجليزية"
+        into["OK"] = "حسنًا"
+        into["The video recorded so far will be deleted.\nIt can't be brought back."] = "سيُحذف ما سُجّل من الفيديو حتى الآن، ولا يمكن استرجاعه."
+        into["Hardness"] = "الصلابة"
+        into["Export Settings"] = "إعدادات التصدير"
+        into["Export\nSettings"] = "إعدادات التصدير"
+        into["Delete"] = "حذف"
+        into["Backspace"] = "محو الحرف"
+        into["Regular"] = "عادي"
+        into["%d artworks"] = "%d من الأعمال"
+        into["%s, folded"] = "%s، مطويّة"
+        into["Threshold %s"] = "العتبة %s"
+        into["Selection %s"] = "تحديد %s"
+        into["Selection Threshold %s"] = "عتبة التحديد %s"
+        into["%d frames of the time-lapse can't be read on this device: the one before each shows in its place."] = "تعذّرت قراءة %d إطارًا من التصوير المتتابع على هذا الجهاز: يظهر مكان كل إطار الإطار الذي قبله."
+        into["This brush couldn't be shared."] = "تعذّرت مشاركة هذه الفرشاة."
+        into["This picture couldn't be used."] = "تعذّر استخدام هذه الصورة."
+        into["Version %s"] = "الإصدار %s"
+        into["Frame %s"] = "إطار %s"
     }
 }

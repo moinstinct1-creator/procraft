@@ -229,7 +229,7 @@ fun LayersPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier, 
         last[0]?.let { (l, row) -> LayerOptions(open != null, vm, l, row.center.y, onRename = { renaming = l.id }, onDone = { options = null }) }
         Box {
             PanelHeader(
-                "Layers",
+                t("Layers"),
                 chevronOn = vm.anyPicked,
                 onTitle = { titleMenu = !titleMenu },
                 menu = {
@@ -541,7 +541,7 @@ fun LayersPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier, 
         if (vm.lockedDeleteTold) Unit else null,
         title = { t("Locked layer selection") },
         message = { t("A locked layer can’t be deleted. Unlock it first.") },
-        action = "OK",
+        action = t("OK"),
         icon = PcIcons.PageLocked,
         destructive = false,
         alone = true,
@@ -553,7 +553,7 @@ fun LayersPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier, 
         if (deletingChosen) Unit else null,
         title = { t("Delete these layers?") },
         message = { t("Undo brings them back.") },
-        action = "Delete",
+        action = t("Delete"),
         icon = PcIcons.Trash,
         onCancel = { deletingChosen = false },
         onAction = {
@@ -595,16 +595,16 @@ private fun LayersTitleMenu(open: Boolean, vm: CanvasViewModel, onDismiss: () ->
             }
             MenuDivider()
         }
-        MenuItem(PcIcons.MenuShare, "Share") {
+        MenuItem(PcIcons.MenuShare, t("Share")) {
             onDismiss()
             onShare()
         }
-        MenuItem(PcIcons.MenuDuplicate, "Duplicate") {
+        MenuItem(PcIcons.MenuDuplicate, t("Duplicate")) {
             onDismiss()
             vm.duplicatePicked()
         }
         MenuDivider()
-        MenuItem(PcIcons.MenuTrash, "Delete", Pc.MenuDanger) {
+        MenuItem(PcIcons.MenuTrash, t("Delete"), Pc.MenuDanger) {
             onDismiss()
             onDelete()
         }
@@ -649,7 +649,7 @@ private fun NewLayerMenu(
         if (filters) {
             val badge = remember { io.github.artcraftandroid.procraft.core.filterLayerBadge() }
             val ink = Pc.MenuInk
-            MenuItem("Filter Layer", ink, null, onClick = {
+            MenuItem(t("Filter Layer"), ink, null, onClick = {
                 onDismiss()
                 onFilters()
             }) {
@@ -715,17 +715,17 @@ private fun SwipeRow(
     Box(Modifier.clipToBounds()) {
         if (offset.value < 0f) {
             Row(Modifier.matchParentSize(), horizontalArrangement = Arrangement.spacedBy(SwipeGap, Alignment.End)) {
-                SwipeAction(if (l.locked) "Unlock" else t("Lock"), SwipeFill, SwipeInk) {
+                SwipeAction(if (l.locked) t("Unlock") else t("Lock"), SwipeFill, SwipeInk) {
                     vm.toggleLocked(l)
                     onOpen(false)
                 }
-                if (l.kind != LayerType.MASK) SwipeAction("Duplicate", SwipeFill, SwipeInk) {
+                if (l.kind != LayerType.MASK) SwipeAction(t("Duplicate"), SwipeFill, SwipeInk) {
                     vm.duplicate(l)
                     onOpen(false)
                 }
                 // the only layer can't go: it is cleared instead
                 val alone = vm.layers.count { it.kind != LayerType.MASK } == 1
-                SwipeAction(if (alone) "Clear" else "Delete", SwipeDelete, Color.White) {
+                SwipeAction(if (alone) t("Clear") else t("Delete"), SwipeDelete, Color.White) {
                     if (alone) vm.clear(l) else vm.deleteAsking(l)
                     onOpen(false)
                 }
@@ -853,7 +853,7 @@ private fun GroupRow(
         }
         LockedName(l, ink, name, Modifier.weight(1f))
         Box(Modifier.offset(x = 8.dp).size(44.dp, GroupHeight).clickable(onClick = onToggle), contentAlignment = Alignment.Center) {
-            Icon(if (l.collapsed) PcIcons.ChevronRight else PcIcons.ChevronDown, contentDescription = if (l.collapsed) t("Open") else "Close", tint = ink, modifier = Modifier.size(16.dp))
+            Icon(if (l.collapsed) PcIcons.ChevronRight else PcIcons.ChevronDown, contentDescription = if (l.collapsed) t("Open") else t("Close"), tint = ink, modifier = Modifier.size(16.dp))
         }
         Box(Modifier.size(44.dp, GroupHeight).visibilityTouch(vm, l), contentAlignment = Alignment.Center) {
             CheckBox(l.visible && !l.soloedOut, if (l.current || l.picked) Color.White else Pc.CheckFill)
@@ -980,7 +980,7 @@ private fun LayerRow(
         // drawing assist is on for, a private one, a model's layer shared by its texture set's meshes
         val tag = when {
             l.reference && l.assisted -> t("Assisted Reference")
-            l.reference -> subtitle?.let { "$it Reference" } ?: "Reference"
+            l.reference -> subtitle?.let { "$it Reference" } ?: t("Reference")
             subtitle != null -> subtitle
             l.assisted -> t("Assisted")
             l.private -> t("Private")
@@ -1031,7 +1031,7 @@ private val TileFill = Color(0xFF3B3B3D)
 @OptIn(ExperimentalFoundationApi::class)
 private fun ChannelTray(vm: CanvasViewModel, l: LayerInfo) {
     Row(Modifier.fillMaxWidth().height(159.dp).background(TrayFill).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf(t("Color"), "Roughness", "Metallic").forEachIndexed { c, label ->
+        listOf(t("Color"), t("Roughness"), t("Metallic")).forEachIndexed { c, label ->
             val chosen = l.current && vm.channelTileChosen && vm.modelChannel == c
             // held, a picture replaces what the channel holds
             val replace = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -1188,15 +1188,15 @@ private fun blendCode(vm: CanvasViewModel, blend: UInt): String {
     return if (words.size == 1) name.take(1) else words[0].take(1) + words[1].take(1).lowercase()
 }
 
-private val TWO_LETTER_BLENDS get() = setOf(t("Darken"), t("Shade"), t("Lighten"), t("Subtract"), t("Divide"), "Saturation")
+private val TWO_LETTER_BLENDS get() = setOf(t("Darken"), t("Shade"), t("Lighten"), t("Subtract"), t("Divide"), t("Saturation"))
 
 @Composable
 private fun BlendEditor(vm: CanvasViewModel, l: LayerInfo, open: Boolean) {
     var opacity by remember(l.id) { mutableFloatStateOf(l.opacity) }
     Column(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 15.dp)) {
         Row(Modifier.padding(horizontal = 13.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Opacity", color = Pc.PanelTitle, fontSize = 17.sp, modifier = Modifier.weight(1f))
-            Text(if (opacity >= 0.995f) "Max" else "${(opacity * 100).roundToInt()}%", color = Pc.PanelTitle, fontSize = 17.sp)
+            Text(t("Opacity"), color = Pc.PanelTitle, fontSize = 17.sp, modifier = Modifier.weight(1f))
+            Text(if (opacity >= 0.995f) t("Max") else "${(opacity * 100).roundToInt()}%", color = Pc.PanelTitle, fontSize = 17.sp)
         }
         OpacitySlider(
             opacity,
@@ -1520,7 +1520,7 @@ private fun SubmeshRow(vm: CanvasViewModel, index: Int, name: String, open: Bool
     Box(Modifier.clipToBounds()) {
     if (offset.value < 0f) {
         Row(Modifier.matchParentSize(), horizontalArrangement = Arrangement.End) {
-            SwipeAction(if (locked) "Unlock" else "Lock", SwipeFill, SwipeInk) {
+            SwipeAction(if (locked) t("Unlock") else t("Lock"), SwipeFill, SwipeInk) {
                 vm.toggleSubmeshLocked(index)
                 opened = false
                 scope.launch { offset.animateTo(0f, Motion.swipeSettle()) }
@@ -1555,9 +1555,9 @@ private fun SubmeshRow(vm: CanvasViewModel, index: Int, name: String, open: Bool
             vm.submeshThumbnails[index]?.let { Image(it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(4.dp)) }
         }
         Text(name, color = Pc.PanelTitle, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 29.dp, end = 6.dp))
-        if (locked) Icon(PcIcons.PageLocked, contentDescription = "Locked", tint = Pc.PanelTitle, modifier = Modifier.size(16.dp))
+        if (locked) Icon(PcIcons.PageLocked, contentDescription = t("Locked"), tint = Pc.PanelTitle, modifier = Modifier.size(16.dp))
         Box(Modifier.offset(x = 8.dp).size(44.dp, 51.dp).clickable { vm.openSubmesh(index) }, contentAlignment = Alignment.Center) {
-            Icon(if (open) PcIcons.ChevronDown else PcIcons.ChevronRight, contentDescription = if (open) "Close" else "Open", tint = Pc.PanelTitle, modifier = Modifier.size(16.dp))
+            Icon(if (open) PcIcons.ChevronDown else PcIcons.ChevronRight, contentDescription = if (open) t("Close") else t("Open"), tint = Pc.PanelTitle, modifier = Modifier.size(16.dp))
         }
         Box(Modifier.size(44.dp, 47.dp).clickable { vm.toggleSubmeshHidden(index) }, contentAlignment = Alignment.Center) {
             CheckBox(!hidden, Pc.CheckFill)
@@ -1578,7 +1578,7 @@ private fun BackgroundRow(vm: CanvasViewModel) {
             // hidden, the swatch shows no colour: a faint white over the row
             val swatch = if (bg.visible) Color(bg.r, bg.g, bg.b) else Color.White.copy(alpha = 0.06f)
             Box(Modifier.padding(start = 4.dp).size(92.dp, 42.dp).clip(RoundedCornerShape(14.dp)).background(swatch))
-            Text("Background color", color = Pc.PanelTitle, fontSize = 17.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 14.dp))
+            Text(t("Background color"), color = Pc.PanelTitle, fontSize = 17.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 14.dp))
         }
         Box(Modifier.size(44.dp, 41.dp).clickable { vm.toggleBackground() }, contentAlignment = Alignment.Center) {
             CheckBox(bg.visible, Pc.CheckFill)

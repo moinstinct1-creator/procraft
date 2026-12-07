@@ -86,11 +86,11 @@ private val SheetHeight = 51.dp + KeyHeight * 4 + KeyGap * 3 + 38.dp
 /** The sheet's top corners. */
 private val SheetCorner = 30.dp
 
-private val KEYPAD_UNITS = listOf(
-    GuideUnit.MILLIMETERS to "Millimeters",
-    GuideUnit.CENTIMETERS to "Centimeters",
-    GuideUnit.INCHES to "Inches",
-    GuideUnit.PIXELS to "Pixels",
+private val KEYPAD_UNITS get() = listOf(
+    GuideUnit.MILLIMETERS to t("Millimeters"),
+    GuideUnit.CENTIMETERS to t("Centimeters"),
+    GuideUnit.INCHES to t("Inches"),
+    GuideUnit.PIXELS to t("Pixels"),
 )
 
 /** The grid size's keypad while it is up: what is typed (the size as it was, to start with) and in which unit. */
@@ -160,11 +160,11 @@ fun GuideEditor(vm: CanvasViewModel) {
             Row(Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(73.dp, 43.dp).clip(CircleShape).background(GuideButton).border(1.dp, GuideButtonEdge, CircleShape).tap { vm.closeGuideEditor(keep = false) },
                     contentAlignment = Alignment.Center) {
-                    Text("Cancel", color = if (Pc.light) Color(0xFF585858) else GuideTitle, fontSize = 17.sp, maxLines = 1)
+                    Text(t("Cancel"), color = if (Pc.light) Color(0xFF585858) else GuideTitle, fontSize = 17.sp, maxLines = 1)
                 }
                 Spacer(Modifier.width(13.dp))
                 Box(Modifier.size(44.dp).clip(CircleShape).background(GuideDone).tap { vm.closeGuideEditor(keep = true) }, contentAlignment = Alignment.Center) {
-                    Icon(PcIcons.DoneTick, contentDescription = "Done", tint = Color.White, modifier = Modifier.requiredSize(40.dp))
+                    Icon(PcIcons.DoneTick, contentDescription = t("Done"), tint = Color.White, modifier = Modifier.requiredSize(40.dp))
                 }
             }
         }
@@ -225,7 +225,7 @@ private fun GuideNodeMenu(vm: CanvasViewModel) {
                 .clip(RoundedCornerShape(12.dp)).background(NodeMenuFill).tap { vm.guideNodeAction(menu) },
             contentAlignment = Alignment.Center,
         ) {
-            Text(if (menu.point != null) "Delete" else "Reset", color = Color.White, fontSize = 17.sp, maxLines = 1)
+            Text(if (menu.point != null) t("Delete") else t("Reset"), color = Color.White, fontSize = 17.sp, maxLines = 1)
         }
     }
 }
@@ -270,8 +270,8 @@ private fun GridSizeKeypad(k: SizeKeypad, screenWidth: Dp, modifier: Modifier, o
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(KeyGap)) {
-                PadKey("Backspace", SheetKey, SheetInk, 16.sp, w, KeyHeight) { onKey('⌫') }
-                PadKey("Done", SheetKey, SheetInk, 16.sp, w, KeyHeight * 3 + KeyGap * 2) { onDone() }
+                PadKey(t("Backspace"), SheetKey, SheetInk, 16.sp, w, KeyHeight) { onKey('⌫') }
+                PadKey(t("Done"), SheetKey, SheetInk, 16.sp, w, KeyHeight * 3 + KeyGap * 2) { onDone() }
             }
         }
     }
@@ -315,7 +315,7 @@ private fun ColorBar(hue: Float, modifier: Modifier, onChange: (Float) -> Unit) 
 private val GUIDE_KINDS get() = listOf(
     Triple(GuideType.GRID, t("2D Grid"), 114.dp),
     Triple(GuideType.ISOMETRIC, t("Isometric"), 123.dp),
-    Triple(GuideType.PERSPECTIVE, "Perspective", 138.dp),
+    Triple(GuideType.PERSPECTIVE, t("Perspective"), 138.dp),
     Triple(GuideType.SYMMETRY, t("Symmetry"), 129.dp),
 )
 
@@ -342,7 +342,7 @@ private fun GuideToolbar(vm: CanvasViewModel, modifier: Modifier, onChip: () -> 
             }
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth().height(54.dp).padding(start = 16.dp, end = 22.dp), horizontalArrangement = Arrangement.spacedBy(19.dp), verticalAlignment = Alignment.CenterVertically) {
-                OptionSlider("Opacity", g.opacity, shown(g.opacity, max = true), slider) { vm.setGuideLook(opacity = it) }
+                OptionSlider(t("Opacity"), g.opacity, shown(g.opacity, max = true), slider) { vm.setGuideLook(opacity = it) }
                 OptionSlider(t("Thickness"), g.thickness, shown(g.thickness, max = true), slider) { vm.setGuideLook(thickness = it) }
                 when (g.kind) {
                     GuideType.GRID, GuideType.ISOMETRIC ->
@@ -368,14 +368,14 @@ private fun GuideToolbar(vm: CanvasViewModel, modifier: Modifier, onChip: () -> 
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.width(620.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            OptionSlider("Opacity", g.opacity, shown(g.opacity, max = true), 300.dp) { vm.setGuideLook(opacity = it) }
-            OptionSlider("Thickness", g.thickness, shown(g.thickness, max = true), 300.dp) { vm.setGuideLook(thickness = it) }
+            OptionSlider(t("Opacity"), g.opacity, shown(g.opacity, max = true), 300.dp) { vm.setGuideLook(opacity = it) }
+            OptionSlider(t("Thickness"), g.thickness, shown(g.thickness, max = true), 300.dp) { vm.setGuideLook(thickness = it) }
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.width(620.dp).height(54.dp), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
             when (g.kind) {
                 GuideType.GRID, GuideType.ISOMETRIC -> {
-                    OptionSlider("Grid size", sizeToSlider(g.size), g.sizeLabel, 300.dp, chip = true, onChip = onChip) { vm.setGuideLook(size = sliderToSize(it)) }
+                    OptionSlider(t("Grid size"), sizeToSlider(g.size), g.sizeLabel, 300.dp, chip = true, onChip = onChip) { vm.setGuideLook(size = sliderToSize(it)) }
                     AssistedSwitch(vm, g.assisted)
                 }
                 GuideType.PERSPECTIVE -> AssistedSwitch(vm, g.assisted)
@@ -383,7 +383,7 @@ private fun GuideToolbar(vm: CanvasViewModel, modifier: Modifier, onChip: () -> 
                     Modifier.size(300.dp, 40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF303030)).tap { vm.symmetryOptionsOpen = !vm.symmetryOptionsOpen },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Options", color = GuideLabel, fontSize = 15.sp, maxLines = 1)
+                    Text(t("Options"), color = GuideLabel, fontSize = 15.sp, maxLines = 1)
                 }
             }
         }
@@ -396,7 +396,7 @@ private fun guideSlider(screenWidth: androidx.compose.ui.unit.Dp) = minOf(257.dp
 @Composable
 private fun AssistedSwitch(vm: CanvasViewModel, on: Boolean) {
     Row(Modifier.width(300.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Assisted Drawing", color = GuideLabel, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
+        Text(t("Assisted Drawing"), color = GuideLabel, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
         Box(Modifier.tap { vm.setGuideAssisted(!on) }) { Switch(on, enabled = true) }
     }
 }
@@ -435,7 +435,7 @@ private fun SymmetryOptions(vm: CanvasViewModel, screenWidth: androidx.compose.u
             Box(Modifier.tap { vm.setGuideSymmetry(g.symmetry, !g.rotational) }) { Switch(g.rotational, enabled = true) }
         }
         Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-            MenuLabel("Assisted Drawing", MenuText, Modifier.weight(1f))
+            MenuLabel(t("Assisted Drawing"), MenuText, Modifier.weight(1f))
             Box(Modifier.tap { vm.setGuideAssisted(!g.assisted) }) { Switch(g.assisted, enabled = true) }
         }
     }

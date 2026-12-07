@@ -81,7 +81,7 @@ fun <T : Any> Alert(
     onAction: (T) -> Unit,
     icon: ImageVector? = null,
     destructive: Boolean = true,
-    cancel: String = "Cancel",
+    cancel: String = t("Cancel"),
     extra: String? = null,
     onExtra: (T) -> Unit = {},
     first: ((T) -> Unit)? = null,
@@ -228,7 +228,7 @@ fun ExportProgress(shown: io.github.artcraftandroid.procraft.canvas.CanvasViewMo
 @Composable
 fun ImportProgress(shown: io.github.artcraftandroid.procraft.canvas.CanvasViewModel.ImportShown?, onCancel: () -> Unit) {
     // the title kept as the card goes, as the rest of what it shows is
-    val title = remember { arrayOf("Importing") }
+    val title = remember { arrayOf(t("Importing")) }
     if (shown != null) title[0] = shown.title
     ProgressCard(shown?.let { CardShown(it.progress, it.done, it.name) }, title[0], PcIcons.TabImport, onCancel)
 }
@@ -335,7 +335,7 @@ private fun ProgressCard(shown: CardShown?, title: String, glyph: ImageVector, o
                 }
                 Spacer(Modifier.height(if (onCancel != null) 22.dp else 7.dp))
                 if (onCancel != null) {
-                    AlertButton("Cancel", AlertCancelFill, AlertCancelInk, Modifier.fillMaxWidth()) { if (shown != null && !kept.done) onCancel() }
+                    AlertButton(t("Cancel"), AlertCancelFill, AlertCancelInk, Modifier.fillMaxWidth()) { if (shown != null && !kept.done) onCancel() }
                 }
             }
         }

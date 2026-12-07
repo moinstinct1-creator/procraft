@@ -59,9 +59,9 @@ fun ModelPicture(vm: CanvasViewModel) {
             ToolbarButton(PcIcons.FlipHorizontal, t("Flip Horizontal"), width = PictureButton, iconSize = 50.dp) { vm.flipModelPicture(true) }
             ToolbarButton(PcIcons.FlipVertical, t("Flip Vertical"), width = PictureButton, iconSize = 50.dp) { vm.flipModelPicture(false) }
             ToolbarButton(PcIcons.Rotate45, t("Rotate 45°"), width = PictureButton, iconSize = 44.dp) { vm.turnModelPicture() }
-            ToolbarButton(PcIcons.TransformReset, "Reset", width = PictureButton, iconSize = 44.dp) { vm.resetModelPicture() }
-            ToolbarButton(PcIcons.Cross, "Cancel", width = PictureButton, iconSize = 28.dp) { vm.endModelPicture(keep = false) }
-            ToolbarButton(PcIcons.Tick, "Done", width = PictureButton, iconSize = 28.dp) { vm.endModelPicture(keep = true) }
+            ToolbarButton(PcIcons.TransformReset, t("Reset"), width = PictureButton, iconSize = 44.dp) { vm.resetModelPicture() }
+            ToolbarButton(PcIcons.Cross, t("Cancel"), width = PictureButton, iconSize = 28.dp) { vm.endModelPicture(keep = false) }
+            ToolbarButton(PcIcons.Tick, t("Done"), width = PictureButton, iconSize = 28.dp) { vm.endModelPicture(keep = true) }
         }
     }
 }

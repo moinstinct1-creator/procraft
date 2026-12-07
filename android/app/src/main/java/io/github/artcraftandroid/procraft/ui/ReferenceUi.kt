@@ -250,8 +250,8 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
                 // its buttons at the far end, small: the grip at the other end moves the window
                 Row(Modifier.align(Alignment.CenterEnd).padding(end = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (w.mode == CanvasViewModel.ReferenceMode.IMAGE && w.image != null) {
-                        Text("Clear", color = Pc.Accent, fontSize = 12.sp, modifier = Modifier.clickable { w.clear() }.padding(5.dp))
-                        Text("Import", color = Pc.Accent, fontSize = 12.sp, modifier = Modifier.clickable { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }.padding(5.dp))
+                        Text(t("Clear"), color = Pc.Accent, fontSize = 12.sp, modifier = Modifier.clickable { w.clear() }.padding(5.dp))
+                        Text(t("Import"), color = Pc.Accent, fontSize = 12.sp, modifier = Modifier.clickable { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }.padding(5.dp))
                     }
                     // another window, while a plugin lets more be open
                     if (vm.referenceWindows.size < vm.referenceWindowsAllowed) {
@@ -267,7 +267,7 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
                         Modifier.size(28.dp).clip(CircleShape).background(CloseFill).border(1.dp, CloseEdge, CircleShape).clickable { vm.closeReferenceWindow(w) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(PcIcons.Cross, contentDescription = "Close", tint = CloseInk, modifier = Modifier.size(14.dp))
+                        Icon(PcIcons.Cross, contentDescription = t("Close"), tint = CloseInk, modifier = Modifier.size(14.dp))
                     }
                 }
             }
@@ -281,7 +281,7 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
                     horizontalArrangement = Arrangement.spacedBy(11.dp),
                 ) {
                     // on a model the third is the model itself; no Face without face tracking
-                    val kinds = listOf(CanvasViewModel.ReferenceMode.CANVAS to "Canvas", CanvasViewModel.ReferenceMode.IMAGE to t("Image")) +
+                    val kinds = listOf(CanvasViewModel.ReferenceMode.CANVAS to t("Canvas"), CanvasViewModel.ReferenceMode.IMAGE to t("Image")) +
                         listOfNotNull((CanvasViewModel.ReferenceMode.MODEL to "3D").takeIf { vm.modelOpen && w.index == 0 })
                     for ((mode, label) in kinds) {
                         val on = w.mode == mode

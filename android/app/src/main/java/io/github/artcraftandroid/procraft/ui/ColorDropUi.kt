@@ -228,7 +228,7 @@ fun DropBandUi(vm: CanvasViewModel) {
             }
             if (vm.dropSliding) {
                 Box(Modifier.fillMaxWidth().height(24.dp).background(if (Pc.light) RowLight else RowDark), contentAlignment = Alignment.Center) {
-                    Text("Threshold ${(vm.dropThreshold * 100).roundToInt()}%", color = ink, fontSize = 14.4.sp, maxLines = 1)
+                    Text(t("Threshold %s").format("${(vm.dropThreshold * 100).roundToInt()}%"), color = ink, fontSize = 14.4.sp, maxLines = 1)
                 }
             }
             if (what == DropBand.DRAGGING || what == DropBand.FILLING) {
