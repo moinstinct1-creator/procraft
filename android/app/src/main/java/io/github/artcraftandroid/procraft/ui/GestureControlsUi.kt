@@ -238,6 +238,8 @@ fun GestureControls(vm: CanvasViewModel) {
         onCancel = { resetting = false },
         onAction = {
             settings.resetAll()
+            // the three fingers' target goes back to what the app ships too
+            vm.changeThreeDragTarget(ThreeDragTarget.OPACITY)
             resetting = false
         },
     )

@@ -2493,13 +2493,11 @@ impl CanvasSession {
             }
         }
         // the finger held to tighten the pen's work lets go as it lifts, or as the pen's touch ends
-        if t.constraint.is_some_and(|c| c.id == id) {
+        let was_held = t.constraint.is_some_and(|c| c.engaged);
+        if t.constraint.is_some_and(|c| c.id == id) || (t.constraint.is_some() && t.pen_pointer.is_none()) {
             t.constraint = None;
         }
-        if t.constraint.is_some() && t.pen_pointer.is_none() {
-            t.constraint = None;
-        }
-        if t.constraint.is_none() {
+        if was_held && t.constraint.is_none() {
             drop(t);
             let mut st = self.shared.lock();
             if st.constraint_hold {
