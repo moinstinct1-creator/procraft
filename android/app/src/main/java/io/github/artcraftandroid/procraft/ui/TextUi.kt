@@ -584,7 +584,7 @@ private fun AttributesCard(vm: CanvasViewModel, info: TextInfo, modifier: Modifi
             }
             Row(Modifier.padding(top = if (wide) 4.dp else 0.dp).clickable { vm.changeText { it.copy(allCaps = !it.allCaps) } }, verticalAlignment = Alignment.CenterVertically) {
                 // two serif capitals all but touching
-                Text(t("TT"), color = SheetInk, fontSize = 26.5.sp, fontFamily = FontFamily.Serif, letterSpacing = tracking(-0.5).sp, modifier = Modifier.padding(start = 10.dp).width(50.5.dp))
+                Text(t("TT"), color = SheetInk, fontSize = 26.5.sp, fontFamily = FontFamily.Serif, letterSpacing = tracking(-0.5f).sp, modifier = Modifier.padding(start = 10.dp).width(50.5.dp))
                 if (wide) Spacer(Modifier.weight(1f))
                 Switch(info.allCaps, enabled = true)
             }

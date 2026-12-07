@@ -411,7 +411,7 @@ internal fun Segment(icon: ImageVector, label: String, selected: Boolean, iconSi
             Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.requiredSize(iconSize))
         }
         Spacer(Modifier.width(2.dp))
-        Text(label, color = tint, fontSize = 13.sp, letterSpacing = tracking(-0.025).em, maxLines = 1, softWrap = false)
+        Text(label, color = tint, fontSize = 13.sp, letterSpacing = tracking(-0.025f).em, maxLines = 1, softWrap = false)
     }
 }
 
@@ -527,7 +527,7 @@ private fun Modifier.layoutAbove(left: Dp, bottom: Dp): Modifier = layout { meas
 @Composable
 internal fun MenuTitle(text: String) {
     Box(Modifier.fillMaxWidth().height(40.dp).padding(start = 12.dp), contentAlignment = Alignment.CenterStart) {
-        Text(text, color = MenuText, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = tracking(-0.015).em, maxLines = 1)
+        Text(text, color = MenuText, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = tracking(-0.015f).em, maxLines = 1)
     }
 }
 
