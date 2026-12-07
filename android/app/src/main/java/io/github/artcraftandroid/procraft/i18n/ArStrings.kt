@@ -1540,6 +1540,7 @@ internal object ArStrings {
         into["Threshold %s"] = "العتبة %s"
         into["Selection %s"] = "تحديد %s"
         into["Selection Threshold %s"] = "عتبة التحديد %s"
+        into["Version %s Build %s"] = "الإصدار %s، البناء %s"
         into["%d frames of the time-lapse can't be read on this device: the one before each shows in its place."] = "تعذّرت قراءة %d إطارًا من التصوير المتتابع على هذا الجهاز: يظهر مكان كل إطار الإطار الذي قبله."
         into["This brush couldn't be shared."] = "تعذّرت مشاركة هذه الفرشاة."
         into["This picture couldn't be used."] = "تعذّر استخدام هذه الصورة."

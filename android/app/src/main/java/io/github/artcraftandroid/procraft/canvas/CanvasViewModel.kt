@@ -7977,7 +7977,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The artwork's name, or the name an unnamed one shows. */
-    fun artworkTitle(): String = session?.name()?.trim()?.takeIf { it.isNotEmpty() } ?: "Untitled Artwork"
+    fun artworkTitle(): String = session?.name()?.trim()?.takeIf { it.isNotEmpty() } ?: t("Untitled Artwork")
 
     /** One animation export at a time: they write the same file. */
     private val animationExports = Mutex()

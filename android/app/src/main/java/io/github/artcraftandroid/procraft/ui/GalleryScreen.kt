@@ -2,6 +2,7 @@ package io.github.artcraftandroid.procraft.ui
 
 import androidx.compose.animation.togetherWith
 import io.github.artcraftandroid.procraft.i18n.ArPhrases
+import io.github.artcraftandroid.procraft.i18n.Lang
 import io.github.artcraftandroid.procraft.i18n.t
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -2027,10 +2028,10 @@ private fun Chip(text: String, modifier: Modifier = Modifier) {
 private fun AboutApp(onRecover: () -> Unit, onShareLog: () -> Unit, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     val context = androidx.compose.ui.platform.LocalContext.current
-    val version = remember {
+    val version = remember(Lang.arabic) {
         runCatching {
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
-            "Version ${info.versionName} Build ${androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info)}"
+            t("Version %s Build %s").format(info.versionName, androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info))
         }.getOrDefault("")
     }
     Box(Modifier.fillMaxSize().background(AboutVeil).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } }) {
