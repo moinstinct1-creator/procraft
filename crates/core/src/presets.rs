@@ -144,15 +144,28 @@ pub fn profile_chip(profile: String) -> String {
 pub fn standard_presets() -> Vec<CanvasPreset> {
     let comic = cmyk_profiles().into_iter().next().unwrap_or_else(|| SRGB.to_owned());
     vec![
-        CanvasPreset::new("Square", "px", (2048.0, 2048.0), 132.0, SRGB),
+        CanvasPreset::new("Square", "px", (4096.0, 4096.0), 132.0, SRGB),
+        // 4K is named for its width, and 4096 is the most a canvas side takes on any device: it
+        // stays where it was
         CanvasPreset::new("4K", "px", (4096.0, 1714.0), 132.0, SRGB),
-        CanvasPreset::new("A4", "mm", (210.0, 297.0), 300.0, SRGB),
-        CanvasPreset::new("4 \u{d7} 6 Photo", "in", (6.0, 4.0), 300.0, SRGB),
-        CanvasPreset::new("Paper", "in", (11.0, 8.5), 300.0, SRGB),
+        CanvasPreset::new("A4", "mm", (210.0, 297.0), 350.0, SRGB),
+        CanvasPreset::new("4 \u{d7} 6 Photo", "in", (6.0, 4.0), 600.0, SRGB),
+        CanvasPreset::new("Paper", "in", (11.0, 8.5), 350.0, SRGB),
         // printed: CMYK
-        CanvasPreset::new("Comic", "in", (6.0, 9.5), 400.0, &comic),
+        CanvasPreset::new("Comic", "in", (6.0, 9.5), 425.0, &comic),
     ]
 }
+
+/// The standard presets as they were before their pixels went up, in the list's own order: a
+/// list saved back then holds these untouched, and is brought to the new pixels.
+const BEFORE_PIXELS: [(&str, (f32, f32), f32); 6] = [
+    ("px", (2048.0, 2048.0), 132.0),
+    ("px", (4096.0, 1714.0), 132.0),
+    ("mm", (210.0, 297.0), 300.0),
+    ("in", (6.0, 4.0), 300.0),
+    ("in", (11.0, 8.5), 300.0),
+    ("in", (6.0, 9.5), 400.0),
+];
 
 /// The presets kept as `saved` (a JSON array), or the standard ones if none were (or they can't
 /// be read).
@@ -160,7 +173,23 @@ pub fn standard_presets() -> Vec<CanvasPreset> {
 pub fn presets_from_json(saved: Option<String>) -> Vec<CanvasPreset> {
     let read = saved.and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok());
     match read.as_ref().and_then(serde_json::Value::as_array) {
-        Some(list) => list.iter().map(CanvasPreset::from_json).collect(),
+        Some(list) => {
+            let standard = standard_presets();
+            list.iter()
+                .enumerate()
+                .map(|(i, j)| {
+                    let mut p = CanvasPreset::from_json(j);
+                    if let (Some((unit, size, dpi)), Some(new)) = (BEFORE_PIXELS.get(i), standard.get(i)) {
+                        if p.unit == *unit && p.dpi == *dpi && (p.size_width, p.size_height) == *size {
+                            p.size_width = new.size_width;
+                            p.size_height = new.size_height;
+                            p.dpi = new.dpi;
+                        }
+                    }
+                    p
+                })
+                .collect()
+        }
         None => standard_presets(),
     }
 }
@@ -176,16 +205,39 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_list_saved_before_the_pixels_went_up_keeps_the_new_pixels() {
+        let old = presets_json(vec![
+            CanvasPreset::new("Square", "px", (2048.0, 2048.0), 132.0, SRGB),
+            CanvasPreset::new("4K", "px", (4096.0, 1714.0), 132.0, SRGB),
+            CanvasPreset::new("A4", "mm", (210.0, 297.0), 300.0, SRGB),
+            CanvasPreset::new("4 \u{d7} 6 Photo", "in", (6.0, 4.0), 300.0, SRGB),
+            CanvasPreset::new("Paper", "in", (11.0, 8.5), 300.0, SRGB),
+            CanvasPreset::new("Comic", "in", (6.0, 9.5), 400.0, SRGB),
+            // one he made himself: kept as it is
+            CanvasPreset::new("Mine", "px", (1000.0, 800.0), 72.0, SRGB),
+        ]);
+        let read = presets_from_json(Some(old));
+        let px = |i: usize| (preset_width(read[i].clone()), preset_height(read[i].clone()));
+        assert_eq!(px(0), (4096, 4096));
+        assert_eq!(px(1), (4096, 1714));
+        assert_eq!(px(2), (2894, 4093));
+        assert_eq!(px(3), (3600, 2400));
+        assert_eq!(px(4), (3850, 2975));
+        assert_eq!(px(5), (2550, 4038));
+        assert_eq!(px(6), (1000, 800));
+    }
+
+    #[test]
     fn sizes_come_out_in_pixels_and_as_the_list_shows_them() {
         let list = standard_presets();
         let a4 = list.iter().find(|p| p.name == "A4").unwrap();
-        assert_eq!((preset_width(a4.clone()), preset_height(a4.clone())), (2480, 3508));
+        assert_eq!((preset_width(a4.clone()), preset_height(a4.clone())), (2894, 4093));
         assert_eq!(preset_label(a4.clone()), "210 \u{d7} 297mm");
         let paper = list.iter().find(|p| p.name == "Paper").unwrap();
         assert_eq!(preset_label(paper.clone()), "11\u{2033} \u{d7} 8.5\u{2033}");
-        assert_eq!((preset_width(paper.clone()), preset_height(paper.clone())), (3300, 2550));
+        assert_eq!((preset_width(paper.clone()), preset_height(paper.clone())), (3850, 2975));
         let square = list.first().unwrap();
-        assert_eq!(preset_label(square.clone()), "2048 \u{d7} 2048px");
+        assert_eq!(preset_label(square.clone()), "4096 \u{d7} 4096px");
         assert_eq!(profile_chip(list.last().unwrap().profile.clone()), "CMYK");
         assert_eq!(profile_chip(P3.into()), "P3");
         assert_eq!(profile_chip(SRGB.into()), "sRGB");
