@@ -447,17 +447,20 @@ fun SideBar(
             val top = if (which == CanvasViewModel.SliderPanel.SIZE) SizeTrackTop else opacityTop
             SliderPanel(vm, which, Modifier.offset(x(SliderLeft + Pc.SliderWidth + SliderPanelGap, SliderPanelSide), top - SliderPanelRise))
         }
-        SideButton(PcIcons.Undo, t("Undo"), vm.canUndo, Modifier.offset(x(5.dp, 40.dp), if (sliders) 430.5.dp - shorter * 2 else 47.dp)) { vm.undo() }
+        // held, Undo clears the current layer instead (one undo step, so a stray hold comes back)
+        SideButton(PcIcons.Undo, t("Undo"), vm.canUndo, Modifier.offset(x(5.dp, 40.dp), if (sliders) 430.5.dp - shorter * 2 else 47.dp), onHold = { vm.clearCurrentLayer() }) { vm.undo() }
         SideButton(PcIcons.Redo, t("Redo"), vm.canRedo, Modifier.offset(x(5.dp, 40.dp), if (sliders) 472.5.dp - shorter * 2 else 88.dp)) { vm.redo() }
     }
 }
 
 @Composable
-private fun SideButton(icon: ImageVector, label: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun SideButton(icon: ImageVector, label: String, enabled: Boolean, modifier: Modifier, onHold: (() -> Unit)? = null, onClick: () -> Unit) {
     // turning on or off (a stroke kept, the last step undone) fades over 0.15 s either way, linear,
     // as measured: the lit glyph over the unlit one
     val lit = androidx.compose.animation.core.animateFloatAsState(if (enabled) 1f else 0f, Motion.highlightOff(), label = "enabled").value
-    Box(modifier.size(40.dp, 41.dp).tap(enabled, onClick), contentAlignment = Alignment.Center) {
+    // a hold is its own action, so a hold is never also the tap, and a tap never waits for the hold
+    val touch = onHold?.let { hold -> Modifier.tapOrHold({ if (enabled) onClick() }, hold) } ?: Modifier.tap(enabled, onClick)
+    Box(modifier.size(40.dp, 41.dp).then(touch), contentAlignment = Alignment.Center) {
         // a 50 frame shown 36 across
         if (lit < 1f) Icon(icon, contentDescription = label.takeIf { lit <= 0f }, tint = Pc.SideGlyphDisabled, modifier = Modifier.requiredSize(36.dp))
         if (lit > 0f) Icon(icon, contentDescription = label, tint = Pc.SideGlyph.copy(alpha = Pc.SideGlyph.alpha * lit), modifier = Modifier.requiredSize(36.dp))

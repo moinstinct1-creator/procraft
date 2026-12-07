@@ -3,6 +3,7 @@ package io.github.artcraftandroid.procraft.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -95,7 +96,8 @@ fun BoxScope.TouchCompanion(vm: CanvasViewModel) {
                 Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CompanionButton(Modifier.weight(1f), PcIcons.Undo, "Undo", false, 30.dp) { vm.undo() }
+                // held, Undo clears the current layer instead
+                CompanionButton(Modifier.weight(1f), PcIcons.Undo, t("Undo"), false, 30.dp, onHold = { vm.clearCurrentLayer() }) { vm.undo() }
                 Spacer(Modifier.width(CompanionButtonGap))
                 CompanionButton(Modifier.weight(1f), PcIcons.Redo, "Redo", false, 30.dp) { vm.redo() }
                 Spacer(Modifier.width(CompanionButtonGap))
@@ -123,9 +125,13 @@ fun BoxScope.TouchCompanion(vm: CanvasViewModel) {
 
 /** A button of the bar: its icon (blue while its mode is on) over its name. */
 @Composable
-private fun CompanionButton(modifier: Modifier, icon: ImageVector, label: String, on: Boolean, iconSize: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+private fun CompanionButton(modifier: Modifier, icon: ImageVector, label: String, on: Boolean, iconSize: androidx.compose.ui.unit.Dp, onHold: (() -> Unit)? = null, onClick: () -> Unit) {
+    // a hold is its own action, so a hold is never also the tap, and a tap never waits for the hold
+    val touch = onHold?.let { hold ->
+        Modifier.pointerInput(hold) { detectTapGestures(onLongPress = { hold() }, onTap = { onClick() }) }
+    } ?: Modifier.clickable(onClick = onClick)
     Column(
-        modifier.height(50.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick),
+        modifier.height(50.dp).clip(RoundedCornerShape(10.dp)).then(touch),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.height(30.dp), contentAlignment = Alignment.Center) {
