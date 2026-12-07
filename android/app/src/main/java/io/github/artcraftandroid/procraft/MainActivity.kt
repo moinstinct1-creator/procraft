@@ -26,6 +26,7 @@ import io.github.artcraftandroid.procraft.canvas.maybePenKeys
 import io.github.artcraftandroid.procraft.canvas.penKeyButton
 import io.github.artcraftandroid.procraft.canvas.pointerKindOf
 import io.github.artcraftandroid.procraft.i18n.Lang
+import io.github.artcraftandroid.procraft.i18n.t
 import kotlinx.coroutines.launch
 import io.github.artcraftandroid.procraft.ui.AppRoot
 
@@ -280,10 +281,10 @@ class MainActivity : ComponentActivity() {
             val items = group.rows.flatMap { row ->
                 row.combos.mapNotNull { c ->
                     val (code, modifiers) = systemShortcutKeys(c.key, c.command, c.shift, c.alt) ?: return@mapNotNull null
-                    android.view.KeyboardShortcutInfo(row.does, code, modifiers)
+                    android.view.KeyboardShortcutInfo(t(row.does), code, modifiers)
                 }
             }
-            if (items.isNotEmpty()) data.add(android.view.KeyboardShortcutGroup(group.heading, items))
+            if (items.isNotEmpty()) data.add(android.view.KeyboardShortcutGroup(t(group.heading), items))
         }
     }
 
