@@ -1403,7 +1403,8 @@ impl CanvasSession {
                 _ if t.pen_pointer.is_some() => {
                     t.palms.push(id);
                     // kept still, it may yet be a finger held on purpose: it waits to see
-                    t.constraint = Some(Constraint { id, at: (first.x, first.y), since: first.time_ms, engaged: false });
+                    t.constraint =
+                        Some(Constraint { id, at: (first.x, first.y), since: first.time_ms, engaged: false });
                 }
                 None => t.palm_wait = Some((id, kind, samples)),
                 Some((other, other_kind, other_samples)) => {
