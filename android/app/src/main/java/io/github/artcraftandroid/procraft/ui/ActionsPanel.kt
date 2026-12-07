@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -762,7 +763,7 @@ private fun PluginsPage(vm: CanvasViewModel, onBack: () -> Unit) {
             val density = androidx.compose.ui.platform.LocalDensity.current
             val at = dragAt - grab - listBounds.topLeft
             Box(
-                Modifier.offset { androidx.compose.ui.unit.IntOffset(at.x.roundToInt(), at.y.roundToInt()) }
+                Modifier.absoluteOffset { androidx.compose.ui.unit.IntOffset(at.x.roundToInt(), at.y.roundToInt()) }
                     .size(with(density) { width.toDp() }, with(density) { (headHeights[id] ?: 0).toDp() })
                     .clip(RoundedCornerShape(22.dp)).background(Pc.RowSelected.copy(alpha = 0.9f)),
             ) {

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -225,7 +226,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                                     left,
                                     at.vertical,
                                     barWidth,
-                                    Modifier.offset { androidx.compose.ui.unit.IntOffset((at.x * rootDensity).roundToInt(), (at.y * rootDensity).roundToInt()) }
+                                    Modifier.absoluteOffset { androidx.compose.ui.unit.IntOffset((at.x * rootDensity).roundToInt(), (at.y * rootDensity).roundToInt()) }
                                         .collapseSlid(vm.barCollapsePlace(bar), slide, rootDensity)
                                         .then(rememberFrost(Pc.BarHeight / 2, pastEdges(edges, Pc.BarHeight / 2, BarGlass()))).then(fade),
                                     edges,
@@ -281,11 +282,12 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                         (vm.adjustment == null || vm.adjustPencil),
                     if (sideMoved != null) {
                         // moved by Edit layout: where it was left
-                        Modifier.align(Alignment.TopStart).offset {
+                        Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).absoluteOffset {
                             androidx.compose.ui.unit.IntOffset((sideMoved.x * density).roundToInt(), (sideMoved.y * density).roundToInt())
                         }
                     } else {
-                        Modifier.align(if (vm.rightHanded) Alignment.TopEnd else Alignment.TopStart).offset {
+                        // (the side it stands on is the one Right-hand interface names, whichever way the interface runs)
+                        Modifier.align(if (vm.rightHanded) androidx.compose.ui.AbsoluteAlignment.TopRight else androidx.compose.ui.AbsoluteAlignment.TopLeft).absoluteOffset {
                             val k = side * density
                             val outward = if (vm.rightHanded) -1f else 1f
                             // (stretched, what is on it moves out with its far side; its glass reaches back to the edge)
@@ -463,7 +465,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                     ArrowSide.RIGHT -> androidx.compose.ui.graphics.TransformOrigin(1f, 0.2f)
                     else -> androidx.compose.ui.graphics.TransformOrigin(arrowShown / grown, 0f)
                 }
-                val at = Modifier.offset { androidx.compose.ui.unit.IntOffset(left, top) }.then(above).widthIn(max = shownWidth).graphicsLayer {
+                val at = Modifier.absoluteOffset { androidx.compose.ui.unit.IntOffset(left, top) }.then(above).widthIn(max = shownWidth).graphicsLayer {
                     this.alpha = seen
                     scaleX = scale
                     scaleY = scale
@@ -505,7 +507,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                 if (tearing != null && vm.mayFloat(tearing) && hangSide == ArrowSide.TOP && vm.panel != Panel.NONE) {
                     val grabX = with(density) { (panelLeft + shownWidth / 2 - 50.dp).roundToPx() }
                     val grabY = with(density) { (panelTop + Pc.ArrowHeight * k).roundToPx() }
-                    PieceGrabber(vm, tearing, Modifier.offset { androidx.compose.ui.unit.IntOffset(grabX, grabY) }, density.density)
+                    PieceGrabber(vm, tearing, Modifier.absoluteOffset { androidx.compose.ui.unit.IntOffset(grabX, grabY) }, density.density)
                 }
             }
             // (its popover goes with the Transform toolbar, floating or not)

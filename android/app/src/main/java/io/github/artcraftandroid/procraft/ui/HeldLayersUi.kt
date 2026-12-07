@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -91,7 +92,7 @@ internal fun HoldingLayers(vm: CanvasViewModel, content: @Composable BoxScope.()
 /** The row held, its corner at [corner]: blue as the current row, its thumbnail and name, a count if it holds several, and a green plus where letting go would land it. */
 @Composable
 private fun HeldRow(held: CanvasViewModel.HeldLayers, lands: Boolean, corner: Offset) {
-    Box(Modifier.offset { IntOffset(corner.x.roundToInt(), corner.y.roundToInt()) }.size(HeldWidth, HeldHeight)) {
+    Box(Modifier.absoluteOffset { IntOffset(corner.x.roundToInt(), corner.y.roundToInt()) }.size(HeldWidth, HeldHeight)) {
         Row(
             Modifier.fillMaxSize().shadow(12.dp, RoundedCornerShape(HeldCorner)).clip(RoundedCornerShape(HeldCorner))
                 .background(Pc.RowSelected).graphicsLayer { alpha = 0.95f },

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -334,8 +335,6 @@ fun SideBar(
     // shorter tracks bring what is under each up with them
     val shorter = Pc.SliderHeight - trackHeight
     val opacityTop = OpacityTrackTop - shorter
-    // (put away, the bar slides out whole rather than shrinking to its buttons on the way)
-    val sliders = vm.brushSlidersShown || shown < 1f
     // its glass slides out with it as the interface hides, its screen side's corners off the screen
     val aside = with(androidx.compose.ui.platform.LocalDensity.current) { Pc.SideBarWidth.toPx() } * (1f - shown) * if (right) 1f else -1f
     val moved = Offset(aside, 0f)
@@ -350,7 +349,7 @@ fun SideBar(
     val track = BarGlass(shown, moved, window = true).takeIf { Pc.sliderLook.frosted != true }
     Box(
         // (its glass where it is drawn: laid down, across, not standing where it was laid out)
-        turn.then(rememberFrost(Pc.SideBarCorner, body)).then(modifier).size(Pc.SideBarWidth, if (sliders) Pc.SideBarHeight - shorter * 2 else 135.dp)
+        turn.then(rememberFrost(Pc.SideBarCorner, body)).then(modifier).size(Pc.SideBarWidth, Pc.SideBarHeight - shorter * 2)
             // a touch on it keeps a slider's panel up
             .onGloballyPositioned { vm.sideBarOnWindow = it.boundsInWindow() }
             .drawBehind {
@@ -358,7 +357,7 @@ fun SideBar(
                 val r = Pc.SideBarCorner.toPx()
                 val track = Size(Pc.SliderWidth.toPx(), trackHeight.toPx())
                 val trackR = CornerRadius(Pc.SliderCorner.toPx())
-                val windows = (if (sliders) listOf(SizeTrackTop, opacityTop) else emptyList()).map { top ->
+                val windows = listOf(SizeTrackTop, opacityTop).map { top ->
                     val o = Offset(x(SliderLeft, Pc.SliderWidth).toPx(), top.toPx())
                     RoundRect(o.x, o.y, o.x + track.width, o.y + track.height, trackR)
                 }
@@ -390,81 +389,13 @@ fun SideBar(
                 drawPath(ring, Pc.SliderEdge)
             },
     ) {
-        if (sliders) BrushSlider(vm.size, vm::changeSize, Modifier.offset(x(SliderLeft, Pc.SliderWidth), SizeTrackTop).then(track?.let { rememberFrost(Pc.SliderCorner, it) } ?: Modifier), panel(vm, CanvasViewModel.SliderPanel.SIZE), vm.sizeNotches, trackHeight)
-        // the modify button: the next touch on the canvas picks a colour
-        // (where it is on the window as a touch goes on: the bar may move under the finger)
-        val placed = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
-        Box(
-            Modifier.offset(x(5.dp, 40.dp), if (sliders) 191.dp - shorter else 6.dp).size(40.dp, 41.dp).onPlaced { placed[0] = it }.pointerInput(Unit) {
-                // held, it changes what a canvas touch does; tapped, it does what Tap □ is set to;
-                // dragged out from the bar's edge and then up or down, it moves the bar
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    down.consume()
-                    // the window's pixels as the bar's points
-                    fun onWindow(p: Offset): Offset = (placed[0]?.takeIf { it.isAttached }?.localToWindow(p) ?: p) / density
-                    val first = onWindow(down.position)
-                    val touch = vm.modifyTouch(down.id.value, first.x, first.y, down.uptimeMillis)
-                    var lifted = false
-                    try {
-                        while (!lifted) {
-                            val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: continue
-                            if (!c.pressed) {
-                                // a cancelled touch ends already consumed; a lift doesn't
-                                touch.lifted(c.id.value, cancelled = c.isConsumed)
-                                c.consume()
-                                lifted = true
-                            } else {
-                                val on = c.position.x in 0f..size.width.toFloat() && c.position.y in 0f..size.height.toFloat()
-                                val at = onWindow(c.position)
-                                touch.moved(c.id.value, at.x, at.y, c.uptimeMillis, onButton = on)
-                                c.consume()
-                            }
-                        }
-                    } finally {
-                        // the bar put away mid-touch: let go of it all the same
-                        if (!lifted) touch.lifted(down.id.value, cancelled = true)
-                    }
-                }
-            },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                Modifier.size(Pc.ModifySize).drawBehind {
-                    val w = Pc.ModifyStroke.toPx()
-                    drawRoundRect(
-                        if (vm.pickNext) Pc.Accent else Pc.SideGlyph,
-                        topLeft = Offset(w / 2f, w / 2f),
-                        size = Size(size.width - w, size.height - w),
-                        cornerRadius = CornerRadius(Pc.ModifyCorner.toPx() - w / 2f),
-                        style = Stroke(w),
-                    )
-                },
-            )
-        }
-        if (sliders) BrushSlider(vm.opacity, vm::changeOpacity, Modifier.offset(x(SliderLeft, Pc.SliderWidth), opacityTop).then(track?.let { rememberFrost(Pc.SliderCorner, it) } ?: Modifier), panel(vm, CanvasViewModel.SliderPanel.OPACITY), vm.opacityNotches, trackHeight)
+        BrushSlider(vm.size, vm::changeSize, Modifier.absoluteOffset(x(SliderLeft, Pc.SliderWidth), SizeTrackTop).then(track?.let { rememberFrost(Pc.SliderCorner, it) } ?: Modifier), panel(vm, CanvasViewModel.SliderPanel.SIZE), vm.sizeNotches, trackHeight)
+        BrushSlider(vm.opacity, vm::changeOpacity, Modifier.absoluteOffset(x(SliderLeft, Pc.SliderWidth), opacityTop).then(track?.let { rememberFrost(Pc.SliderCorner, it) } ?: Modifier), panel(vm, CanvasViewModel.SliderPanel.OPACITY), vm.opacityNotches, trackHeight)
         // beside the slider it belongs to, a little above it, outside the bar
         vm.sliderPanel?.let { which ->
             val top = if (which == CanvasViewModel.SliderPanel.SIZE) SizeTrackTop else opacityTop
-            SliderPanel(vm, which, Modifier.offset(x(SliderLeft + Pc.SliderWidth + SliderPanelGap, SliderPanelSide), top - SliderPanelRise))
+            SliderPanel(vm, which, Modifier.absoluteOffset(x(SliderLeft + Pc.SliderWidth + SliderPanelGap, SliderPanelSide), top - SliderPanelRise))
         }
-        // held, Undo clears the current layer instead (one undo step, so a stray hold comes back)
-        SideButton(PcIcons.Undo, t("Undo"), vm.canUndo, Modifier.offset(x(5.dp, 40.dp), if (sliders) 430.5.dp - shorter * 2 else 47.dp), onHold = { vm.clearCurrentLayer() }) { vm.undo() }
-        SideButton(PcIcons.Redo, t("Redo"), vm.canRedo, Modifier.offset(x(5.dp, 40.dp), if (sliders) 472.5.dp - shorter * 2 else 88.dp)) { vm.redo() }
-    }
-}
-
-@Composable
-private fun SideButton(icon: ImageVector, label: String, enabled: Boolean, modifier: Modifier, onHold: (() -> Unit)? = null, onClick: () -> Unit) {
-    // turning on or off (a stroke kept, the last step undone) fades over 0.15 s either way, linear,
-    // as measured: the lit glyph over the unlit one
-    val lit = androidx.compose.animation.core.animateFloatAsState(if (enabled) 1f else 0f, Motion.highlightOff(), label = "enabled").value
-    // a hold is its own action, so a hold is never also the tap, and a tap never waits for the hold
-    val touch = onHold?.let { hold -> Modifier.tapOrHold({ if (enabled) onClick() }, hold) } ?: Modifier.tap(enabled, onClick)
-    Box(modifier.size(40.dp, 41.dp).then(touch), contentAlignment = Alignment.Center) {
-        // a 50 frame shown 36 across
-        if (lit < 1f) Icon(icon, contentDescription = label.takeIf { lit <= 0f }, tint = Pc.SideGlyphDisabled, modifier = Modifier.requiredSize(36.dp))
-        if (lit > 0f) Icon(icon, contentDescription = label, tint = Pc.SideGlyph.copy(alpha = Pc.SideGlyph.alpha * lit), modifier = Modifier.requiredSize(36.dp))
     }
 }
 

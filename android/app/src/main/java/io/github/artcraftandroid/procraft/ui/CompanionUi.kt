@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -74,7 +75,7 @@ fun BoxScope.TouchCompanion(vm: CanvasViewModel) {
             mutableStateOf(Offset(((sw - w) / 2f).coerceAtLeast(0f), sh * COMPANION_START_Y - h / 2f))
         }
         Column(
-            Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }.size(width, CompanionHeight)
+            Modifier.absoluteOffset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }.size(width, CompanionHeight)
                 .shadow(16.dp, RoundedCornerShape(30.dp)).clip(RoundedCornerShape(30.dp)).background(CompanionFill),
         ) {
             // the grab line, and the strip it sits in, drags the bar about, kept on the screen

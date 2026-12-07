@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
@@ -131,7 +132,7 @@ fun BoxScope.QuickMenu(vm: CanvasViewModel) {
         // kept on the screen (in a window too small for the ring, in its middle)
         val c = with(density) { ringCentre(at.x.toDp(), at.y.toDp(), maxWidth, maxHeight) }
         Box(
-            Modifier.offset(x = c.first - RingButtonWidth / 2, y = c.second - RingButtonHeight / 2).size(RingButtonWidth, RingButtonHeight)
+            Modifier.absoluteOffset(x = c.first - RingButtonWidth / 2, y = c.second - RingButtonHeight / 2).size(RingButtonWidth, RingButtonHeight)
                 .graphicsLayer { alpha = shown.coerceIn(0f, 1f) }.clip(CircleShape).background(TitleFill)
                 // tapped, it lists the menus
                 .pointerInput(Unit) {
@@ -155,7 +156,7 @@ fun BoxScope.QuickMenu(vm: CanvasViewModel) {
             val x = c.first + dx.dp * shown - RingButtonWidth / 2
             val y = c.second + dy.dp * shown - RingButtonHeight / 2
             Box(
-                Modifier.offset(x = x, y = y).size(RingButtonWidth, RingButtonHeight).graphicsLayer { alpha = shown.coerceIn(0f, 1f) }.clip(CircleShape)
+                Modifier.absoluteOffset(x = x, y = y).size(RingButtonWidth, RingButtonHeight).graphicsLayer { alpha = shown.coerceIn(0f, 1f) }.clip(CircleShape)
                     .background(ButtonFill).border(1.dp, ButtonEdge, CircleShape)
                     .combinedClickable(
                         onClick = {
@@ -280,7 +281,7 @@ private fun MenusPopover(
         drawPath(path, PickerFill)
     }
     Box(
-        Modifier.offset(x = px, y = py).size(PickerWidth, MenusHeight).shadow(24.dp, RoundedCornerShape(PickerCorner))
+        Modifier.absoluteOffset(x = px, y = py).size(PickerWidth, MenusHeight).shadow(24.dp, RoundedCornerShape(PickerCorner))
             .clip(RoundedCornerShape(PickerCorner)).background(PickerFill).pointerInput(Unit) { detectTapGestures { } },
     ) {
         Text(
@@ -468,7 +469,7 @@ private fun ActionPicker(
         PickerPage.BRUSHES -> brush?.takeIf { it.set.toInt() == set }?.index?.toInt() ?: 0
     }
     Column(
-        Modifier.offset(x = left, y = top).size(PickerWidth, PickerHeight).shadow(24.dp, RoundedCornerShape(PickerCorner))
+        Modifier.absoluteOffset(x = left, y = top).size(PickerWidth, PickerHeight).shadow(24.dp, RoundedCornerShape(PickerCorner))
             .clip(RoundedCornerShape(PickerCorner)).background(PickerFill).pointerInput(Unit) { detectTapGestures { } },
     ) {
         // the title; in a list of its own a way back
@@ -551,7 +552,7 @@ fun BoxScope.LayerChoice(vm: CanvasViewModel) {
         val x = with(density) { at.x.toDp() }.within(8.dp, maxWidth - 208.dp)
         val y = with(density) { at.y.toDp() + 24.dp }.within(8.dp, maxHeight - tall - 8.dp)
         androidx.compose.foundation.layout.Column(
-            Modifier.offset(x = x, y = y).size(200.dp, tall).clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+            Modifier.absoluteOffset(x = x, y = y).size(200.dp, tall).clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
                 .background(Pc.PopoverFill).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
         ) {
             for (id in ids) {

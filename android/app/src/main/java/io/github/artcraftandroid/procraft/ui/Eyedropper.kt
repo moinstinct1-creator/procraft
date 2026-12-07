@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
@@ -56,7 +57,7 @@ fun Loupe(pick: PickState, current: Color, modifier: Modifier) {
     val density = LocalDensity.current
     val side = with(density) { (LoupeOuter * 2 + 12.dp).roundToPx() }
     val middle = loupeMiddle(pick, density.density)
-    Canvas(modifier.offset { IntOffset(middle.x - side / 2, middle.y - side / 2) }.size(with(density) { side.toDp() })) {
+    Canvas(modifier.absoluteOffset { IntOffset(middle.x - side / 2, middle.y - side / 2) }.size(with(density) { side.toDp() })) {
         val c = center
         val outer = LoupeOuter.toPx()
         val inner = LoupeInner.toPx()

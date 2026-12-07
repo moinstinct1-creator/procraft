@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -589,7 +590,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
         val newArrow = maxWidth - 49.dp - newLeft
         MenuPresence(newCanvas, androidx.compose.ui.graphics.TransformOrigin(newArrow / NewCanvasWidth, 0f)) { look ->
             NewCanvasPanel(
-                Modifier.offset(x = newLeft, y = 56.5.dp).then(look), arrowX = newArrow, presets = vm.canvasPresets,
+                Modifier.absoluteOffset(x = newLeft, y = 56.5.dp).then(look), arrowX = newArrow, presets = vm.canvasPresets,
                 // Custom Canvas opens over the list, which is still there when it closes
                 onCustom = { vm.openCustomCanvas() },
                 onEdit = { vm.openCustomCanvas(it) },
@@ -658,7 +659,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
                     }
                 }
             }
-            MoreOptions(Modifier.offset(x = place.left, y = 60.dp).then(look), place.arrowX, rows)
+            MoreOptions(Modifier.absoluteOffset(x = place.left, y = 60.dp).then(look), place.arrowX, rows)
         }
         // Share's formats: beside a swiped artwork's Share, or under Select's
         var shown by remember { mutableStateOf<GalleryShare?>(null) }
@@ -669,7 +670,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
             val from = share.from?.let { r -> androidx.compose.ui.geometry.Rect(r.left / density, r.top / density, r.right / density, r.bottom / density) }
             val place = formatsPlace(from, maxWidth, maxHeight, shareCentre)
             MenuPresence(sharing != null, place.origin) { look ->
-                ImageFormats(Modifier.offset(x = place.left, y = place.top).then(look), place.side, place.arrowAt) { format ->
+                ImageFormats(Modifier.absoluteOffset(x = place.left, y = place.top).then(look), place.side, place.arrowAt) { format ->
                     sharing = null
                     swiped = null
                     val animated = CanvasViewModel.Animated.entries.firstOrNull { it.title == format }
@@ -1592,7 +1593,7 @@ private fun PinchOpeningOverlay(o: PinchOpening, version: Int, done: (Boolean) -
         val near = ((rect.width - from.width) / (full.width - from.width).coerceAtLeast(1f)).coerceIn(0f, 1f)
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = near }.background(Color.Black))
         Box(
-            Modifier.offset { IntOffset(rect.left.roundToInt(), rect.top.roundToInt()) }
+            Modifier.absoluteOffset { IntOffset(rect.left.roundToInt(), rect.top.roundToInt()) }
                 .size(with(density) { rect.width.toDp() }, with(density) { rect.height.toDp() })
                 .clip(RoundedCornerShape(8.dp * (1f - near))),
         ) {

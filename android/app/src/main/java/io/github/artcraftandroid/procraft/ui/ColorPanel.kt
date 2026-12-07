@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.positionInRoot
@@ -436,7 +437,7 @@ fun FloatingColors(vm: CanvasViewModel, maxWidth: Dp, maxHeight: Dp) {
     Popover(
         FloatingWidth,
         0.dp,
-        Modifier.offset { androidx.compose.ui.unit.IntOffset(x, y) }.height(height).pointerInput(Unit) {
+        Modifier.absoluteOffset { androidx.compose.ui.unit.IntOffset(x, y) }.height(height).pointerInput(Unit) {
             // the canvas under it takes no touch (a move stays unconsumed: the grabber's drag gives up
             // on one consumed before it has gone far enough)
             awaitEachGesture { awaitFirstDown().consume() }
@@ -533,7 +534,7 @@ private fun FloatingPicker(vm: CanvasViewModel, c: ColorPick, m: ModelColor, max
         Popover(
             FloatingWidth,
             0.dp,
-            Modifier.offset { androidx.compose.ui.unit.IntOffset(x, y) }.height(height).pointerInput(Unit) {
+            Modifier.absoluteOffset { androidx.compose.ui.unit.IntOffset(x, y) }.height(height).pointerInput(Unit) {
                 awaitEachGesture { awaitFirstDown().consume() }
             },
             side = ArrowSide.NONE,

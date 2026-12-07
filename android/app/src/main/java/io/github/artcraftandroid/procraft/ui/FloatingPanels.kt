@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -373,7 +374,7 @@ internal fun FloatingTab(vm: CanvasViewModel, piece: LayoutPiece, shown: PieceSh
     val tab = Offset(shown.x, shown.y)
     val tabNow by rememberUpdatedState(tab)
     PartScaled(InterfacePart.FLOATING) {
-        val at = Modifier.offset { IntOffset((shown.x * dp).roundToInt(), (shown.y * dp).roundToInt()) }
+        val at = Modifier.absoluteOffset { IntOffset((shown.x * dp).roundToInt(), (shown.y * dp).roundToInt()) }
         Popover(
             shown.width.dp,
             0.dp,
@@ -578,7 +579,7 @@ private fun FloatingPopoverWindow(vm: CanvasViewModel, piece: LayoutPiece, windo
         )
     }
     PartScaled(InterfacePart.FLOATING) {
-        val at = Modifier.offset { IntOffset((window.x * dp).roundToInt(), (window.y * dp).roundToInt()) }
+        val at = Modifier.absoluteOffset { IntOffset((window.x * dp).roundToInt(), (window.y * dp).roundToInt()) }
         Box(
             at.size(window.width.dp, window.height.dp).pointerInput(Unit) {
                 // the canvas under it takes no touch
@@ -636,7 +637,7 @@ fun BoxScope.FloatableBottom(
     } else {
         Offset.Zero
     }
-    val layer = Modifier.matchParentSize().offset { IntOffset((shift.x * density).roundToInt(), (shift.y * density).roundToInt()) }
+    val layer = Modifier.matchParentSize().absoluteOffset { IntOffset((shift.x * density).roundToInt(), (shift.y * density).roundToInt()) }
     Box(layer) {
         androidx.compose.animation.AnimatedVisibility(
             visible && shown?.folded != true,
@@ -678,7 +679,7 @@ fun BoxScope.FloatableBottom(
                     )
                 }
                 Box(
-                    Modifier.offset { IntOffset((at.left * density).roundToInt(), ((at.top - FloatingTopHeight.value) * density).roundToInt()) }
+                    Modifier.absoluteOffset { IntOffset((at.left * density).roundToInt(), ((at.top - FloatingTopHeight.value) * density).roundToInt()) }
                         .size(at.width.dp, FloatingTopHeight).clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
                         .background(Pc.PopoverFill),
                 ) { FloatingTop(frame) }
@@ -687,7 +688,7 @@ fun BoxScope.FloatableBottom(
                 PieceGrabber(
                     vm,
                     piece,
-                    Modifier.offset { IntOffset(((at.center.x - 50f) * density).roundToInt(), ((at.top - 30f) * density).roundToInt()) },
+                    Modifier.absoluteOffset { IntOffset(((at.center.x - 50f) * density).roundToInt(), ((at.top - 30f) * density).roundToInt()) },
                     density,
                 )
             }
@@ -731,7 +732,7 @@ private fun FloatingPanelWindow(vm: CanvasViewModel, panel: FloatingPanel, windo
     }
     // laid out at the floating windows' size, placed in the window's pixels
     PartScaled(InterfacePart.FLOATING) {
-        val at = Modifier.offset { IntOffset((window.x * dp).roundToInt(), (window.y * dp).roundToInt()) }
+        val at = Modifier.absoluteOffset { IntOffset((window.x * dp).roundToInt(), (window.y * dp).roundToInt()) }
         Box(
             at.size(window.width.dp, window.height.dp).pointerInput(Unit) {
                 // the canvas under it takes no touch
@@ -780,7 +781,7 @@ fun BoxScope.EditLayoutHandles(vm: CanvasViewModel) {
         key(bar) {
             val rNow by rememberUpdatedState(r)
             Box(
-                Modifier.offset { IntOffset((r.x * d).roundToInt(), (r.y * d).roundToInt()) }.size(r.width.dp, r.height.dp)
+                Modifier.absoluteOffset { IntOffset((r.x * d).roundToInt(), (r.y * d).roundToInt()) }.size(r.width.dp, r.height.dp)
                     .border(2.dp, Pc.Accent, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                     .semantics { contentDescription = t("Move") }
                     .pointerInput(bar) {
@@ -894,7 +895,7 @@ private fun ToolBelt(vm: CanvasViewModel, belt: io.github.artcraftandroid.procra
     val upright = place.vertical
     PartScaled(InterfacePart.FLOATING) {
         val dp = LocalDensity.current.density / LocalPartScale.current
-        val at = Modifier.offset { IntOffset((place.x * density).roundToInt(), (place.y * density).roundToInt()) }
+        val at = Modifier.absoluteOffset { IntOffset((place.x * density).roundToInt(), (place.y * density).roundToInt()) }
         val (w, h) = if (upright) belt.height to belt.width else belt.width to belt.height
         // round, but square on its sides against the window's edges
         val c = barCorners(

@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -93,12 +94,12 @@ fun PluginRingView(vm: CanvasViewModel, panel: PluginPanel) {
         val middle = ringMiddle(want, reach, maxWidth, maxHeight)
         // the backdrop, which takes its own taps (between the items) without closing
         Box(
-            Modifier.offset(middle.x - reach, middle.y - reach).size(reach * 2).clip(CircleShape).background(Pc.PopoverFrost)
+            Modifier.absoluteOffset(middle.x - reach, middle.y - reach).size(reach * 2).clip(CircleShape).background(Pc.PopoverFrost)
                 .semantics { contentDescription = panel.title }
                 .pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } },
         )
         // where the pen was
-        Box(Modifier.offset(middle.x - 4.dp, middle.y - 4.dp).size(8.dp).border(1.5.dp, Pc.PanelGlyph, CircleShape))
+        Box(Modifier.absoluteOffset(middle.x - 4.dp, middle.y - 4.dp).size(8.dp).border(1.5.dp, Pc.PanelGlyph, CircleShape))
         panel.rows.forEachIndexed { k, row ->
             val radius = ringRadius(k)
             when (row) {
@@ -107,7 +108,7 @@ fun PluginRingView(vm: CanvasViewModel, panel: PluginPanel) {
                     val at = ringPlace(i, row.colours.size, radius)
                     val chosen = row.chosen?.toInt() == i
                     Box(
-                        Modifier.offset(middle.x + at.x - d / 2, middle.y + at.y - d / 2).size(d).clip(CircleShape)
+                        Modifier.absoluteOffset(middle.x + at.x - d / 2, middle.y + at.y - d / 2).size(d).clip(CircleShape)
                             .clickable { vm.touchPluginPanel(k, i.toFloat()) }
                             .then(if (chosen) Modifier.border(2.dp, Pc.Text, CircleShape).padding(4.dp) else Modifier)
                             .clip(CircleShape).background(Color(0xFF000000L or colour.toLong())),
@@ -116,7 +117,7 @@ fun PluginRingView(vm: CanvasViewModel, panel: PluginPanel) {
                 is PanelRow.Brushes -> row.brushes.forEachIndexed { i, b ->
                     val d = ringItem(RingBrush, radius, row.brushes.size)
                     val at = ringPlace(i, row.brushes.size, radius)
-                    RingBrush(vm, b, row.chosen?.toInt() == i, d, Modifier.offset(middle.x + at.x - d / 2, middle.y + at.y - d / 2)) {
+                    RingBrush(vm, b, row.chosen?.toInt() == i, d, Modifier.absoluteOffset(middle.x + at.x - d / 2, middle.y + at.y - d / 2)) {
                         vm.touchPluginPanel(k, i.toFloat())
                     }
                 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -88,7 +89,7 @@ internal fun FloatingCollapse(modifier: Modifier, edge: WindowEdge, onCollapse: 
 
 /** [r] (dp of the interface) as a place and a size, [px] pixels each. */
 private fun Modifier.at(r: LayoutRect, px: Float): Modifier =
-    offset { IntOffset((r.x * px).roundToInt(), (r.y * px).roundToInt()) }.size(r.width.dp, r.height.dp)
+    absoluteOffset { IntOffset((r.x * px).roundToInt(), (r.y * px).roundToInt()) }.size(r.width.dp, r.height.dp)
 
 /**
  * Collapse to edge's buttons and tabs, over the bars and windows: a button by each bar against a side (none while Edit

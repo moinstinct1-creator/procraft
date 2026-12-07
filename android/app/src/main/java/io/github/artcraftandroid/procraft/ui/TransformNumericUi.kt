@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -106,7 +107,7 @@ fun TransformNumeric(vm: CanvasViewModel) {
         Popover(
             width,
             (at.second - top).coerceIn(28.dp, (height - 28.dp).coerceAtLeast(28.dp)),
-            Modifier.offset(left, top).alpha(if (tall == null) 0f else 1f)
+            Modifier.absoluteOffset(left, top).alpha(if (tall == null) 0f else 1f)
                 .onSizeChanged { tall = with(density) { it.height.toDp() } }
                 .pointerInput(Unit) { detectTapGestures { } },
             corner = 20.dp,

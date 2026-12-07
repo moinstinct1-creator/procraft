@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -334,7 +335,7 @@ private fun SimpleSlider(value: Float, onChange: (Float) -> Unit, modifier: Modi
         val w = maxWidth
         Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color(0xFF3E3E3E)))
         Box(Modifier.width(w * value).height(3.dp).clip(CircleShape).background(Pc.Accent))
-        Box(Modifier.offset(x = (w - 16.dp) * value).size(16.dp, 10.dp).clip(CircleShape).background(Color.White))
+        Box(Modifier.absoluteOffset(x = (w - 16.dp) * value).size(16.dp, 10.dp).clip(CircleShape).background(Color.White))
     }
 }
 

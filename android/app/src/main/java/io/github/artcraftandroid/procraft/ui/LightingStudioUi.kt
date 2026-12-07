@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -228,7 +229,7 @@ private fun LightSettings(
     Popover(
         SettingsWidth,
         (x - left).coerceIn(28.dp, SettingsWidth - 28.dp),
-        Modifier.offset(left, top).pointerInput(Unit) { detectTapGestures { } },
+        Modifier.absoluteOffset(left, top).pointerInput(Unit) { detectTapGestures { } },
         fill = SettingsFill,
         side = if (above) ArrowSide.BOTTOM else ArrowSide.TOP,
     ) {

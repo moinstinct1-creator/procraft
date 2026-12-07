@@ -1625,9 +1625,14 @@ permission checks as Actions > Canvas. It disappears with no available actions o
 panel/tool. A plugin's slider card still applies a change on release, not continuously during drag.
 This is a reusable launcher, not arbitrary code injection into the Size/Opacity sidebar.
 A separate one-tap Hide sliders / Show sliders button beside it puts the whole side bar away off
-its side of the screen, sliders and the Modify, Undo and Redo buttons with them, so that nothing of
-it is left showing, and brings it back. That choice persists across app restarts and the restore
-button remains available even when no plugin is enabled.
+its side of the screen, so that nothing of it is left showing, and brings it back. That choice
+persists across app restarts and the restore button remains available even when no plugin is
+enabled.
+
+The side bar holds the two sliders and nothing else: Modify, Undo and Redo are not on it. Undo and
+redo stay on the companion bar, on a two-finger tap and a three-finger tap, on the keyboard and in
+the touch commands, and two fingers held still repeat undo. □ held down is still Alt on a hardware
+keyboard; Tap □ has no button left to trigger it.
 
 `plugins/nib-angle` is a small installable example: open its card, change Angle from 0 to 90 degrees,
 release, then Done to return to drawing. Reopen it to read the newly active brush's angle.

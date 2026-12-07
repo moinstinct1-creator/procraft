@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -183,7 +184,7 @@ private fun SavedSelectionRow(vm: CanvasViewModel, i: Int, open: Boolean, onOpen
             Text(t("Delete"), color = Color.White, fontSize = 15.sp, maxLines = 1)
         }
         Row(
-            Modifier.fillMaxSize().offset { IntOffset(x.roundToInt(), 0) }.clip(RoundedCornerShape(MenuGroupCorner)).background(MenuGroup)
+            Modifier.fillMaxSize().absoluteOffset { IntOffset(x.roundToInt(), 0) }.clip(RoundedCornerShape(MenuGroupCorner)).background(MenuGroup)
                 .pointerInput(i) {
                     detectHorizontalDragGestures(
                         onDragStart = {

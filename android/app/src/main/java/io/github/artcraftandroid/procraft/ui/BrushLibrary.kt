@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
@@ -905,7 +906,7 @@ fun BrushLibrary(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier,
             dragged?.let { d ->
                 val at = dragAt - grab - listBounds.topLeft
                 Box(
-                    Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }
+                    Modifier.absoluteOffset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }
                         .size(with(density) { dragSize.width.toDp() }, BrushHeight),
                 ) {
                     Box(Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)).background(Pc.RowSelected.copy(alpha = 0.9f))) {
@@ -932,7 +933,7 @@ fun BrushLibrary(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier,
                 val set = sets.getOrNull(i) ?: return@let
                 val at = dragAt - grab - listBounds.topLeft
                 Row(
-                    Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }
+                    Modifier.absoluteOffset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }
                         .size(with(density) { (setBounds[i]?.width ?: 0f).toDp() }, 50.dp)
                         .clip(RoundedCornerShape(12.dp)).background(Pc.RowSelected.copy(alpha = 0.9f)),
                     verticalAlignment = Alignment.CenterVertically,
