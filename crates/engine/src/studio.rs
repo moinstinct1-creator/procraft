@@ -191,6 +191,8 @@ impl Brush {
             "count" => (self.shape.count.clamp(1, MAX_COUNT) - 1) as f32 / (MAX_COUNT - 1) as f32,
             "randomized" => flag(self.shape.randomise),
             "roundness" => self.shape.roundness,
+            // the round tip's falloff: 1 is a hard edge, 0 fades out to nothing
+            "hardness" => self.hardness,
             // the shape's own turn, as a share of a full turn
             "shape_angle" => (self.shape.rotation / std::f32::consts::TAU).rem_euclid(1.0),
             "grain_behavior" => flag(self.grain.mode == GrainMode::Texturized),
@@ -298,6 +300,7 @@ impl Brush {
             "count" => self.shape.count = 1 + (unit * (MAX_COUNT - 1) as f32).round() as u32,
             "randomized" => self.shape.randomise = on,
             "roundness" => self.shape.roundness = unit.max(crate::stroke::LEAST_ROUNDNESS),
+            "hardness" => self.hardness = unit,
             "shape_angle" => self.shape.rotation = value.rem_euclid(1.0) * std::f32::consts::TAU,
             "grain_behavior" => self.grain.mode = if on { GrainMode::Texturized } else { GrainMode::Moving },
             "grain_scale" => self.grain.scale = (unit * MAX_GRAIN_SCALE).max(LEAST_GRAIN_SCALE),

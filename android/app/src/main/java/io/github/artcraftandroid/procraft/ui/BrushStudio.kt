@@ -225,7 +225,7 @@ val STUDIO_TABS: List<StudioTab> by lazy {
             StudioSection("Shape properties", listOf(
                 slider("scatter", "Scatter", Shown.TWICE), slider("count", "Count", Shown.COUNT), slider("count_jitter", "Count jitter"),
                 toggle("randomized", "Randomized"), toggle("flip_x", "Flip X"), toggle("flip_y", "Flip Y"),
-                StudioControl.Roundness, slider("pressure_roundness", "Pressure Roundness", Shown.BOTH),
+                StudioControl.Roundness, slider("hardness", "Hardness"), slider("pressure_roundness", "Pressure Roundness", Shown.BOTH),
                 slider("tilt_roundness", "Tilt roundness", Shown.BOTH), slider("roundness_jitter_y", "Roundness Vertical Jitter"),
                 slider("roundness_jitter_x", "Roundness Horizontal Jitter"),
             )),

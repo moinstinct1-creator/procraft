@@ -127,11 +127,9 @@ fun <T : Any> Alert(
                 measurer.measure(title(kept), androidx.compose.ui.text.TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold)).size.width.toDp() +
                     if (icon != null) 32.dp else 0.dp
             }
-            val words = with(density) {
-                val m = if (said.isEmpty()) 0 else measurer.measure(said, androidx.compose.ui.text.TextStyle(fontSize = 16.sp, lineHeight = 20.sp)).size.width
-                maxOf(m.toDp(), titled)
-            }
-            val width = (words + AlertTextSide * 2).coerceIn(need, maxOf(AlertMostWidth, need))
+            // one width for every alert (the widest a panel shows), so a pop-up is the same size
+            // whatever it says: the words wrap inside it
+            val width = maxOf(AlertMostWidth, need)
             // a title wider than the panel at its widest goes onto a second line, rather than cut off
             val titleWraps = titled > width - AlertSide * 2
             Column(

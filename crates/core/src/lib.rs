@@ -800,6 +800,9 @@ pub(crate) struct State {
     pub(crate) error: Option<String>,
     /// Window pixels per point at the screen's density: the canvas and gestures go by it.
     pub(crate) display_scale: f32,
+    /// From what zoom the canvas shows each of its pixels as a square of its own colour rather
+    /// than smoothing between them, as a share of 100% (0: never; see [`State::crisp_from`]).
+    pub(crate) crisp_zoom: f32,
     /// How big the interface shows beside that (1: as measured).
     pub(crate) interface_size: f32,
     /// The canvas shown in perceptual greys (the window's view only).
@@ -2296,6 +2299,7 @@ impl CanvasSession {
             frame_interval_ms: 0.0,
             error: None,
             display_scale: 2.0,
+            crisp_zoom: 3.0,
             interface_size: 1.0,
             grey_view: false,
             plugin_look: None,
@@ -3032,6 +3036,18 @@ impl CanvasSession {
             let mut st = self.shared.lock();
             st.display_scale = pixels_per_point;
             self.shared.frame(&mut st);
+        }
+    }
+
+    /// From what zoom the canvas shows each of its pixels as a square of its own colour, as a
+    /// share of 100% (0: never, always smoothed between them).
+    pub fn set_crisp_zoom(&self, percent: f32) {
+        if percent.is_finite() && percent >= 0.0 {
+            let mut st = self.shared.lock();
+            if st.crisp_zoom != percent / 100.0 {
+                st.crisp_zoom = percent / 100.0;
+                self.shared.frame(&mut st);
+            }
         }
     }
 

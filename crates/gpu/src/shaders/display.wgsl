@@ -60,6 +60,54 @@ fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
     return select(hi, lo, c <= vec3<f32>(0.0031308));
 }
 
+// one texel of the canvas, `o` texels from `base` (its 0..1 across and down)
+fn canvas_texel(base: vec2<f32>, o: vec2<f32>, size: vec2<f32>) -> vec4<f32> {
+    return textureSampleLevel(composite, smp, (base + o + vec2<f32>(0.5)) / size, 0.0);
+}
+
+// the four Catmull-Rom weights a tap `i` of a row takes (i 0..3)
+fn cr_weight(w: vec4<f32>, i: i32) -> f32 {
+    if (i == 0) {
+        return w.x;
+    }
+    if (i == 1) {
+        return w.y;
+    }
+    if (i == 2) {
+        return w.z;
+    }
+    return w.w;
+}
+
+// The canvas between its pixels, sharper than a bilinear read: Catmull-Rom over four texels each
+// way (the smoothed zoom shows it while the canvas is not drawn crisp).
+fn catmull_rom(uv: vec2<f32>) -> vec4<f32> {
+    let size = vec2<f32>(textureDimensions(composite));
+    let at = uv * size - vec2<f32>(0.5);
+    let base = floor(at);
+    let f = at - base;
+    let wx = vec4<f32>(
+        f.x * (-0.5 + f.x * (1.0 - 0.5 * f.x)),
+        1.0 + f.x * f.x * (-2.5 + 1.5 * f.x),
+        f.x * (0.5 + f.x * (2.0 - 1.5 * f.x)),
+        f.x * f.x * (-0.5 + 0.5 * f.x),
+    );
+    let wy = vec4<f32>(
+        f.y * (-0.5 + f.y * (1.0 - 0.5 * f.y)),
+        1.0 + f.y * f.y * (-2.5 + 1.5 * f.y),
+        f.y * (0.5 + f.y * (2.0 - 1.5 * f.y)),
+        f.y * f.y * (-0.5 + 0.5 * f.y),
+    );
+    var sum = vec4<f32>(0.0);
+    for (var j = 0; j < 4; j = j + 1) {
+        for (var i = 0; i < 4; i = i + 1) {
+            let t = canvas_texel(base, vec2<f32>(f32(i) - 1.0, f32(j) - 1.0), size);
+            sum = sum + t * (cr_weight(wx, i) * cr_weight(wy, j));
+        }
+    }
+    return sum;
+}
+
 @fragment
 fn fs_display(i: Out) -> @location(0) vec4<f32> {
     // how much of this target pixel the canvas covers, by how far in from each side its middle
@@ -69,7 +117,9 @@ fn fs_display(i: Out) -> @location(0) vec4<f32> {
     let inside = min(i.uv, vec2<f32>(1.0) - i.uv) / max(vec2<f32>(across, down), vec2<f32>(1e-9));
     let covered = clamp(inside + 0.5, vec2<f32>(0.0), vec2<f32>(1.0));
     let cover = select(1.0, covered.x * covered.y, du.edge.z > 0.5);
-    return shown(textureSample(composite, smp, i.uv)) * cover;
+    // smoothed between its pixels: read sharper than a bilinear one (see du.edge.w)
+    let sampled = select(textureSample(composite, smp, i.uv), catmull_rom(i.uv), du.edge.w > 0.5);
+    return shown(sampled) * cover;
 }
 
 // a canvas colour (premultiplied) as the target shows it

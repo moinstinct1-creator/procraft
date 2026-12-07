@@ -207,6 +207,8 @@ pub struct TouchSettings {
     pub pen_second_button: Option<GestureAction>,
     /// Three fingers rubbed back and forth clear the layer.
     pub scrub: bool,
+    /// Three fingers dragged across change the brush's size, and up and down its opacity.
+    pub three_drag: bool,
     /// The pen's barrel rolled turns Liquify's twirl.
     pub liquify_roll: bool,
     /// While the pen hovers over the canvas, a finger dragged across moves the brush's opacity and
@@ -257,6 +259,7 @@ impl Default for TouchSettings {
             pen_button: None,
             pen_second_button: None,
             scrub: true,
+            three_drag: false,
             liquify_roll: true,
             hover_touch: false,
             hold_ms: 400.0,
@@ -561,6 +564,8 @@ pub(crate) struct Touches {
     scrub_turns: i32,
     swipe_start: (f32, f32),
     swiped: bool,
+    /// Where three fingers were when they last moved (a drag of theirs counts from there).
+    three_last: Option<(f32, f32)>,
     /// How far the touch waited on for a hold or draw and hold has gone.
     travel: Travel,
     hold_due: Option<f64>,
@@ -709,6 +714,7 @@ impl Default for Touches {
             scrub_turns: 0,
             swipe_start: (0.0, 0.0),
             swiped: false,
+            three_last: None,
             travel: Travel::default(),
             hold_due: None,
             quickshape_due: None,
@@ -1746,7 +1752,12 @@ impl CanvasSession {
             Mode::Gesture if t.more_to_come => {}
             Mode::Gesture => {
                 Self::note_fingers_moved(&mut t);
-                if t.down.len() >= 3 {
+                if t.down.len() >= 3 && t.settings.three_drag {
+                    // dragged: the brush's size across, its opacity up and down
+                    let step = Self::three_drag_step(&mut t);
+                    drop(t);
+                    self.brush_from_three(step, &mut out);
+                } else if t.down.len() >= 3 {
                     Self::scrub(&mut t, &mut out);
                 } else if t.box_pinch.is_some() {
                     self.pinch_box(&mut t, &mut out);
@@ -2384,6 +2395,7 @@ impl CanvasSession {
             t.scrub_direction = 0;
             t.scrub_travel = 0.0;
             t.scrub_turns = if t.settings.scrub { 0 } else { -1 };
+            t.three_last = None;
         }
         t.rapid_due = Some(now + t.settings.rapid_undo_ms);
         // in the guide editor the fingers only move the view: the handle taken stays where it was
@@ -3090,6 +3102,28 @@ impl CanvasSession {
             t.scrub_turns = -1;
             out.push(TouchCommand::ClearLayer);
         }
+    }
+
+    /// How far three fingers dragged since they last moved, in window pixels (across and down).
+    fn three_drag_step(t: &mut Touches) -> (f32, f32) {
+        let c = Self::centre(t);
+        let last = t.three_last.replace(c).unwrap_or(c);
+        (c.0 - last.0, c.1 - last.1)
+    }
+
+    /// Three fingers dragged across make the brush bigger, up and down fainter.
+    fn brush_from_three(&self, step: (f32, f32), out: &mut Vec<TouchCommand>) {
+        let (dx, dy) = step;
+        if dx == 0.0 && dy == 0.0 {
+            return;
+        }
+        let mut st = self.shared.lock();
+        let (w, h) = (st.window_size.0.max(1) as f32, st.window_size.1.max(1) as f32);
+        let sliders = st.sliders_mut();
+        sliders.size = (sliders.size + dx / w).clamp(0.0, 1.0);
+        sliders.opacity = (sliders.opacity - dy / h).clamp(0.0, 1.0);
+        drop(st);
+        out.push(TouchCommand::BrushChanged);
     }
 
     /// Continue filling's touch at `at`: slid past the slop, it moves the fill's threshold as a

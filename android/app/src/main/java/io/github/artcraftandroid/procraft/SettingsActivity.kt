@@ -121,6 +121,10 @@ private val Groups: List<Pair<String, List<Setting>>> = listOf(
         ),
     ),
     "Display" to listOf(
+        Choice(
+            CanvasViewModel.CRISP_ZOOM, "Crisp Pixels From",
+            CanvasViewModel.CRISP_ZOOMS.map { if (it == 0) "Never" else "$it%" }, CanvasViewModel.CRISP_ZOOMS.indexOf(300),
+        ),
         Toggle(
             CanvasViewModel.WIDE_COLOR, "Wide Color",
             "Display P3 canvases show their brightest colors. Turn off if the bars blur or colors look dull on this screen.",

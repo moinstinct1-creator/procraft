@@ -290,6 +290,13 @@ pub fn gesture_options(purpose: GesturePurpose) -> Vec<GestureOption> {
                 false,
                 false,
             ),
+            own(
+                "THREE_DRAG",
+                "Three fingers for size and opacity",
+                "Three fingers dragged across change the brush's size, up and down its opacity",
+                false,
+                false,
+            ),
         ],
     }
 }
@@ -483,6 +490,7 @@ impl GestureSettings {
             pen_button: action(self.purpose_of(Trigger::PenDoubleTap)),
             pen_second_button: action(self.purpose_of(Trigger::PenSqueeze)),
             scrub: self.is_on(GesturePurpose::ClearLayer, "SCRUB".to_owned()),
+            three_drag: general("THREE_DRAG"),
             hover_touch: self.is_on(GesturePurpose::Hover, "HOVER_TOUCH".to_owned()),
             hold_ms: f64::from(self.delay(hold.unwrap_or(GesturePurpose::Eyedropper))) * 1000.0,
             quickshape_ms: f64::from(self.delay(GesturePurpose::Quickshape)) * 1000.0,
