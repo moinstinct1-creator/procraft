@@ -179,26 +179,36 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
                             dstSize = IntSize(r[2].roundToInt(), r[3].roundToInt()),
                             filterQuality = if (crisp) androidx.compose.ui.graphics.FilterQuality.None else androidx.compose.ui.graphics.FilterQuality.Low,
                         )
-                        // the phone's frame over the canvas: the part of it the screen shows now, the
-                        // canvas's own corners taken through the view and put where the picture is
-                        if (w.mode == CanvasViewModel.ReferenceMode.CANVAS) {
+                        // the phone's frame: the part of the canvas the screen shows now, as its share
+                        // of the artwork, put at that same share of what the window shows, so the
+                        // canvas and a picture imported both say where he is
+                        if (w.mode != CanvasViewModel.ReferenceMode.MODEL) {
+                            val (canvasWidth, canvasHeight) = vm.canvasSize()
                             val screenWidth = with(density) { config.screenWidthDp.dp.toPx() }
                             val screenHeight = with(density) { config.screenHeightDp.dp.toPx() }
                             val onScreen = listOf(Offset(0f, 0f), Offset(screenWidth, 0f), Offset(screenWidth, screenHeight), Offset(0f, screenHeight))
                                 .map { vm.windowToCanvas(it) }
-                            if (onScreen.none { it == null }) {
-                                fun inWindow(p: Offset) = Offset(r[0] + p.x * r[2] / shown.width, r[1] + p.y * r[3] / shown.height)
+                            if (canvasWidth > 0 && canvasHeight > 0 && onScreen.none { it == null }) {
+                                fun inWindow(p: Offset) = Offset(
+                                    r[0] + p.x / canvasWidth * r[2],
+                                    r[1] + p.y / canvasHeight * r[3],
+                                )
+                                val corners = onScreen.map { inWindow(it!!) }
                                 val frame = androidx.compose.ui.graphics.Path().apply {
-                                    val first = inWindow(onScreen[0]!!)
-                                    moveTo(first.x, first.y)
-                                    for (i in 1..3) {
-                                        val next = inWindow(onScreen[i]!!)
-                                        lineTo(next.x, next.y)
-                                    }
+                                    moveTo(corners[0].x, corners[0].y)
+                                    for (i in 1..3) lineTo(corners[i].x, corners[i].y)
                                     close()
                                 }
-                                drawPath(frame, Color(0x66000000), style = androidx.compose.ui.graphics.drawscope.Stroke(4.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
-                                drawPath(frame, Color(0xF2FFFFFF), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                                // zoomed right in, the frame is small on a big picture: filled so it
+                                // reads, and drawn thinner so it stays a frame and not a blob
+                                val across = minOf(
+                                    corners.maxOf { it.x } - corners.minOf { it.x },
+                                    corners.maxOf { it.y } - corners.minOf { it.y },
+                                )
+                                val small = across < 16.dp.toPx()
+                                if (small) drawPath(frame, Color(0x3DFFFFFF))
+                                drawPath(frame, Color(0x66000000), style = androidx.compose.ui.graphics.drawscope.Stroke((if (small) 3.dp else 4.dp).toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                                drawPath(frame, Color(0xF2FFFFFF), style = androidx.compose.ui.graphics.drawscope.Stroke((if (small) 1.dp else 2.dp).toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
                             }
                         }
                     }
