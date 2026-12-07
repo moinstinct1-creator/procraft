@@ -312,7 +312,7 @@ impl Shape {
             ShapeKind::Quadrilateral => polygon(stroke, 4).unwrap_or_else(|| fit_rect(stroke)),
             ShapeKind::Triangle => polygon(stroke, 3).unwrap_or_else(|| self.clone()),
             ShapeKind::EquilateralTriangle => equilateral(&polygon(stroke, 3).unwrap_or_else(|| self.clone())),
-            ShapeKind::Line => line_of(stroke),
+            ShapeKind::Line => line_of(stroke, false),
             ShapeKind::Arc => fit_arc(stroke).unwrap_or_else(|| self.clone()),
             // fitted by a plugin, never here
             ShapeKind::Curve => self.clone(),
@@ -534,6 +534,13 @@ pub fn end_hook_reach(stroke: &[Vec2], most: f32) -> f32 {
 }
 
 pub fn recognise(stroke: &[Vec2]) -> Vec<Shape> {
+    recognise_with(stroke, false)
+}
+
+/// As [`recognise`], with `bias` (a finger held while the stroke was drawn): a line keeps to 15°
+/// steps, and a shape that could be a square or a rectangle, or an equilateral triangle or a plain
+/// one, is taken as the square and the equilateral triangle first.
+pub fn recognise_with(stroke: &[Vec2], bias: bool) -> Vec<Shape> {
     let pts: Vec<Vec2> = stroke.iter().copied().filter(|p| p.is_finite()).collect();
     let length = path_length(&pts);
     let (Some(&first), Some(&last)) = (pts.first(), pts.last()) else { return Vec::new() };
@@ -543,7 +550,7 @@ pub fn recognise(stroke: &[Vec2]) -> Vec<Shape> {
     let chord = first.distance(last);
     let widest = pts.iter().map(|&p| distance_to_segment(p, first, last)).fold(0.0f32, f32::max);
     if widest <= STRAIGHT * chord.max(1.0) {
-        return vec![line_of(&pts)];
+        return vec![line_of(&pts, bias)];
     }
     if chord > CLOSED * length {
         // open: corners make a polyline; an even bend an arc
@@ -554,10 +561,10 @@ pub fn recognise(stroke: &[Vec2]) -> Vec<Shape> {
         // hand's wobble along an arc can turn as sharply between a few points, but is no corner
         let cornered = || sharp_corner(&pts, &polyline.nodes) && arc_error > 2.0 * outline_error(&polyline, &pts);
         if polyline.nodes.len() >= 3 && (arc_error > 0.04 || cornered()) {
-            return vec![polyline, line_of(&pts)];
+            return vec![polyline, line_of(&pts, bias)];
         }
         return match arc {
-            Some(a) => vec![a, line_of(&pts)],
+            Some(a) => vec![a, line_of(&pts, bias)],
             None => vec![polyline],
         };
     }
@@ -576,9 +583,17 @@ pub fn recognise(stroke: &[Vec2]) -> Vec<Shape> {
     match polygon_shape {
         Some(p) if outline_error(&p, &pts) < ellipse_error * 0.8 => {
             if p.kind == ShapeKind::Triangle {
+                // held, the even triangle is what the stroke meant
+                if bias {
+                    out.push(equilateral(&p));
+                }
                 out.push(p.clone());
                 out.push(equilateral(&p));
             } else {
+                // held, the square is what it meant, the rectangle offered after it
+                if bias {
+                    out.push(squared(&p));
+                }
                 out.push(p);
                 out.push(fit_rect(&pts));
                 out.push(ellipse);
@@ -587,9 +602,15 @@ pub fn recognise(stroke: &[Vec2]) -> Vec<Shape> {
         Some(p) => {
             out.push(ellipse);
             if p.kind == ShapeKind::Quadrilateral {
+                if bias {
+                    out.push(squared(&p));
+                }
                 out.push(p);
                 out.push(fit_rect(&pts));
             } else {
+                if bias {
+                    out.push(equilateral(&p));
+                }
                 out.push(p);
             }
         }
@@ -634,10 +655,22 @@ fn distance_to_segment(p: Vec2, a: Vec2, b: Vec2) -> f32 {
     p.distance(a + ab * t)
 }
 
-fn line_of(pts: &[Vec2]) -> Shape {
+/// A straight line from the stroke's start to its end; `snapped`, its end is brought onto the
+/// 15° step its direction is nearest.
+fn line_of(pts: &[Vec2], snapped: bool) -> Shape {
     let first = pts.first().copied().unwrap_or(Vec2::ZERO);
     let last = pts.last().copied().unwrap_or(first);
-    Shape { kind: ShapeKind::Line, nodes: vec![first, last] }
+    if !snapped {
+        return Shape { kind: ShapeKind::Line, nodes: vec![first, last] };
+    }
+    let d = last - first;
+    let step = std::f32::consts::PI / 12.0;
+    let along = d.y.atan2(d.x);
+    let turned = (along / step).round() * step;
+    let (sin, cos) = turned.sin_cos();
+    let reach = d.x * cos + d.y * sin;
+    let end = if reach.abs() > 1e-3 { first + Vec2::new(cos, sin) * reach } else { last };
+    Shape { kind: ShapeKind::Line, nodes: vec![first, end] }
 }
 
 /// The corners that keep the path within `tolerance` (Ramer–Douglas–Peucker), ends included.

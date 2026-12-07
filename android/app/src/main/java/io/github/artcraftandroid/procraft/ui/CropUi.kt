@@ -95,17 +95,45 @@ fun BoxScope.CropOverlay(vm: CanvasViewModel) {
     }
     Canvas(
         Modifier.fillMaxSize().pointerInput(Unit) {
-            // the core takes the part pressed and follows the drag (snapping, a locked aspect)
+            // the core takes the part pressed and follows the drag (snapping, a locked aspect);
+            // another finger kept still keeps the frame's ratio for as long as it is held
             awaitEachGesture {
                 val down = awaitFirstDown()
                 vm.cropPress(down.position)
                 down.consume()
+                var hold: Pair<androidx.compose.ui.input.pointer.PointerId, Offset>? = null
+                var heldFrom = 0L
+                var holding = false
+                fun letGo() {
+                    if (holding) {
+                        holding = false
+                        vm.cropConstrain(false)
+                    }
+                    hold = null
+                }
                 while (true) {
-                    val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    val event = awaitPointerEvent()
+                    val c = event.changes.firstOrNull { it.id == down.id } ?: break
                     if (!c.pressed) break
                     c.consume()
                     vm.cropDrag(c.position)
+                    val other = event.changes.firstOrNull { it.id != down.id && it.pressed }
+                    val now = System.nanoTime() / 1_000_000
+                    if (other == null) {
+                        letGo()
+                    } else {
+                        val seen = hold
+                        if (seen == null || seen.first != other.id) {
+                            letGo()
+                            hold = other.id to other.position
+                            heldFrom = now
+                        } else if (!holding && now - heldFrom >= 200 && (other.position - seen.second).getDistance() <= 8.dp.toPx()) {
+                            holding = true
+                            vm.cropConstrain(true)
+                        }
+                    }
                 }
+                letGo()
                 vm.cropRelease()
             }
         },

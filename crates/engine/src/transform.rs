@@ -81,6 +81,12 @@ pub struct Guides {
     pub snap: Option<f32>,
     /// The canvas's size.
     pub canvas: Vec2,
+    /// While set, a turn keeps to this step (radians), whatever `magnetics` says: a finger held
+    /// while the box is turned keeps it to quarter turns.
+    pub turn_step: Option<f32>,
+    /// While set, a resize keeps to whole multiples of this (1.0: 100% steps): a finger held while
+    /// the box is resized goes 100% at a time.
+    pub scale_step: Option<f32>,
 }
 
 /// Smallest scale a handle can bring the box to.
@@ -427,10 +433,10 @@ impl Transform {
             Handle::Rotate => {
                 let c = centre(f);
                 let mut turn = angle(to - c) - angle(from - c);
-                if guides.magnetics {
+                if let Some(step) = guides.turn_step.or(guides.magnetics.then_some(MAGNETIC_STEP)) {
                     let [a, b, ..] = f;
                     let was = angle(b - a);
-                    turn = ((was + turn) / MAGNETIC_STEP).round() * MAGNETIC_STEP - was;
+                    turn = ((was + turn) / step).round() * step - was;
                 }
                 map_placement(
                     &start,
@@ -455,13 +461,18 @@ impl Transform {
                 }
                 let target = corner + delta;
                 let m = if mode == TransformMode::Uniform {
-                    scale_about(anchor, projected_scale(target, corner, anchor))
+                    let s = projected_scale(target, corner, anchor);
+                    scale_about(anchor, guides.scale_step.map_or(s, |step| stepped(s, step)))
                 } else {
                     // the target in the box's own axes, against the corner's
                     let basis = basis(f)?.inverse()?;
                     let (t, c) = (basis.apply(target - anchor), basis.apply(corner - anchor));
                     let sx = if c.x.abs() > 1e-6 { (t.x / c.x).max(MIN_SCALE) } else { 1.0 };
                     let sy = if c.y.abs() > 1e-6 { (t.y / c.y).max(MIN_SCALE) } else { 1.0 };
+                    let (sx, sy) = match guides.scale_step {
+                        Some(step) => (stepped(sx, step), stepped(sy, step)),
+                        None => (sx, sy),
+                    };
                     axes_scale_about(f, anchor, sx, sy)?
                 };
                 map_placement(&start, m)
@@ -477,6 +488,7 @@ impl Transform {
                 let mid = at(f, k).lerp(at(f, k + 1), 0.5);
                 let anchor = at(f, k + 2).lerp(at(f, k + 3), 0.5);
                 let s = projected_scale(mid + delta, mid, anchor);
+                let s = guides.scale_step.map_or(s, |step| stepped(s, step));
                 let m = if mode == TransformMode::Uniform {
                     scale_about(anchor, s)
                 } else if k % 2 == 0 {
@@ -614,6 +626,15 @@ fn projected_scale(target: Vec2, point: Vec2, anchor: Vec2) -> f32 {
     ((t.x * p.x + t.y * p.y) / len2).max(MIN_SCALE)
 }
 
+/// `v` kept to whole multiples of `step`, never below one step: a resize that goes 100% at a time
+/// can't shrink the box below its own size.
+fn stepped(v: f32, step: f32) -> f32 {
+    if !(step > 0.0) {
+        return v;
+    }
+    ((v / step).round() * step).max(step)
+}
+
 fn scale_about(anchor: Vec2, s: f32) -> Affine {
     Affine::translate(Vec2::ZERO - anchor).then(Affine::scale(s)).then(Affine::translate(anchor))
 }
@@ -738,7 +759,8 @@ mod tests {
         [Vec2::new(x, y), Vec2::new(x + w, y), Vec2::new(x + w, y + h), Vec2::new(x, y + h)]
     }
 
-    const NONE: Guides = Guides { magnetics: false, lock_after: 0.0, snap: None, canvas: Vec2::ZERO };
+    const NONE: Guides =
+        Guides { magnetics: false, lock_after: 0.0, snap: None, canvas: Vec2::ZERO, turn_step: None, scale_step: None };
 
     fn box_100x200() -> Transform {
         Transform::new(100.0, 100.0, 100.0, 200.0, Vec::new())

@@ -416,11 +416,16 @@ impl State {
         });
         self.last_drag = Some((to, now));
         let g = self.transform_guides;
+        // a finger held still while the pen drags turns magnetics on and keeps turns to quarter
+        // turns, and a resize to whole sizes, for as long as it is held
+        let held = self.constraint_hold;
         Guides {
-            magnetics: g.magnetics,
+            magnetics: g.magnetics || held,
             lock_after: LOCK_AFTER_PT * self.display_scale / zoom,
             snap: (g.snapping && speed <= g.velocity).then(|| g.distance * self.display_scale / zoom),
             canvas: Vec2::new(self.doc.width() as f32, self.doc.height() as f32),
+            turn_step: held.then_some(std::f32::consts::FRAC_PI_4),
+            scale_step: held.then_some(1.0),
         }
     }
 

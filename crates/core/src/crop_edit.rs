@@ -83,6 +83,9 @@ pub(crate) struct CropEdit {
     resample: bool,
     size: (u32, u32),
     aspect_locked: bool,
+    /// A finger held while the frame is dragged locks its ratio for as long as it is held, the
+    /// aspect switch itself left as it is.
+    held_lock: bool,
     snapping: bool,
     dpi: f32,
     /// A drag on the frame: what it took, the rectangle then, where it began (canvas pixels) and
@@ -159,7 +162,7 @@ impl CropEdit {
         }
         // a locked aspect follows the width
         let (sw, sh) = (start[2] - start[0], start[3] - start[1]);
-        if self.aspect_locked && grab != Grab::Move && sw > 0.0 {
+        if (self.aspect_locked || self.held_lock) && grab != Grab::Move && sw > 0.0 {
             let h = (r - l) * sh / sw;
             if matches!(grab, Grab::Top | Grab::TopLeft | Grab::TopRight) {
                 t = b - h;
@@ -374,6 +377,11 @@ impl CanvasSession {
 
     pub fn crop_set_snapping(&self, on: bool) {
         self.shared.lock().crop_edit.snapping = on;
+    }
+
+    /// A finger held while the frame is dragged keeps its ratio for as long as it is held.
+    pub fn crop_constrain(&self, on: bool) {
+        self.shared.lock().crop_edit.held_lock = on;
     }
 
     pub fn crop_set_aspect_locked(&self, on: bool) {

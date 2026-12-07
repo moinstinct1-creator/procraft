@@ -8,7 +8,9 @@ use procraft_engine::brush::Brush;
 use procraft_engine::document::LayerId;
 use procraft_engine::geom::Vec2;
 use procraft_engine::input::Sample;
-use procraft_engine::quickshape::{Anchor, Shape, ShapeKind, end_hook_reach, fit_ellipse, recognise, without_end_hook};
+use procraft_engine::quickshape::{
+    Anchor, Shape, ShapeKind, end_hook_reach, fit_ellipse, recognise_with, without_end_hook,
+};
 use procraft_engine::stroke::StrokeBuilder;
 use procraft_gpu::{Canvas, SecondStroke, StrokeStyle};
 
@@ -476,7 +478,9 @@ impl State {
 
     /// What a stroke snapped to: the shapes it looks like, a curve first where a plugin offers one.
     fn recognised(&self, line: &[Vec2]) -> Vec<Shape> {
-        let mut found = recognise(line);
+        // a finger held while the stroke was drawn prefers the square and the even triangle, and
+        // keeps a line to 15° steps
+        let mut found = recognise_with(line, self.constraint_hold);
         let best = found.first().map_or(-1, |s| shape_number(s.kind));
         if let Some(curve) = self.plugin_curve(line, best) {
             found.insert(0, curve);

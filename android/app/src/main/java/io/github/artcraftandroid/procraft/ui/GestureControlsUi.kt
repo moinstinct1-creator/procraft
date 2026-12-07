@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
 import io.github.artcraftandroid.procraft.core.GestureOption
 import io.github.artcraftandroid.procraft.canvas.GestureOptions
+import io.github.artcraftandroid.procraft.core.ThreeDragTarget
 import io.github.artcraftandroid.procraft.canvas.heading
 import io.github.artcraftandroid.procraft.canvas.title
 import io.github.artcraftandroid.procraft.core.GesturePurpose
@@ -210,6 +211,11 @@ fun GestureControls(vm: CanvasViewModel) {
                     OptionRow(o, settings.isOn(page, o.key), if (o.delayed) 60.dp else 71.dp) { settings.set(page, o.key, it) }
                     if (o.delayed) DelayRow(settings.delay(page), enabled = settings.isOn(page, o.key)) { settings.setDelay(page, it) }
                 }
+                // under the three-finger switch, which of the brush's three the fingers change
+                if (page == GesturePurpose.GENERAL && options.any { it.key == "THREE_DRAG" }) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(ScreenFill))
+                    ThreeDragRow(vm.threeDragTarget) { vm.changeThreeDragTarget(it) }
+                }
             }
             // under General's settings, everything back as it ships
             if (page == GesturePurpose.GENERAL) {
@@ -235,6 +241,26 @@ fun GestureControls(vm: CanvasViewModel) {
             resetting = false
         },
     )
+}
+
+/** What three fingers dragged across change, one of three: the brush's opacity, its flow or its softness. */
+@Composable
+private fun ThreeDragRow(target: ThreeDragTarget, onChange: (ThreeDragTarget) -> Unit) {
+    val choices = listOf(ThreeDragTarget.OPACITY to t("Opacity"), ThreeDragTarget.FLOW to t("Flow"), ThreeDragTarget.SOFTNESS to t("Softness"))
+    Row(Modifier.fillMaxWidth().height(71.dp).padding(start = 28.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(t("Change"), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(92.dp))
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for ((choice, label) in choices) {
+                val chosen = choice == target
+                Box(
+                    Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(18.dp)).background(if (chosen) Pc.Accent else ScreenFill).clickable { onChange(choice) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label, color = if (chosen) Color.White else Ink, fontSize = 14.sp, maxLines = 1)
+                }
+            }
+        }
+    }
 }
 
 /** A way of touching: its name and what it does, and its switch. */

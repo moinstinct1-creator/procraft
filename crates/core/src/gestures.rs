@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use crate::i18n::spoken;
-use crate::touch::{GestureAction, TouchSettings};
+use crate::touch::{GestureAction, ThreeDragTarget, TouchSettings};
 
 /// What a gesture can do: the pages of Gesture controls.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, uniffi::Enum)]
@@ -324,7 +324,7 @@ pub fn gesture_options(purpose: GesturePurpose) -> Vec<GestureOption> {
             own(
                 "THREE_DRAG",
                 spoken("Three fingers for size and opacity"),
-                spoken("Three fingers dragged up and down change the brush's size, across its opacity"),
+                spoken("Three fingers dragged up and down change the brush's size, across its opacity, flow or softness"),
                 false,
                 false,
             ),
@@ -522,6 +522,8 @@ impl GestureSettings {
             pen_second_button: action(self.purpose_of(Trigger::PenSqueeze)),
             scrub: self.is_on(GesturePurpose::ClearLayer, "SCRUB".to_owned()),
             three_drag: general("THREE_DRAG"),
+            // the app picks what the drag changes, over this; opacity unless it says otherwise
+            three_drag_target: ThreeDragTarget::Opacity,
             hover_touch: self.is_on(GesturePurpose::Hover, "HOVER_TOUCH".to_owned()),
             hold_ms: f64::from(self.delay(hold.unwrap_or(GesturePurpose::Eyedropper))) * 1000.0,
             quickshape_ms: f64::from(self.delay(GesturePurpose::Quickshape)) * 1000.0,

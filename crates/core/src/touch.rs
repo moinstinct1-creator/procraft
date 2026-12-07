@@ -47,6 +47,12 @@ const TAP_REACH: f32 = 6.0;
 const FINGERS_TAP_SLOP: f32 = 15.0;
 /// A touch on the canvas with a panel open moved this far (points) is a drag, not a tap.
 const PANEL_SLOP: f32 = 10.0;
+/// A finger the pen put aside that stays within this (points) of where it landed for
+/// [`CONSTRAINT_MS`] is held on purpose: it tightens what the pen does until it lifts.
+const CONSTRAINT_SLOP: f32 = 8.0;
+const CONSTRAINT_MS: f64 = 200.0;
+/// Held, it lets go if it goes this far (points) from where it landed after all.
+const CONSTRAINT_LET_GO: f32 = 24.0;
 /// Fingers together on the canvas leave the view as it is until they have gone this far between
 /// them (points) from where they landed, so a tap doesn't nudge it: measured over 8, under 12.
 const VIEW_SLOP: f32 = 10.0;
@@ -156,6 +162,14 @@ pub struct Fill {
     pub threshold: f32,
 }
 
+/// What three fingers dragged across change: the brush's opacity, its flow, or its softness.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum ThreeDragTarget {
+    Opacity,
+    Flow,
+    Softness,
+}
+
 /// What a way of touching is set to do (Gesture controls).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum GestureAction {
@@ -207,8 +221,11 @@ pub struct TouchSettings {
     pub pen_second_button: Option<GestureAction>,
     /// Three fingers rubbed back and forth clear the layer.
     pub scrub: bool,
-    /// Three fingers dragged up and down change the brush's size, and across it its opacity.
+    /// Three fingers dragged up and down change the brush's size, and across it its opacity,
+    /// its flow or its softness, as `three_drag_target` says.
     pub three_drag: bool,
+    /// What three fingers dragged across change.
+    pub three_drag_target: ThreeDragTarget,
     /// The pen's barrel rolled turns Liquify's twirl.
     pub liquify_roll: bool,
     /// While the pen hovers over the canvas, a finger dragged across moves the brush's opacity and
@@ -260,6 +277,7 @@ impl Default for TouchSettings {
             pen_second_button: None,
             scrub: true,
             three_drag: false,
+            three_drag_target: ThreeDragTarget::Opacity,
             liquify_roll: true,
             hover_touch: false,
             hold_ms: 400.0,
@@ -512,6 +530,18 @@ struct Down {
     from: (f32, f32),
 }
 
+/// A finger the pen put aside, kept still: held, it tightens what the pen does (a transform's
+/// turns and sizes, a crop's ratio, QuickShape's shapes) until it lifts or the pen's touch ends.
+#[derive(Clone, Copy, Debug)]
+struct Constraint {
+    id: u64,
+    /// Where it landed.
+    at: (f32, f32),
+    /// Its input's time as it landed.
+    since: f64,
+    engaged: bool,
+}
+
 /// A touch waiting for an open panel: its kind, its first input, and its input since.
 struct Held {
     kind: PointerKind,
@@ -650,6 +680,8 @@ pub(crate) struct Touches {
     /// kind and first input), and the hand's touches, which do nothing until they lift.
     palm_wait: Option<(u64, PointerKind, Vec<PenSample>)>,
     palms: Vec<u64>,
+    /// A finger of the hand's, kept still, that the pen follows instead of ignoring.
+    constraint: Option<Constraint>,
     /// A pen has given a pressure over nothing (in this artwork, or another since the app
     /// started): from then on a pen touching at none is held near the glass, not pressing. One
     /// not yet known to waits [`PEN_PRESSURE_WAIT_MS`] for one (see `pen_waiting`).
@@ -766,6 +798,7 @@ impl Default for Touches {
             pen_left: None,
             palm_wait: None,
             palms: Vec::new(),
+            constraint: None,
             pen_pressure: PEN_PRESSURE.load(Ordering::Relaxed),
             pen_no_pressure: false,
             pen_unpressed: None,
@@ -1367,7 +1400,11 @@ impl CanvasSession {
         {
             let waiting = t.palm_wait.take();
             match waiting {
-                _ if t.pen_pointer.is_some() => t.palms.push(id),
+                _ if t.pen_pointer.is_some() => {
+                    t.palms.push(id);
+                    // kept still, it may yet be a finger held on purpose: it waits to see
+                    t.constraint = Some(Constraint { id, at: (first.x, first.y), since: first.time_ms, engaged: false });
+                }
                 None => t.palm_wait = Some((id, kind, samples)),
                 Some((other, other_kind, other_samples)) => {
                     let landed = last_of(&other_samples).map_or(f64::MIN, |s| s.time_ms);
@@ -1510,6 +1547,18 @@ impl CanvasSession {
             Self::pen_input(&mut t, &mut samples);
         }
         let at = (last.x, last.y);
+        // a finger waiting to be a hold that goes somewhere is the hand's, as it was taken for
+        if let Some(c) = t.constraint
+            && c.id == id
+        {
+            let far = dist(at, c.at) > if c.engaged { CONSTRAINT_LET_GO } else { CONSTRAINT_SLOP } * t.scale;
+            if far {
+                t.constraint = None;
+                drop(t);
+                self.shared.lock().constraint_hold = false;
+                return out;
+            }
+        }
         let Some(d) = t.down.iter_mut().find(|d| d.id == id) else { return out };
         d.at = at;
         if let Some((pointer, purpose)) = t.modify_pointer {
@@ -1755,8 +1804,9 @@ impl CanvasSession {
                 if t.down.len() >= 3 && t.settings.three_drag {
                     // dragged: the brush's size across, its opacity up and down
                     let step = Self::three_drag_step(&mut t);
+                    let target = t.settings.three_drag_target;
                     drop(t);
-                    self.brush_from_three(step, &mut out);
+                    self.brush_from_three(step, target, &mut out);
                 } else if t.down.len() >= 3 {
                     Self::scrub(&mut t, &mut out);
                 } else if t.box_pinch.is_some() {
@@ -1833,6 +1883,7 @@ impl CanvasSession {
             let mut t = self.touches();
             t.palms.clear();
             t.palm_wait = None;
+            t.constraint = None;
             if t.pen_pointer.take().is_some() {
                 t.pen_left = Some(std::time::Instant::now());
             }
@@ -1840,6 +1891,7 @@ impl CanvasSession {
             t.pen_wait_due = None;
             (t.down.iter().map(|d| d.id).collect(), t.pen_unpressed.take().is_some())
         };
+        self.shared.lock().constraint_hold = false;
         let mut out = if unpressed { self.pen_hover_ends() } else { Vec::new() };
         for id in ids {
             out.extend(self.lifted(id, Vec::new(), true));
@@ -1865,6 +1917,20 @@ impl CanvasSession {
         };
         if let Some((id, kind)) = waited {
             out.extend(self.pen_without_pressure(id, kind, false));
+        }
+        // a finger kept still this long while the pen works is held on purpose: from now on it
+        // tightens what the pen does
+        {
+            let mut t = self.touches();
+            let waiting = t.constraint.filter(|c| !c.engaged && now_ms - c.since >= CONSTRAINT_MS);
+            if let Some(c) = waiting
+                && t.pen_pointer.is_some()
+                && t.down.iter().any(|d| Some(d.id) == t.pen_pointer)
+            {
+                t.constraint = Some(Constraint { engaged: true, ..c });
+                drop(t);
+                self.shared.lock().constraint_hold = true;
+            }
         }
         let mut t = self.touches();
         // a finger waiting for a panel held still: the hold goes on below, the panel staying
@@ -2425,6 +2491,21 @@ impl CanvasSession {
                 Some(last) => t.pen_lifted_ms = Some(last.time_ms),
                 None => t.pen_left = Some(std::time::Instant::now()),
             }
+        }
+        // the finger held to tighten the pen's work lets go as it lifts, or as the pen's touch ends
+        if t.constraint.is_some_and(|c| c.id == id) {
+            t.constraint = None;
+        }
+        if t.constraint.is_some() && t.pen_pointer.is_none() {
+            t.constraint = None;
+        }
+        if t.constraint.is_none() {
+            drop(t);
+            let mut st = self.shared.lock();
+            if st.constraint_hold {
+                st.constraint_hold = false;
+            }
+            t = self.touches();
         }
         // the hand's touches lift as they landed: doing nothing
         if t.palm_wait.as_ref().is_some_and(|(waiting, _, _)| *waiting == id) {
@@ -3112,17 +3193,38 @@ impl CanvasSession {
     }
 
     /// Three fingers dragged up make the brush bigger, down smaller; dragged right they make it
-    /// less see-through, left more.
-    fn brush_from_three(&self, step: (f32, f32), out: &mut Vec<TouchCommand>) {
+    /// less see-through, left more (or, set so, its flow more or less, or its edge harder or
+    /// softer).
+    fn brush_from_three(&self, step: (f32, f32), target: ThreeDragTarget, out: &mut Vec<TouchCommand>) {
         let (dx, dy) = step;
         if dx == 0.0 && dy == 0.0 {
             return;
         }
         let mut st = self.shared.lock();
         let (w, h) = (st.window_size.0.max(1) as f32, st.window_size.1.max(1) as f32);
-        let sliders = st.sliders_mut();
-        sliders.size = (sliders.size - dy / h).clamp(0.0, 1.0);
-        sliders.opacity = (sliders.opacity + dx / w).clamp(0.0, 1.0);
+        let across = dx / w;
+        let tool = st.tool;
+        match target {
+            ThreeDragTarget::Opacity => {
+                let sliders = st.sliders_mut();
+                sliders.size = (sliders.size - dy / h).clamp(0.0, 1.0);
+                sliders.opacity = (sliders.opacity + across).clamp(0.0, 1.0);
+            }
+            ThreeDragTarget::Flow | ThreeDragTarget::Softness => {
+                // the size is the slider either way; across moves a setting of the brush itself
+                let flow = matches!(target, ThreeDragTarget::Flow);
+                let key = if flow { "flow" } else { "hardness" };
+                let current = st.brush(tool).setting(key);
+                let value = (current + if flow { across } else { -across }).clamp(0.0, 1.0);
+                {
+                    let sliders = st.sliders_mut();
+                    sliders.size = (sliders.size - dy / h).clamp(0.0, 1.0);
+                }
+                if let Some(brush) = st.brush_mut(tool) {
+                    brush.set_setting(key, value);
+                }
+            }
+        }
         drop(st);
         out.push(TouchCommand::BrushChanged);
     }
@@ -4625,7 +4727,7 @@ mod tests {
         s.set_brush_opacity(0.5);
         let mut out = Vec::new();
         // up: the largest size
-        s.brush_from_three((0.0, -0.25), &mut out);
+        s.brush_from_three((0.0, -0.25), ThreeDragTarget::Opacity, &mut out);
         {
             let mut st = s.shared.lock();
             let sl = st.sliders_mut();
@@ -4633,7 +4735,7 @@ mod tests {
             assert!((sl.opacity - 0.5).abs() < 1e-6, "up left the opacity alone");
         }
         // right: the most opacity
-        s.brush_from_three((0.25, 0.0), &mut out);
+        s.brush_from_three((0.25, 0.0), ThreeDragTarget::Opacity, &mut out);
         {
             let mut st = s.shared.lock();
             let sl = st.sliders_mut();
@@ -4641,8 +4743,8 @@ mod tests {
             assert!((sl.size - 0.75).abs() < 1e-6, "right left the size alone");
         }
         // and the other way
-        s.brush_from_three((0.0, 0.5), &mut out);
-        s.brush_from_three((-0.5, 0.0), &mut out);
+        s.brush_from_three((0.0, 0.5), ThreeDragTarget::Opacity, &mut out);
+        s.brush_from_three((-0.5, 0.0), ThreeDragTarget::Opacity, &mut out);
         let mut st = s.shared.lock();
         let sl = st.sliders_mut();
         assert!(sl.size < 0.5, "down made the brush smaller");

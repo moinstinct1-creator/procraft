@@ -908,6 +908,10 @@ pub(crate) struct State {
     transform_mode: procraft_engine::transform::TransformMode,
     interpolation: transform::Interpolation,
     transform_guides: transform::GuideSettings,
+    /// A finger held still while the pen works (Touch-Alt's constraint): turns keep to quarter
+    /// turns, resizes to whole sizes, a crop's frame keeps its ratio, and QuickShape prefers the
+    /// square, the equilateral triangle and a line on a 15° step.
+    pub(crate) constraint_hold: bool,
     /// An open transform's layers, while what its box snaps onto (the other layers' bounds) isn't
     /// found yet: snapping was off as it began; found when snapping comes on.
     snap_pending: Option<Vec<procraft_engine::document::LayerId>>,
@@ -2332,6 +2336,7 @@ impl CanvasSession {
             transform_mode: procraft_engine::transform::TransformMode::Freeform,
             interpolation: transform::Interpolation::Bilinear,
             transform_guides: transform::GuideSettings::default(),
+            constraint_hold: false,
             snap_pending: None,
             selection: None,
             saved_selections: Vec::new(),

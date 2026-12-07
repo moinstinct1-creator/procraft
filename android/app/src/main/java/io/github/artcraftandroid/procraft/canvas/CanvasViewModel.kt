@@ -2529,6 +2529,29 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     var fitInside = interfacePrefs.getBoolean(FIT_INSIDE, false)
         private set
 
+    /** What three fingers dragged across change: the brush's opacity, its flow, or its softness. */
+    var threeDragTarget by mutableStateOf(
+        when (interfacePrefs.getString(THREE_DRAG_TARGET, "opacity")) {
+            "flow" -> io.github.artcraftandroid.procraft.core.ThreeDragTarget.FLOW
+            "softness" -> io.github.artcraftandroid.procraft.core.ThreeDragTarget.SOFTNESS
+            else -> io.github.artcraftandroid.procraft.core.ThreeDragTarget.OPACITY
+        },
+    )
+        private set
+
+    /** Three fingers across change the brush's opacity, flow or softness: kept as the app ships. */
+    fun changeThreeDragTarget(target: io.github.artcraftandroid.procraft.core.ThreeDragTarget) {
+        if (threeDragTarget == target) return
+        feedback()
+        threeDragTarget = target
+        val kept = when (target) {
+            io.github.artcraftandroid.procraft.core.ThreeDragTarget.FLOW -> "flow"
+            io.github.artcraftandroid.procraft.core.ThreeDragTarget.SOFTNESS -> "softness"
+            else -> "opacity"
+        }
+        interfacePrefs.edit().putString(THREE_DRAG_TARGET, kept).apply()
+    }
+
     /** The top bar is put away while drawing, leaving its room to the artwork; the side bar stays. */
     var topBarHidden by mutableStateOf(interfacePrefs.getBoolean(HIDE_TOP_BAR, false))
         private set
@@ -4084,6 +4107,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     /** The gesture settings as the canvas's touches (in the shared core) take them. */
     fun touchSettings(): io.github.artcraftandroid.procraft.core.TouchSettings =
         tabletTouchSettings(gestures.touchSettings(rapidUndoDelay * 1000.0), penButtonActions, penButtonPlugins.map { it?.takeIf(penActionKeys::contains) })
+            .copy(three_drag_target = threeDragTarget)
 
     /** The middle of the screen (window pixels), for menus a button opens. */
     var screenCentre = Offset(800f, 1280f)
@@ -5515,6 +5539,11 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     fun cropDrag(at: Offset) {
         session?.cropDrag(at.x, at.y)
         readCrop()
+    }
+
+    /** A finger held while the frame is dragged keeps its ratio, for as long as it is held. */
+    fun cropConstrain(on: Boolean) {
+        session?.cropConstrain(on)
     }
 
     fun cropRelease() {
@@ -10433,6 +10462,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
         /** The top bar put away, so the drawing has its room: the side bar and the rest stay. */
         const val HIDE_TOP_BAR = "hide_top_bar"
+        const val THREE_DRAG_TARGET = "three_drag_target"
         const val NO_TIME_LAPSE = "no_time_lapse"
         const val SIMPLIFIED_UNDOS = "simplified_undos"
 
