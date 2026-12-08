@@ -151,7 +151,7 @@ internal class KeypadFit(width: Dp, wide: Boolean, room: Dp) {
 
 /** The units sizes are typed in: the key's name (in full, and short on a compact keypad), the unit's (as presets keep it) and its mark. */
 internal enum class SizeUnit(val label: String, val short: String, val key: String, val mark: String) {
-    MILLIMETERS(t("Millimeters"), "MM", "mm", "mm"), CENTIMETERS(t("Centimeters"), "CM", "cm", "cm"), INCHES(t("Inches"), "IN", "in", "″"), PIXELS(t("Pixels"), t("PX"), "px", "px")
+    MILLIMETERS(t("Millimeters"), t("MM"), "mm", "mm"), CENTIMETERS(t("Centimeters"), t("CM"), "cm", "cm"), INCHES(t("Inches"), t("IN"), "in", "″"), PIXELS(t("Pixels"), t("PX"), "px", "px")
 }
 
 /** The fields the keypad types into. */
@@ -305,7 +305,7 @@ fun CustomCanvasScreen(vm: CanvasViewModel, onMade: () -> Unit) {
                     }
                     Spacer(Modifier.height(24.dp))
                     Group {
-                        SizeRow("DPI", if (field == Field.DPI && typed.isNotEmpty()) typed else "${dpi.roundToInt()}", "", field == Field.DPI) { commit(); field = Field.DPI }
+                        SizeRow(t("DPI"), if (field == Field.DPI && typed.isNotEmpty()) typed else "${dpi.roundToInt()}", "", field == Field.DPI) { commit(); field = Field.DPI }
                         Line()
                         val p = preset()
                         SizeRow(t("Maximum Layers"), "${vm.layersFor(p.width, p.height)}", "", false) {}
