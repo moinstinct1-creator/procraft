@@ -131,7 +131,7 @@ fun AdjustmentsPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modif
                 if (actions.isNotEmpty()) MenuGroup(actions) { action -> MenuRow(t(action.label)) { vm.runPluginAction(action.key) } }
             } else {
                 for (group in Adjustment.groups) {
-                    MenuGroup(group) { a -> MenuRow(a.label) { vm.startAdjustment(a) } }
+                    MenuGroup(group) { a -> MenuRow(t(a.label)) { vm.startAdjustment(a) } }
                 }
                 if (filters.isNotEmpty() || actions.isNotEmpty()) {
                     MenuGroup(listOf(t("Plugins"))) { label -> MenuRow(label) { showFilters = true } }
@@ -186,7 +186,7 @@ fun AdjustmentBar(vm: CanvasViewModel, modifier: Modifier = Modifier) {
                 // drawn in a 32 frame, shown as it is
                 Icon(a.icon(), contentDescription = null, tint = ModeText, modifier = Modifier.requiredSize(32.dp))
             }
-            Text(vm.pluginFilter?.name ?: a.label, color = ModeText, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(vm.pluginFilter?.name ?: t(a.label), color = ModeText, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             if (a.swiped) {
                 Spacer(Modifier.width(3.dp))
                 Text("${(vm.adjustAmount * 100).roundToInt()}%", color = ModeText, fontSize = 14.sp, maxLines = 1)

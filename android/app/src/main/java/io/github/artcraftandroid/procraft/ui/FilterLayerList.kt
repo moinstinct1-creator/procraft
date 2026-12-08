@@ -77,14 +77,14 @@ internal fun FilterLayerList(filters: List<PluginLayerFilter>, onPick: (String) 
                     for ((group, list) in groups) {
                         item(key = "group $group") {
                             Box(Modifier.fillMaxWidth().height(38.dp), contentAlignment = Alignment.BottomStart) {
-                                Text(group, color = FiltersDim, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(bottom = 10.dp))
+                                Text(t(group), color = FiltersDim, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(bottom = 10.dp))
                             }
                         }
                         for (f in list) {
                             item(key = f.id) {
                                 Column(Modifier.fillMaxWidth().height(44.dp).clickable { onPick(f.id) }) {
                                     Box(Modifier.weight(1f).fillMaxWidth().padding(start = 12.dp), contentAlignment = Alignment.CenterStart) {
-                                        Text(f.label, color = FiltersInk, fontSize = 17.sp, maxLines = 1)
+                                        Text(t(f.label), color = FiltersInk, fontSize = 17.sp, maxLines = 1)
                                     }
                                     Box(Modifier.fillMaxWidth().padding(start = 12.dp).height(1.dp).background(FiltersRule))
                                 }

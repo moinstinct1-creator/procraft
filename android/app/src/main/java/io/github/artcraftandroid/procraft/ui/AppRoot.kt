@@ -563,7 +563,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
             // a passing message goes in the band under the top bar, as what undo and redo did
             vm.message?.let { text ->
                 androidx.compose.runtime.LaunchedEffect(text) {
-                    vm.showNotice(text)
+                    vm.showNotice(t(text))
                     vm.message = null
                 }
             }

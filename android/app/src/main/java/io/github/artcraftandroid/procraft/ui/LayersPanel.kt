@@ -639,7 +639,7 @@ private fun NewLayerMenu(
             // beside its badge, as its layers' thumbnails show it (a plug when it draws none)
             val badge = remember(kind) { io.github.artcraftandroid.procraft.core.pluginKindBadge(kind) }
             val ink = Pc.MenuInk
-            MenuItem(kind.label, ink, null, onClick = {
+            MenuItem(t(kind.label), ink, null, onClick = {
                 onDismiss()
                 vm.addPluginLayer(kind.key)
             }) {
@@ -1421,7 +1421,7 @@ private fun LayerOptions(open: Boolean, vm: CanvasViewModel, l: LayerInfo, rowY:
                         LayerOption.COMBINE_DOWN -> { { vm.combineDown(l) } }
                         LayerOption.MERGE_MASK -> { { vm.mergeMask(l) } }
                     }
-                    Option(r.label, checked = r.switchOn, enabled = r.enabled, onClick = { act(); onDone() })
+                    Option(t(r.label), checked = r.switchOn, enabled = r.enabled, onClick = { act(); onDone() })
                 }
                 for (action in actions) {
                     Option(t(action.label), onClick = { onDone(); vm.runPluginAction(action.key) })
