@@ -9651,6 +9651,24 @@ fn the_reference_windows_read_the_canvas_once_while_it_stays_as_it_is() {
     assert_eq!(s.reference_canvas(700).map(|t| t.rgba[..4].to_vec()), Some(vec![0, 255, 0, 255]));
 }
 
+/// The picture a Reference window shows of the canvas is the canvas's own, not the screen's:
+/// turning the canvas on the screen leaves it as it was, so the window's picture is level with the
+/// screen whichever way the canvas under it is turned.
+#[test]
+fn the_reference_window_s_picture_does_not_turn_with_the_canvas() {
+    let Some(s) = session(512, 256) else { return };
+    s.set_background_color(0.0, 0.0, 1.0, true);
+    // something that is not the same all over, so a turn would show
+    s.stroke_begin(PointerKind::Finger, vec![sample(5.0, 5.0, 0.0)]);
+    s.stroke_end(vec![]);
+    let flat = s.canvas_thumbnail(128).unwrap();
+    s.view_gesture(0.0, 0.0, 0.0, 0.0, 1.0, 0.6);
+    assert!((s.view_turn() - 0.6).abs() < 1e-3, "the canvas turned: {}", s.view_turn());
+    let turned = s.canvas_thumbnail(128).unwrap();
+    assert_eq!((turned.width, turned.height), (flat.width, flat.height));
+    assert_eq!(turned.rgba, flat.rgba);
+}
+
 #[test]
 fn the_canvas_thumbnail_is_the_picture() {
     let Some(s) = session(64, 64) else { return };

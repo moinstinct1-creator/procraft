@@ -68,12 +68,16 @@ pub struct ReferencePlace {
     pub y: f32,
 }
 
-fn view_of([zoom, x, y]: [f32; 3]) -> ReferenceView {
-    ReferenceView { zoom, x, y }
+fn view_of([zoom, x, y]: [f32; 3], turn: f32) -> ReferenceView {
+    ReferenceView { zoom, x, y, turn: if turn.is_finite() { turn } else { 0.0 } }
 }
 
-fn kept_view(v: ReferenceView) -> [f32; 3] {
-    if [v.zoom, v.x, v.y].iter().all(|n| n.is_finite()) { [v.zoom, v.x, v.y] } else { [1.0, 0.0, 0.0] }
+fn kept_view(v: ReferenceView) -> ([f32; 3], f32) {
+    if [v.zoom, v.x, v.y].iter().all(|n| n.is_finite()) {
+        ([v.zoom, v.x, v.y], if v.turn.is_finite() { v.turn.rem_euclid(std::f32::consts::TAU) } else { 0.0 })
+    } else {
+        ([1.0, 0.0, 0.0], 0.0)
+    }
 }
 
 /// `w` as an app shows it, on a `model` or not: an artwork that isn't one shows its canvas where
@@ -95,8 +99,8 @@ fn state_of(w: &ReferenceWindow, model: bool) -> ReferenceWindowState {
         placed: w.at.is_some(),
         x,
         y,
-        canvas_view: view_of(w.canvas_view),
-        image_view: view_of(w.image_view),
+        canvas_view: view_of(w.canvas_view, w.canvas_turn),
+        image_view: view_of(w.image_view, w.image_turn),
     }
 }
 
@@ -115,8 +119,8 @@ fn take_state(w: &mut ReferenceWindow, state: ReferenceWindowState, model: bool)
     }
     w.size = pair(state.sized, state.width, state.height);
     w.at = pair(state.placed, state.x, state.y);
-    w.canvas_view = kept_view(state.canvas_view);
-    w.image_view = kept_view(state.image_view);
+    (w.canvas_view, w.canvas_turn) = kept_view(state.canvas_view);
+    (w.image_view, w.image_turn) = kept_view(state.image_view);
 }
 
 /// `png` as it shows: a package's picture is kept with the turn it is to be shown at, one of the

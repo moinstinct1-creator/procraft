@@ -10,11 +10,14 @@ pub struct ReferenceView {
     pub zoom: f32,
     pub x: f32,
     pub y: f32,
+    /// How far the picture is turned clockwise about its middle (radians, brought back within a
+    /// whole turn): a two-finger turn in the window, as a picture is turned by hand.
+    pub turn: f32,
 }
 
 impl Default for ReferenceView {
     fn default() -> ReferenceView {
-        ReferenceView { zoom: 1.0, x: 0.0, y: 0.0 }
+        ReferenceView { zoom: 1.0, x: 0.0, y: 0.0, turn: 0.0 }
     }
 }
 
@@ -63,7 +66,15 @@ pub fn reference_view_pinched(
     let mx = to_x - (from_x - (cx + view.x)) * k;
     let my = to_y - (from_y - (cy + view.y)) * k;
     let (half_w, half_h) = (sizes.picture_width * after / 2.0, sizes.picture_height * after / 2.0);
-    ReferenceView { zoom, x: (mx - cx).clamp(-half_w, half_w), y: (my - cy).clamp(-half_h, half_h) }
+    ReferenceView { zoom, x: (mx - cx).clamp(-half_w, half_w), y: (my - cy).clamp(-half_h, half_h), turn: view.turn }
+}
+
+/// The view with its picture turned `turn` radians further clockwise about its middle, brought back
+/// within a whole turn: two fingers turning in the window turn the picture as a picture is turned.
+#[uniffi::export]
+pub fn reference_view_turned(view: ReferenceView, turn: f32) -> ReferenceView {
+    let turn = if turn.is_finite() { turn } else { 0.0 };
+    ReferenceView { turn: (view.turn + turn).rem_euclid(std::f32::consts::TAU), ..view }
 }
 
 /// The side the canvas is read at for a window showing it before the window's size is known.
@@ -129,6 +140,11 @@ pub fn reference_picture_point(view: ReferenceView, sizes: ReferenceSizes, x: f3
         return None;
     }
     let (mx, my) = (sizes.window_width / 2.0 + view.x, sizes.window_height / 2.0 + view.y);
+    // the picture's turn taken off the point, about its middle (which a turn leaves where it is)
+    let turn = if view.turn.is_finite() { view.turn } else { 0.0 };
+    let (dx, dy) = (x - mx, y - my);
+    let (sin, cos) = (-turn).sin_cos();
+    let (x, y) = (mx + dx * cos - dy * sin, my + dx * sin + dy * cos);
     let px = (x - mx) / s + sizes.picture_width / 2.0;
     let py = (y - my) / s + sizes.picture_height / 2.0;
     let on = (0.0..sizes.picture_width).contains(&px) && (0.0..sizes.picture_height).contains(&py);
@@ -153,6 +169,21 @@ mod tests {
         );
         // above the picture, in the window's empty band
         assert_eq!(reference_picture_point(ReferenceView::default(), SIZES, 200.0, 50.0), None);
+    }
+
+    #[test]
+    fn a_turned_picture_is_picked_where_it_is_seen() {
+        // a quarter turn clockwise: what was left of the middle shows above it
+        let turned = reference_view_turned(ReferenceView::default(), std::f32::consts::FRAC_PI_2);
+        assert!((turned.turn - std::f32::consts::FRAC_PI_2).abs() < 1e-6);
+        let above = reference_picture_point(turned, SIZES, 200.0, 150.0).unwrap();
+        assert!((above[0] - 375.0).abs() < 1e-3 && (above[1] - 250.0).abs() < 1e-3, "{above:?}");
+        // the middle stays the middle
+        let middle = reference_picture_point(turned, SIZES, 200.0, 200.0).unwrap();
+        assert!((middle[0] - 500.0).abs() < 1e-3 && (middle[1] - 250.0).abs() < 1e-3, "{middle:?}");
+        // a whole turn comes back to upright
+        let round = reference_view_turned(turned, std::f32::consts::TAU);
+        assert!(round.turn.abs() < 1e-3, "{}", round.turn);
     }
 
     #[test]

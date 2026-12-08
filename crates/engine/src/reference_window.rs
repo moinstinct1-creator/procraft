@@ -85,6 +85,10 @@ pub struct ReferenceWindow {
     /// How the canvas and the image each sit in it: zoom, then how far moved.
     pub canvas_view: [f32; 3],
     pub image_view: [f32; 3],
+    /// How far each picture is turned clockwise about its middle (radians, within a whole turn),
+    /// once it has been turned by hand: a file that never had one is upright.
+    pub canvas_turn: f32,
+    pub image_turn: f32,
     /// On a model, the canvas kind shows the model itself, turned on its own, not its texture.
     /// Kept as it came on an artwork that isn't a model, which shows the canvas.
     pub three_d: bool,
@@ -103,6 +107,8 @@ impl Default for ReferenceWindow {
             at: None,
             canvas_view: [1.0, 0.0, 0.0],
             image_view: [1.0, 0.0, 0.0],
+            canvas_turn: 0.0,
+            image_turn: 0.0,
             corner: 0,
             docked: false,
             three_d: false,

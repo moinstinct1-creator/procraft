@@ -11,6 +11,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -222,12 +223,16 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
                         val r = io.github.artcraftandroid.procraft.core.referencePictureRect(view, pictureSizes(size.width, size.height, shown))
                         // the canvas's pixels crisp from 100%, as on the canvas
                         val crisp = w.mode == CanvasViewModel.ReferenceMode.CANVAS && w.canvasWhole && r[2] >= shown.width * this.density * 0.999f
-                        drawImage(
-                            shown,
-                            dstOffset = IntOffset(r[0].roundToInt(), r[1].roundToInt()),
-                            dstSize = IntSize(r[2].roundToInt(), r[3].roundToInt()),
-                            filterQuality = if (crisp) androidx.compose.ui.graphics.FilterQuality.None else androidx.compose.ui.graphics.FilterQuality.Low,
-                        )
+                        // turned by hand, it shows turned about its own middle, which stays where it is
+                        val degrees = if (view.turn.isFinite()) Math.toDegrees(view.turn.toDouble()).toFloat() else 0f
+                        rotate(degrees, Offset(r[0] + r[2] / 2f, r[1] + r[3] / 2f)) {
+                            drawImage(
+                                shown,
+                                dstOffset = IntOffset(r[0].roundToInt(), r[1].roundToInt()),
+                                dstSize = IntSize(r[2].roundToInt(), r[3].roundToInt()),
+                                filterQuality = if (crisp) androidx.compose.ui.graphics.FilterQuality.None else androidx.compose.ui.graphics.FilterQuality.Low,
+                            )
+                        }
                         // the phone's frame: the part of the canvas the screen shows now, as its share
                         // of the artwork, put at that same share of what the window shows, so the
                         // canvas and a picture imported both say where he is
@@ -465,6 +470,17 @@ private suspend fun PointerInputScope.pictureGestures(vm: CanvasViewModel, w: Ca
             val after = both.fold(Offset.Zero) { a, c -> a + c.position } / both.size.toFloat()
             val apartBefore = both.sumOf { (it.previousPosition - before).getDistance().toDouble() }.toFloat()
             val apartAfter = both.sumOf { (it.position - after).getDistance().toDouble() }.toFloat()
+            // two fingers turning round each other turn the picture as they go (screen angles are
+            // clockwise already, as the picture's own turn is)
+            if (both.size == 2) {
+                val one = both[0]
+                val was = kotlin.math.atan2(one.previousPosition.y - before.y, one.previousPosition.x - before.x)
+                val now = kotlin.math.atan2(one.position.y - after.y, one.position.x - after.x)
+                var turned = now - was
+                if (turned > Math.PI) turned -= (2.0 * Math.PI).toFloat()
+                if (turned < -Math.PI) turned += (2.0 * Math.PI).toFloat()
+                w.turn(sizes, turned)
+            }
             w.pinch(sizes, before, after, if (apartBefore > 0f) apartAfter / apartBefore else 1f)
         }
     }

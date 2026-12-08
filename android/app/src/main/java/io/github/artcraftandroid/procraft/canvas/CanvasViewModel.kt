@@ -5665,9 +5665,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         private var pictureJob: Job? = null
 
         /** How the window shows the canvas and a picture imported, each zoomed and moved by two fingers on its own. */
-        var canvasView by mutableStateOf(io.github.artcraftandroid.procraft.core.ReferenceView(1f, 0f, 0f))
+        var canvasView by mutableStateOf(io.github.artcraftandroid.procraft.core.ReferenceView(1f, 0f, 0f, 0f))
             private set
-        var imageView by mutableStateOf(io.github.artcraftandroid.procraft.core.ReferenceView(1f, 0f, 0f))
+        var imageView by mutableStateOf(io.github.artcraftandroid.procraft.core.ReferenceView(1f, 0f, 0f, 0f))
             private set
 
         /** Where the window is (window pixels), and the size of its picture. */
@@ -5774,8 +5774,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             canvas = null
             canvasWhole = false
             image = null
-            canvasView = io.github.artcraftandroid.procraft.core.ReferenceView(1f, 0f, 0f)
-            imageView = io.github.artcraftandroid.procraft.core.ReferenceView(1f, 0f, 0f)
+            canvasView = io.github.artcraftandroid.procraft.core.ReferenceView(1f, 0f, 0f, 0f)
+            imageView = io.github.artcraftandroid.procraft.core.ReferenceView(1f, 0f, 0f, 0f)
             offset = Offset.Unspecified
             barsHidden = false
             size = first
@@ -5901,7 +5901,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 } else if (s != null && session === s) {
                     stopReading()
                     this@ReferenceWindow.image = image.asImageBitmap()
-                    imageView = io.github.artcraftandroid.procraft.core.ReferenceView(1f, 0f, 0f)
+                    imageView = io.github.artcraftandroid.procraft.core.ReferenceView(1f, 0f, 0f, 0f)
                     keep()
                     // kept with the artwork as a PNG, whatever kind of file it came from
                     withContext(Dispatchers.IO) {
@@ -5919,7 +5919,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
         /** Two taps on the window's picture: it fits the window again, the bars out of the way. */
         fun fit() {
-            val fitted = io.github.artcraftandroid.procraft.core.ReferenceView(1f, 0f, 0f)
+            val fitted = io.github.artcraftandroid.procraft.core.ReferenceView(1f, 0f, 0f, 0f)
             if (mode == ReferenceMode.IMAGE) imageView = fitted else canvasView = fitted
             barsHidden = true
             keep()
@@ -5928,7 +5928,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         fun clear() {
             stopReading()
             image = null
-            imageView = io.github.artcraftandroid.procraft.core.ReferenceView(1f, 0f, 0f)
+            imageView = io.github.artcraftandroid.procraft.core.ReferenceView(1f, 0f, 0f, 0f)
             session?.clearReferencePictureAt(index.toUInt())
             keep()
         }
@@ -5937,6 +5937,16 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
          * Two fingers on the window's picture ([sizes]) moved from [from] to [to] (their middle, pixels
          * in the picture's area), [spread] times as far apart: the picture zooms and moves with them.
          */
+        /** Two fingers turning on the picture: it turns by [turn] radians about its middle, as a picture is turned by hand. */
+        fun turn(sizes: io.github.artcraftandroid.procraft.core.ReferenceSizes, turn: Float) {
+            if (mode == ReferenceMode.MODEL) return
+            val image = mode == ReferenceMode.IMAGE
+            val view = if (image) imageView else canvasView
+            val next = io.github.artcraftandroid.procraft.core.referenceViewTurned(view, turn)
+            if (image) imageView = next else canvasView = next
+            keep()
+        }
+
         fun pinch(sizes: io.github.artcraftandroid.procraft.core.ReferenceSizes, from: Offset, to: Offset, spread: Float) {
             val image = mode == ReferenceMode.IMAGE
             val view = if (image) imageView else canvasView
@@ -6043,8 +6053,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             placed = placed,
             x = if (placed) from.offset.x / density + step else 0f,
             y = if (placed) from.offset.y / density + step else 0f,
-            canvasView = io.github.artcraftandroid.procraft.core.ReferenceView(1f, 0f, 0f),
-            imageView = io.github.artcraftandroid.procraft.core.ReferenceView(1f, 0f, 0f),
+            canvasView = io.github.artcraftandroid.procraft.core.ReferenceView(1f, 0f, 0f, 0f),
+            imageView = io.github.artcraftandroid.procraft.core.ReferenceView(1f, 0f, 0f, 0f),
         )
         val index = s.addReferenceWindow(state)?.toInt() ?: return
         referenceWindows.add(ReferenceWindow(index).also { it.restore(s) })
