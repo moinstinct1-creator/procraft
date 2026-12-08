@@ -1547,5 +1547,18 @@ internal object ArStrings {
         into["Version %s"] = "الإصدار %s"
         into["Frame %s"] = "إطار %s"
         into["Trim to drawing"] = "اقتصر على الرسم"
+        into["PX"] = "عنص"
+        into["px"] = "عنصورة"
+        into["%s isn't a file's name"] = "ليس اسمًا صالحًا للملف: %s"
+        into["%s couldn't be begun"] = "تعذّر بدء %s"
+        into["%s couldn't be written"] = "تعذّرت كتابة %s"
+        into["%s wasn't written"] = "لم تُكتب %s"
+        into["%s isn't there"] = "%s غير موجود"
+        into["%s couldn't be read"] = "تعذّرت قراءة %s"
+        into["%s couldn't be kept"] = "تعذّر حفظ %s"
+        into["%s couldn't be replaced"] = "تعذّر استبدال %s"
+        into["%s couldn't be put in place"] = "تعذّر وضع %s في مكانه"
+        into["The interface font is Inter, by The Inter Project Authors."] = "خط الواجهة هو Inter، من The Inter Project Authors."
+        into["The app keeps Lucide icons (lucide.dev), by Lucide Icons and Contributors."] = "يستخدم التطبيق أيقونات Lucide (lucide.dev)، من Lucide Icons والمساهمين."
     }
 }

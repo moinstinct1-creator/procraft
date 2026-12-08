@@ -241,7 +241,7 @@ fun CanvasInfo(vm: CanvasViewModel) {
                     val c = session.info()
                     val dpi = c.dpi.coerceAtLeast(1f)
                     val mm = { px: UInt -> "${(px.toFloat() / dpi * 25.4f).roundToInt()}mm" }
-                    Rows(listOf(t("Pixel width") to "${c.width}px", t("Pixel height") to "${c.height}px"))
+                    Rows(listOf(t("Pixel width") to "${c.width} " + t("px"), t("Pixel height") to "${c.height} " + t("px")))
                     Spacer(Modifier.height(21.dp))
                     Rows(listOf(t("Physical width") to mm(c.width), t("Physical height") to mm(c.height)))
                     Spacer(Modifier.height(21.dp))
