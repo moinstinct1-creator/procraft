@@ -133,7 +133,7 @@ private fun GesturePagesCard(page: GesturePurpose, onPage: (GesturePurpose) -> U
                     Box(Modifier.width(54.dp), contentAlignment = Alignment.Center) {
                         Icon(icon(p), contentDescription = null, tint = if (chosen) Color.White else RailIdle, modifier = Modifier.requiredSize(37.dp))
                     }
-                    Text(p.title, color = if (chosen) Color.White else PageInk, fontSize = 17.sp, maxLines = 1)
+                    Text(t(p.title), color = if (chosen) Color.White else PageInk, fontSize = 17.sp, maxLines = 1)
                 }
             }
         }
@@ -182,7 +182,7 @@ fun GestureControls(vm: CanvasViewModel) {
                         contentAlignment = Alignment.Center,
                     ) {
                         // each drawn in a padded frame, fitted 37 across
-                        Icon(icon(p), contentDescription = p.title, tint = if (chosen) Color.White else RailIdle, modifier = Modifier.requiredSize(37.dp))
+                        Icon(icon(p), contentDescription = t(p.title), tint = if (chosen) Color.White else RailIdle, modifier = Modifier.requiredSize(37.dp))
                     }
                     Spacer(Modifier.height(3.dp))
                 }
@@ -270,8 +270,8 @@ private fun ThreeDragRow(target: ThreeDragTarget, onChange: (ThreeDragTarget) ->
 private fun OptionRow(o: GestureOption, on: Boolean, height: Dp, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().height(height).clickable { onChange(!on) }.padding(start = 28.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(o.label, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            Text(o.detail, color = Detail, fontSize = 13.sp, maxLines = 1)
+            Text(t(o.label), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(t(o.detail), color = Detail, fontSize = 13.sp, maxLines = 1)
         }
         Switch(on, enabled = true)
     }

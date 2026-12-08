@@ -29,13 +29,13 @@ class SystemFolders(context: Context) : FolderAccess {
         reaching(location) { tree -> children(tree).filter { listed(it.name) }.map { FolderEntry(it.name, it.size.coerceAtLeast(0).toULong(), it.modified) } }
 
     override fun writeWhole(location: String, name: String, from: String): FolderEntry = reaching(location) { tree ->
-        if (!plainName(name)) throw FolderException.Failed("$name isn't a file's name")
+        if (!plainName(name)) throw FolderException.Failed(t("%s isn't a file's name").format(name))
         val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         val before = children(tree)
         // what an earlier write cut short left: the app's own, hidden
         before.filter { it.name == partialName(name) || it.name == asideName(name) }.forEach { runCatching { DocumentsContract.deleteDocument(resolver, it.uri) } }
         val partial = DocumentsContract.createDocument(resolver, parent, "application/octet-stream", partialName(name))
-            ?: throw FolderException.Failed("$name couldn't be begun")
+            ?: throw FolderException.Failed(t("%s couldn't be begun").format(name))
         try {
             resolver.openFileDescriptor(partial, "w")?.use { fd ->
                 java.io.FileOutputStream(fd.fileDescriptor).use { out ->
@@ -43,7 +43,7 @@ class SystemFolders(context: Context) : FolderAccess {
                     out.flush()
                     runCatching { out.fd.sync() }
                 }
-            } ?: throw FolderException.Failed("$name couldn't be written")
+            } ?: throw FolderException.Failed(t("%s couldn't be written").format(name))
         } catch (e: Exception) {
             runCatching { DocumentsContract.deleteDocument(resolver, partial) }
             throw failed(e)
@@ -52,20 +52,20 @@ class SystemFolders(context: Context) : FolderAccess {
         val placed = putInPlace(partial, there, name)
         children(tree).firstOrNull { it.uri == placed || it.name == name }
             ?.let { FolderEntry(it.name, it.size.coerceAtLeast(0).toULong(), it.modified) }
-            ?: throw FolderException.Failed("$name wasn't written")
+            ?: throw FolderException.Failed(t("%s wasn't written").format(name))
     }
 
     override fun readWhole(location: String, name: String, to: String): Unit = reaching(location) { tree ->
-        val child = children(tree).firstOrNull { it.name == name } ?: throw FolderException.Failed("$name isn't there")
+        val child = children(tree).firstOrNull { it.name == name } ?: throw FolderException.Failed(t("%s isn't there").format(name))
         val target = File(to)
         val beside = File(target.parentFile, ".${target.name}.partial")
         try {
-            (resolver.openInputStream(child.uri) ?: throw FolderException.Failed("$name couldn't be read")).use { input ->
+            (resolver.openInputStream(child.uri) ?: throw FolderException.Failed(t("%s couldn't be read").format(name))).use { input ->
                 beside.outputStream().use { input.copyTo(it, 1 shl 16) }
             }
             if (!beside.renameTo(target)) {
                 target.delete()
-                if (!beside.renameTo(target)) throw FolderException.Failed("$name couldn't be kept")
+                if (!beside.renameTo(target)) throw FolderException.Failed(t("%s couldn't be kept").format(name))
             }
         } catch (e: Exception) {
             beside.delete()
@@ -90,13 +90,13 @@ class SystemFolders(context: Context) : FolderAccess {
             }
             return there.uri
         }
-        val aside = there?.let { DocumentsContract.renameDocument(resolver, it.uri, asideName(name)) ?: throw FolderException.Failed("$name couldn't be replaced") }
+        val aside = there?.let { DocumentsContract.renameDocument(resolver, it.uri, asideName(name)) ?: throw FolderException.Failed(t("%s couldn't be replaced").format(name)) }
         val placed = runCatching { DocumentsContract.renameDocument(resolver, partial, name) }.getOrNull()
         if (placed == null) {
             // the old one back in its place, untouched
             aside?.let { runCatching { DocumentsContract.renameDocument(resolver, it, name) } }
             runCatching { DocumentsContract.deleteDocument(resolver, partial) }
-            throw FolderException.Failed("$name couldn't be put in place")
+            throw FolderException.Failed(t("%s couldn't be put in place").format(name))
         }
         aside?.let { runCatching { DocumentsContract.deleteDocument(resolver, it) } }
         return placed
@@ -132,7 +132,7 @@ class SystemFolders(context: Context) : FolderAccess {
         } catch (e: IllegalArgumentException) {
             throw FolderException.Unreachable(e.message ?: t("the folder is gone"))
         } catch (e: java.io.FileNotFoundException) {
-            throw FolderException.Unreachable(e.message ?: "the folder is gone")
+            throw FolderException.Unreachable(e.message ?: t("the folder is gone"))
         } catch (e: Exception) {
             throw failed(e)
         }

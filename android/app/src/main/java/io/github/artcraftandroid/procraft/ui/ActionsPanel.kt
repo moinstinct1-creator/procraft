@@ -529,10 +529,10 @@ private fun modelGroups(
             Act("JPEG") { share(CanvasViewModel.Export.MODEL_JPEG, 100) },
             Act("PNG") { share(CanvasViewModel.Export.MODEL_RENDER, 100) },
             Act("TIFF") { share(CanvasViewModel.Export.MODEL_TIFF, 100) },
-            Act("Animated GIF") { vm.modelAnimatedExport = CanvasViewModel.Animated.GIF },
-            Act("Animated PNG") { vm.modelAnimatedExport = CanvasViewModel.Animated.PNG },
-            Act("Animated MP4") { vm.modelAnimatedExport = CanvasViewModel.Animated.MP4 },
-            Act("Animated HEVC") { vm.modelAnimatedExport = CanvasViewModel.Animated.HEVC },
+            Act(t("Animated GIF")) { vm.modelAnimatedExport = CanvasViewModel.Animated.GIF },
+            Act(t("Animated PNG")) { vm.modelAnimatedExport = CanvasViewModel.Animated.PNG },
+            Act(t("Animated MP4")) { vm.modelAnimatedExport = CanvasViewModel.Animated.MP4 },
+            Act(t("Animated HEVC")) { vm.modelAnimatedExport = CanvasViewModel.Animated.HEVC },
         ),
         listOf(Heading(t("Share Textures")), Act("PNG") { share(CanvasViewModel.Export.MODEL_TEXTURES, 100) }),
     )
@@ -1440,8 +1440,8 @@ private fun versionName(context: Context): String =
 
 private fun licences(context: Context): String {
     fun asset(name: String) = runCatching { context.assets.open(name).bufferedReader().use { it.readText() } }.getOrDefault("")
-    return "The interface font is Inter, by The Inter Project Authors.\n\n${asset("fonts/Inter-OFL.txt")}\n\n" +
-        "The app keeps Lucide icons (lucide.dev), by Lucide Icons and Contributors.\n\n${asset("icons/LICENSE-lucide.txt")}"
+    return t("The interface font is Inter, by The Inter Project Authors.") + "\n\n" + asset("fonts/Inter-OFL.txt") + "\n\n" +
+        t("The app keeps Lucide icons (lucide.dev), by Lucide Icons and Contributors.") + "\n\n" + asset("icons/LICENSE-lucide.txt")
 }
 
 /** Offers [files] to other apps through the share sheet. */

@@ -151,7 +151,7 @@ internal class KeypadFit(width: Dp, wide: Boolean, room: Dp) {
 
 /** The units sizes are typed in: the key's name (in full, and short on a compact keypad), the unit's (as presets keep it) and its mark. */
 internal enum class SizeUnit(val label: String, val short: String, val key: String, val mark: String) {
-    MILLIMETERS(t("Millimeters"), "MM", "mm", "mm"), CENTIMETERS(t("Centimeters"), "CM", "cm", "cm"), INCHES(t("Inches"), "IN", "in", "″"), PIXELS(t("Pixels"), "PX", "px", "px")
+    MILLIMETERS(t("Millimeters"), "MM", "mm", "mm"), CENTIMETERS(t("Centimeters"), "CM", "cm", "cm"), INCHES(t("Inches"), "IN", "in", "″"), PIXELS(t("Pixels"), t("PX"), "px", "px")
 }
 
 /** The fields the keypad types into. */
@@ -208,7 +208,7 @@ fun CustomCanvasScreen(vm: CanvasViewModel, onMade: () -> Unit) {
     // the background's colour picker is open
     var picking by remember { mutableStateOf(false) }
 
-    fun preset() = CanvasPreset(name.trim().ifEmpty { "Untitled Canvas" }, unit.key, width, height, dpi, background, hidden, TimeLapseSettings(resolution, quality, hevc), profile)
+    fun preset() = CanvasPreset(name.trim().ifEmpty { t("Untitled Canvas") }, unit.key, width, height, dpi, background, hidden, TimeLapseSettings(resolution, quality, hevc), profile)
     // what typing has made of the field so far goes into it
     fun commit() {
         val v = typed.toFloatOrNull()
@@ -324,7 +324,7 @@ fun CustomCanvasScreen(vm: CanvasViewModel, onMade: () -> Unit) {
                 }
                 2 -> {
                     Group {
-                        for ((i, pair) in listOf("1080p" to "1920 × 1080px", "2K" to "2732 × 2048px", "4K" to "3840 × 2160px").withIndex()) {
+                        for ((i, pair) in listOf("1080p" to "1920 × 1080 " + t("px"), "2K" to "2732 × 2048 " + t("px"), "4K" to "3840 × 2160 " + t("px")).withIndex()) {
                             if (i > 0) Line()
                             ChoiceRow(pair.first, i == resolution, pair.second) { resolution = i }
                         }

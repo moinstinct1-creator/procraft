@@ -558,7 +558,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.padding(top = 12.dp),
                                     )
-                                    Text("${a.width} × ${a.height}px", color = Pc.GallerySize, fontSize = 10.sp)
+                                    Text("${a.width} × ${a.height} " + t("px"), color = Pc.GallerySize, fontSize = 10.sp)
                                 }
                                 if (open > 0f) {
                                     SwipeActions(
@@ -1916,7 +1916,7 @@ private fun NewCanvasPanel(
             )
             }
         }
-        PresetRow(t("Screen Size"), "$sw × ${sh}px", CanvasPreset.P3, Modifier.padding(horizontal = 9.dp).height(38.dp).clip(CircleShape).background(Pc.LightRowStrong)) { onScreenSize(sw, sh) }
+        PresetRow(t("Screen Size"), "$sw × $sh " + t("px"), CanvasPreset.P3, Modifier.padding(horizontal = 9.dp).height(38.dp).clip(CircleShape).background(Pc.LightRowStrong)) { onScreenSize(sw, sh) }
         // the presets scroll past 376 tall
         Column(
             Modifier.padding(start = 9.dp, end = 9.dp, top = 9.5.dp, bottom = if (kinds.isEmpty()) 30.dp else 0.dp).heightIn(max = 376.dp).clip(RoundedCornerShape(24.dp)).background(Pc.LightRow)
@@ -1943,7 +1943,7 @@ private fun NewCanvasPanel(
         kinds.forEachIndexed { k, kind ->
             val bottom = if (k == kinds.lastIndex) 30.dp else 0.dp
             PresetRow(
-                kind.label, "$sw × ${sh}px", CanvasPreset.P3,
+                kind.label, "$sw × $sh " + t("px"), CanvasPreset.P3,
                 Modifier.padding(start = 9.dp, end = 9.dp, top = 9.5.dp, bottom = bottom).height(38.dp).clip(CircleShape).background(Pc.LightRowStrong),
             ) { onKind(kind, sw, sh) }
         }

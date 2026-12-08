@@ -65,9 +65,9 @@ fun TransformNumeric(vm: CanvasViewModel) {
     var linked by remember(open) { mutableStateOf(vm.transformKind == TransformKind.UNIFORM) }
     fun value(i: Int): Float = if (open.angle) box.angle else if (i == 0) box.width else box.height
     fun shown(i: Int): String {
-        if (field == i && typed.isNotEmpty()) return typed + if (open.angle) " º" else " px"
+        if (field == i && typed.isNotEmpty()) return typed + if (open.angle) " º" else " " + t("px")
         val v = value(i)
-        return if (open.angle) "${(((v % 360f) + 360f) % 360f).roundToInt()} º" else "${v.roundToInt()} px"
+        return if (open.angle) "${(((v % 360f) + 360f) % 360f).roundToInt()} º" else "${v.roundToInt()} " + t("px")
     }
     fun apply() {
         val v = typed.toFloatOrNull() ?: return

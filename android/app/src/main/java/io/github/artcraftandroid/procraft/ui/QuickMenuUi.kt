@@ -446,14 +446,14 @@ private fun ActionPicker(
         PickerPage.ACTIONS -> QuickAction.LISTED.map { a ->
             when (a) {
                 null -> PickerRow(t("Adjustments"), true) { page = PickerPage.ADJUSTMENTS }
-                QuickAction.BRUSHES -> PickerRow(a.label, true) {
+                QuickAction.BRUSHES -> PickerRow(t(a.label), true) {
                     set = brush?.set?.toInt() ?: 0
                     page = PickerPage.BRUSH_SETS
                 }
-                else -> PickerRow(a.label, false) { onPick(a) }
+                else -> PickerRow(t(a.label), false) { onPick(a) }
             }
         }
-        PickerPage.ADJUSTMENTS -> QuickAction.ADJUSTMENTS_LISTED.map { a -> PickerRow(a.label, false) { onPick(a) } }
+        PickerPage.ADJUSTMENTS -> QuickAction.ADJUSTMENTS_LISTED.map { a -> PickerRow(t(a.label), false) { onPick(a) } }
         PickerPage.BRUSH_SETS -> sets.mapIndexed { s, info ->
             PickerRow(info.name, true) {
                 set = s

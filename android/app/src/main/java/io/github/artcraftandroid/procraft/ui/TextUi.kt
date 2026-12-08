@@ -510,7 +510,7 @@ private fun FontCard(vm: CanvasViewModel, info: TextInfo, modifier: Modifier) {
     Card(t("Font"), modifier, RoundedCornerShape(topStart = CardCorner, bottomStart = CardCorner)) {
         LazyColumn(Modifier.padding(start = 10.dp, end = 17.dp), contentPadding = PaddingValues(top = 6.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             items(TextRenderer.families) { f ->
-                Cell(f.name, f.family == look.font, TextRenderer.typeface(f.family, "Regular")) { vm.restyleText(TextStyleChange.Font(f.family)) }
+                Cell(t(f.name), f.family == look.font, TextRenderer.typeface(f.family, "Regular")) { vm.restyleText(TextStyleChange.Font(f.family)) }
             }
         }
     }
@@ -522,7 +522,7 @@ private fun StyleCard(vm: CanvasViewModel, info: TextInfo, modifier: Modifier) {
     Card(t("Style"), modifier, RoundedCornerShape(topEnd = CardCorner, bottomEnd = CardCorner)) {
         LazyColumn(Modifier.padding(start = 10.dp, end = 17.dp), contentPadding = PaddingValues(top = 6.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             items(TextRenderer.styles) { st ->
-                Cell(st.name, st.name == look.style, TextRenderer.typeface(look.font, st.name)) { vm.restyleText(TextStyleChange.Style(st.name)) }
+                Cell(t(st.name), st.name == look.style, TextRenderer.typeface(look.font, st.name)) { vm.restyleText(TextStyleChange.Style(st.name)) }
             }
         }
     }

@@ -241,7 +241,7 @@ fun CanvasInfo(vm: CanvasViewModel) {
                     val c = session.info()
                     val dpi = c.dpi.coerceAtLeast(1f)
                     val mm = { px: UInt -> "${(px.toFloat() / dpi * 25.4f).roundToInt()}mm" }
-                    Rows(listOf(t("Pixel width") to "${c.width}px", t("Pixel height") to "${c.height}px"))
+                    Rows(listOf(t("Pixel width") to "${c.width} " + t("px"), t("Pixel height") to "${c.height} " + t("px")))
                     Spacer(Modifier.height(21.dp))
                     Rows(listOf(t("Physical width") to mm(c.width), t("Physical height") to mm(c.height)))
                     Spacer(Modifier.height(21.dp))
@@ -371,7 +371,7 @@ private fun AboutCard(photo: ImageBitmap?, author: String, onAuthor: (String) ->
             else Icon(PcIcons.Person, contentDescription = t("Add a photo"), tint = PhotoGlyph, modifier = Modifier.size(48.dp))
         }
         Row(Modifier.align(Alignment.TopCenter).padding(top = 146.dp), verticalAlignment = Alignment.Bottom) {
-            Text("Made by ", color = Ink, fontSize = 21.sp)
+            Text(t("Made by") + " ", color = Ink, fontSize = 21.sp)
             Box {
                 if (author.isEmpty()) Text(t("Name"), color = Placeholder, fontSize = 21.sp)
                 BasicTextField(
