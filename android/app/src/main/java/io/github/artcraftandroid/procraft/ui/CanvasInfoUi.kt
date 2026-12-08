@@ -371,7 +371,7 @@ private fun AboutCard(photo: ImageBitmap?, author: String, onAuthor: (String) ->
             else Icon(PcIcons.Person, contentDescription = t("Add a photo"), tint = PhotoGlyph, modifier = Modifier.size(48.dp))
         }
         Row(Modifier.align(Alignment.TopCenter).padding(top = 146.dp), verticalAlignment = Alignment.Bottom) {
-            Text("Made by ", color = Ink, fontSize = 21.sp)
+            Text(t("Made by") + " ", color = Ink, fontSize = 21.sp)
             Box {
                 if (author.isEmpty()) Text(t("Name"), color = Placeholder, fontSize = 21.sp)
                 BasicTextField(

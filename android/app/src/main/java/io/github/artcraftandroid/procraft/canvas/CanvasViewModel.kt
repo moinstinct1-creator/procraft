@@ -2666,7 +2666,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** [newFromPicture], the artwork called [title] (an imported file's name). */
-    private suspend fun pictureArtwork(uri: android.net.Uri, title: String = "Untitled Artwork") {
+    private suspend fun pictureArtwork(uri: android.net.Uri, title: String = t("Untitled Artwork")) {
         // in Display P3 if the picture is, else in sRGB
         val p3 = withContext(Dispatchers.IO) { pictureIsP3(uri) }
         val image = withContext(Dispatchers.IO) { decodePicture(uri, p3) }
@@ -3070,7 +3070,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 val files = picked.mapNotNull { (u, n) ->
                     runCatching { resolver.openInputStream(u)?.use { ModelFile(n, it.readBytes()) } }.getOrNull()
                 }
-                val artwork = (title ?: name.substringBeforeLast('.')).ifBlank { "Untitled Artwork" }
+                val artwork = (title ?: name.substringBeforeLast('.')).ifBlank { t("Untitled Artwork") }
                 CanvasSession.openModel(file, name, files, artwork, 0u)
                     .also(::loadModelTextures).also(::loadBrushes)
             }.onFailure {
@@ -3326,7 +3326,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             if (ok) refreshGallery() else message = if (noRoom(fullBefore, failure)) NO_ROOM_TO_IMPORT else t("This file can't be opened.")
         } else {
             // named after its file, as a picture opened on the computer is
-            pictureArtwork(uri, name?.substringBeforeLast('.')?.trim()?.ifBlank { null } ?: "Untitled Artwork")
+            pictureArtwork(uri, name?.substringBeforeLast('.')?.trim()?.ifBlank { null } ?: t("Untitled Artwork"))
         }
     }
 
