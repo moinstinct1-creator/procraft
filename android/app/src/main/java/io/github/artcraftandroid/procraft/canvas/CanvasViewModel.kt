@@ -6171,7 +6171,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         // a medium sans, sized and placed as new text looks on screen (above the keyboard, about
         // a quarter of the way down)
         var info = TextInfo(
-            text = "Text", font = "sans-serif", style = "Medium",
+            text = t("Text"), font = "sans-serif", style = "Medium",
             size = 0f,
             kerning = 0f, tracking = 0f, leading = 0f, baseline = 0f, opacity = 1f,
             align = TextAlignment.CENTER, underline = false, outline = false, vertical = false, allCaps = false,

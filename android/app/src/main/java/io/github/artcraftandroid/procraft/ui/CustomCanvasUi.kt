@@ -208,7 +208,7 @@ fun CustomCanvasScreen(vm: CanvasViewModel, onMade: () -> Unit) {
     // the background's colour picker is open
     var picking by remember { mutableStateOf(false) }
 
-    fun preset() = CanvasPreset(name.trim().ifEmpty { "Untitled Canvas" }, unit.key, width, height, dpi, background, hidden, TimeLapseSettings(resolution, quality, hevc), profile)
+    fun preset() = CanvasPreset(name.trim().ifEmpty { t("Untitled Canvas") }, unit.key, width, height, dpi, background, hidden, TimeLapseSettings(resolution, quality, hevc), profile)
     // what typing has made of the field so far goes into it
     fun commit() {
         val v = typed.toFloatOrNull()

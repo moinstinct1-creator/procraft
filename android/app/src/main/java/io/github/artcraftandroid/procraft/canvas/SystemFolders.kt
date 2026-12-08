@@ -132,7 +132,7 @@ class SystemFolders(context: Context) : FolderAccess {
         } catch (e: IllegalArgumentException) {
             throw FolderException.Unreachable(e.message ?: t("the folder is gone"))
         } catch (e: java.io.FileNotFoundException) {
-            throw FolderException.Unreachable(e.message ?: "the folder is gone")
+            throw FolderException.Unreachable(e.message ?: t("the folder is gone"))
         } catch (e: Exception) {
             throw failed(e)
         }
