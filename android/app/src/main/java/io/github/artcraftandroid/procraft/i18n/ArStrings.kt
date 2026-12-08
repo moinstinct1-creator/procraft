@@ -1546,5 +1546,6 @@ internal object ArStrings {
         into["This picture couldn't be used."] = "تعذّر استخدام هذه الصورة."
         into["Version %s"] = "الإصدار %s"
         into["Frame %s"] = "إطار %s"
+        into["Trim to drawing"] = "اقتصر على الرسم"
     }
 }
