@@ -28,7 +28,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -377,7 +377,7 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
             val x = if (left) 0.dp else picture.width + margin * 2 - HandleSide
             Box(
                 // the left handle stays on the left however the interface is laid out
-                Modifier.offset(x = x, y = tall - BottomBarHeight * barsShown - 15.dp - HandleSide / 2, rtlAware = false).size(HandleSide)
+                Modifier.absoluteOffset(x = x, y = tall - BottomBarHeight * barsShown - 15.dp - HandleSide / 2).size(HandleSide)
                     .followsFingerInRoot { _, by ->
                         w.resize(with(density) { by.x.toDp() }, with(density) { by.y.toDp() }, fromLeft = left)
                     },
