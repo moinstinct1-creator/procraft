@@ -348,9 +348,6 @@ fun SideBar(
     // glass under them is already)
     val track = BarGlass(shown, moved, window = true).takeIf { Pc.sliderLook.frosted != true }
     Box(
-        // (its own left is the window's left however the interface runs: what is placed on it by
-        // x() is a distance from its left edge, not from its start)
-        contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
         // (its glass where it is drawn: laid down, across, not standing where it was laid out)
         turn.then(rememberFrost(Pc.SideBarCorner, body)).then(modifier).size(Pc.SideBarWidth, Pc.SideBarHeight - shorter * 2)
             // a touch on it keeps a slider's panel up
@@ -391,6 +388,9 @@ fun SideBar(
                 }
                 drawPath(ring, Pc.SliderEdge)
             },
+        // (its own left is the window's left however the interface runs: what is placed on it by
+        // x() is a distance from its left edge, not from its start)
+        contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
     ) {
         BrushSlider(vm.size, vm::changeSize, Modifier.absoluteOffset(x(SliderLeft, Pc.SliderWidth), SizeTrackTop).then(track?.let { rememberFrost(Pc.SliderCorner, it) } ?: Modifier), panel(vm, CanvasViewModel.SliderPanel.SIZE), vm.sizeNotches, trackHeight, onDragStart = { vm.showSizePreview(true) }, onDragEnd = { vm.showSizePreview(false) })
         BrushSlider(vm.opacity, vm::changeOpacity, Modifier.absoluteOffset(x(SliderLeft, Pc.SliderWidth), opacityTop).then(track?.let { rememberFrost(Pc.SliderCorner, it) } ?: Modifier), panel(vm, CanvasViewModel.SliderPanel.OPACITY), vm.opacityNotches, trackHeight)
