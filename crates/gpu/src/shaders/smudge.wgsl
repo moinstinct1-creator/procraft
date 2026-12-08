@@ -158,6 +158,11 @@ struct SmudgeStamp {
     // hollows take the paint away (0: none), how many canvas pixels a pixel of its tile covers, (its
     // depth under the art, not read here) and its tooth
     paper: vec4<f32>,
+    // the grain's tile down, pixels (the rest for later): four scalars, as the host's [f32; 4]
+    grain_extra_0: f32,
+    grain_extra_1: f32,
+    grain_extra_2: f32,
+    grain_extra_3: f32,
 }
 
 // a pass of wet paint's stamps: middle, radius and turn; roundness, pull, mixture and final
@@ -193,6 +198,7 @@ struct Dab {
     shape: i32,
     transfer: f32,
     grain_scale: f32,
+    grain_scale_y: f32,
     grain_depth: f32,
     grain_offset: vec2<f32>,
     grain_rotation: f32,
@@ -257,6 +263,7 @@ fn own_dab() -> Dab {
     d.shape = st.shape;
     d.transfer = st.transfer;
     d.grain_scale = st.grain_scale;
+    d.grain_scale_y = st.grain_extra_0;
     d.grain_depth = st.grain_depth;
     d.grain_offset = st.grain_offset;
     d.grain_rotation = st.grain_rotation;
@@ -284,6 +291,7 @@ fn pass_dab(k: u32) -> Dab {
     d.grain_rotation = w.laid.z;
     d.shape = i32(w.laid.w);
     d.grain_scale = w.grain.x;
+    d.grain_scale_y = w.more.z;
     d.grain_depth = w.grain.y;
     d.grain_press = w.grain.z;
     d.grain_bleed = w.grain.w;
@@ -649,7 +657,8 @@ fn grain_plain(d: Dab, p: vec2<f32>) -> f32 {
     if (st.grain < 0) {
         return 1.0;
     }
-    let scale = abs(d.grain_scale);
+    // the tile across and the tile down: stretched to a rectangle, it repeats at two periods
+    let scale = vec2<f32>(abs(d.grain_scale), max(d.grain_scale_y, 1e-6));
     var at = p;
     if (d.grain_scale < 0.0) {
         // a moving grain: read as far from where the stamp's middle is in it as the pixel is from
@@ -667,7 +676,7 @@ fn grain_plain(d: Dab, p: vec2<f32>) -> f32 {
     let sharp = st.grain_sharp > 0.5;
     // a brush file's own image has the fine detail itself; ours only stands in for it
     let own = st.grain_side > 256.0;
-    let level = max(log2(st.grain_side / scale), 0.0);
+    let level = max(log2(st.grain_side / min(scale.x, scale.y)), 0.0);
     var g = textureSampleLevel(grains, grain_smp, uv, st.grain, select(level, 0.0, sharp && !own)).r;
     if (sharp) {
         if (own) {

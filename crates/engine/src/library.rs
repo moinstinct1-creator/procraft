@@ -548,7 +548,7 @@ fn previewed(b: Brush, preview: f32) -> Brush {
 
 /// A grain fixed to the canvas.
 fn paper(image: u32, scale: f32, depth: f32) -> Grain {
-    Grain { image: Some(image), mode: GrainMode::Texturized, scale, depth, source: None }
+    Grain { image: Some(image), mode: GrainMode::Texturized, scale, scale_y: 0.0, depth, source: None }
 }
 
 /// A grain that travels with each stamp, its tile `tile` canvas pixels (cropped, as the brushes
@@ -558,6 +558,7 @@ fn moving(image: u32, tile: f32, depth: f32) -> Grain {
         image: Some(image),
         mode: GrainMode::Moving,
         scale: Grain::scale_for_cropped_tile(tile),
+        scale_y: 0.0,
         depth,
         source: None,
     }
@@ -598,6 +599,7 @@ fn graphite() -> Brush {
                 image: Some(grain::PAPER),
                 mode: GrainMode::Texturized,
                 scale: 120.0,
+                scale_y: 0.0,
                 depth: 0.6,
                 source: None,
             },
@@ -617,6 +619,7 @@ fn soft_pencil() -> Brush {
                 image: Some(grain::COARSE),
                 mode: GrainMode::Texturized,
                 scale: 200.0,
+                scale_y: 0.0,
                 depth: 0.7,
                 source: None,
             },
@@ -640,6 +643,7 @@ fn technical_pencil() -> Brush {
                 image: Some(grain::PAPER),
                 mode: GrainMode::Texturized,
                 scale: 120.0,
+                scale_y: 0.0,
                 depth: 0.35,
                 source: None,
             },
@@ -788,6 +792,7 @@ fn charcoal_stick() -> Brush {
                 image: Some(grain::COARSE),
                 mode: GrainMode::Texturized,
                 scale: 260.0,
+                scale_y: 0.0,
                 depth: 0.95,
                 source: None,
             },
@@ -811,6 +816,7 @@ fn willow_charcoal() -> Brush {
                     image: Some(grain::PAPER),
                     mode: GrainMode::Texturized,
                     scale: 200.0,
+                    scale_y: 0.0,
                     depth: 0.7,
                     source: None,
                 },
@@ -865,6 +871,7 @@ fn canvas_texture() -> Brush {
                 image: Some(grain::WEAVE),
                 mode: GrainMode::Texturized,
                 scale: 64.0,
+                scale_y: 0.0,
                 depth: 1.0,
                 source: None,
             },

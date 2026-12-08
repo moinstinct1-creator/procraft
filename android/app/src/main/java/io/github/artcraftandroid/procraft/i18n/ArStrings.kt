@@ -1031,6 +1031,7 @@ internal object ArStrings {
     private fun part5(into: MutableMap<String, String>) {
         into["Saved to Gallery"] = "حُفظ في المعرض"
         into["Scale"] = "المقياس"
+        into["Stretch"] = "التمديد"
         into["Scatter"] = "التشتت"
         into["Screen"] = "الشاشة"
         into["Screen Print"] = "طباعة حريرية"

@@ -36,6 +36,11 @@ struct StampUniform {
     // in their own colours; 2 lightness maps, their grey the colour's lightness; 3 gradient maps,
     // their grey a colour between the brush's and the secondary. All but masks RGBA, premultiplied.
     tip_kind: u32,
+    // the grain's tile down, pixels (the rest for later): four scalars, as the host's [f32; 4]
+    grain_extra_0: f32,
+    grain_extra_1: f32,
+    grain_extra_2: f32,
+    grain_extra_3: f32,
 }
 
 @group(0) @binding(0) var<uniform> su: StampUniform;
@@ -273,7 +278,9 @@ fn stamp_paint(i: StampOut) -> vec4<f32> {
         }
     }
     if (su.grain >= 0) {
-        let scale = su.grain_scale * abs(i.look.y);
+        // the tile across and the tile down: a grain stretched to a rectangle repeats at two
+        // periods, and it is stretched in its own axes (after the turn is taken off the point)
+        let scale = vec2<f32>(su.grain_scale, max(su.grain_extra_0, 1e-6)) * abs(i.look.y);
         let gc = cos(su.grain_rotation);
         let gs = sin(su.grain_rotation);
         let at = i.grain_at;
@@ -281,7 +288,8 @@ fn stamp_paint(i: StampOut) -> vec4<f32> {
         let sharp = su.grain_sharp == 1u;
         // a brush file's own image has the fine detail itself; ours only stands in for it
         let own = su.grain_side > 256.0;
-        let g_lod = max(log2(su.grain_side / scale), 0.0);
+        // the finer of the two sides goes by, so a stretched grain keeps its detail
+        let g_lod = max(log2(su.grain_side / min(scale.x, scale.y)), 0.0);
         var raw = textureSampleLevel(grains, grain_smp, g_uv, su.grain, select(g_lod, 0.0, sharp && !own)).r;
         if (sharp) {
             if (own) {

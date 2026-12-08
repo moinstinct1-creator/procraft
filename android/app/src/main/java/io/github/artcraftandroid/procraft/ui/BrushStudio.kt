@@ -250,7 +250,7 @@ private fun studioTabList(): List<StudioTab> = listOf(
             StudioSection(null, listOf(StudioControl.Source(t("Grain Source"), SourceKind.GRAIN))),
             StudioSection(t("Grain behavior"), listOf(
                 StudioControl.Kinds("grain_behavior", listOf(PcIcons.GrainMoving to t("Moving"), PcIcons.GrainTexturized to t("Texturized"))),
-                slider("grain_movement", t("Movement"), Shown.MOVEMENT), slider("grain_scale", t("Scale")), slider("grain_zoom", t("Zoom"), Shown.ZOOM),
+                slider("grain_movement", t("Movement"), Shown.MOVEMENT), slider("grain_scale", t("Scale")), slider("grain_scale_y", t("Stretch")), slider("grain_zoom", t("Zoom"), Shown.ZOOM),
                 slider("grain_rotation", t("Rotation"), Shown.FOLLOW), slider("grain_depth", t("Depth")), slider("grain_depth_min", t("Depth minimum")),
                 slider("grain_depth_jitter", t("Depth jitter")), toggle("grain_offset_jitter", t("Offset jitter")),
                 StudioControl.Picker("grain_blend", t("Blend mode")), slider("grain_brightness", t("Brightness"), Shown.BOTH),

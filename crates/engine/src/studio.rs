@@ -204,6 +204,15 @@ impl Brush {
                     self.grain.scale / MAX_GRAIN_SCALE
                 }
             }
+            // the tile down, where the grain is stretched to a rectangle: 0 keeps it square, as
+            // wide as it is across
+            "grain_scale_y" => {
+                if self.grain.scale_y <= LEAST_GRAIN_SCALE {
+                    0.0
+                } else {
+                    self.grain.scale_y / MAX_GRAIN_SCALE
+                }
+            }
             "grain_depth" => self.grain.depth,
             "rendering_mode" => {
                 // a brush of ours (no mode kept) as the mode it draws like
@@ -304,6 +313,10 @@ impl Brush {
             "shape_angle" => self.shape.rotation = value.rem_euclid(1.0) * std::f32::consts::TAU,
             "grain_behavior" => self.grain.mode = if on { GrainMode::Texturized } else { GrainMode::Moving },
             "grain_scale" => self.grain.scale = (unit * MAX_GRAIN_SCALE).max(LEAST_GRAIN_SCALE),
+            // 0 keeps it square: the tile as wide down as it is across
+            "grain_scale_y" => {
+                self.grain.scale_y = if unit <= 0.0 { 0.0 } else { (unit * MAX_GRAIN_SCALE).max(LEAST_GRAIN_SCALE) }
+            }
             "grain_depth" => self.grain.depth = unit,
             "rendering_mode" => {
                 // Light Glaze keeps the strongest stamp; Heavy Glaze and Uniform Blending build up
@@ -552,6 +565,24 @@ mod tests {
         b.set_setting("jitter_linear_tilt_angle", 0.3);
         assert_eq!(b.setting("jitter_linear_tilt"), 0.0);
         assert!((b.setting("jitter_linear_tilt_angle") - 0.3).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_grain_s_stretch_keeps_the_tile_square_until_it_is_set() {
+        let mut b = Brush::round_pen();
+        b.set_setting("grain_scale", 0.5);
+        // square until it is stretched: as wide down as it is across
+        assert_eq!(b.setting("grain_scale_y"), 0.0);
+        assert!((b.grain.scale_down() - b.grain.scale).abs() < 1e-6);
+        // stretched: the tile down its own size, and the control reads it back
+        b.set_setting("grain_scale_y", 0.25);
+        assert!((b.grain.scale_down() - 0.25 * MAX_GRAIN_SCALE).abs() < 1e-3, "{}", b.grain.scale_down());
+        assert!((b.setting("grain_scale_y") - 0.25).abs() < 1e-4);
+        assert!((b.grain_tile_down() - b.grain_tile() * 0.5).abs() < 1e-3);
+        // and back to square at the control's end
+        b.set_setting("grain_scale_y", 0.0);
+        assert_eq!(b.grain.scale_y, 0.0);
+        assert!((b.grain.scale_down() - b.grain.scale).abs() < 1e-6);
     }
 
     #[test]

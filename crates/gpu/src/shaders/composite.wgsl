@@ -134,11 +134,13 @@ fn stroke_pixel(p: vec2<i32>) -> StrokePixel {
         let at = (vec2<f32>(p) + 0.5) / lu.scaled.x + lu.scaled.yz;
         let gc = cos(lu.grain_rotation);
         let gs = sin(lu.grain_rotation);
-        let uv = vec2<f32>(at.x * gc - at.y * gs, at.x * gs + at.y * gc) / lu.grain_scale + lu.grain_start.xy;
+        // the tile across, and down where it is stretched to a rectangle
+        let scale = vec2<f32>(lu.grain_scale, max(lu.grain_start.z, 1e-6));
+        let uv = vec2<f32>(at.x * gc - at.y * gs, at.x * gs + at.y * gc) / scale + lu.grain_start.xy;
         let sharp = lu.grain_sharp > 0.5;
         // a brush file's own image has the fine detail itself; ours only stands in for it
         let own = lu.grain_side > 256.0;
-        let level = max(log2(lu.grain_side / lu.grain_scale), 0.0);
+        let level = max(log2(lu.grain_side / min(scale.x, scale.y)), 0.0);
         var raw = textureSampleLevel(grains, grain_smp, uv, lu.grain, select(level, 0.0, sharp && !own)).r;
         if (sharp) {
             if (own) {

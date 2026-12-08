@@ -2562,6 +2562,55 @@ fn half_grain(canvas: &mut Canvas, gpu: &Gpu, style: &mut StrokeStyle, tile: f32
     canvas.use_full_grain(gpu, style, 7, 512, &pixels);
 }
 
+/// The places a row (or column) of `values` crosses from one half of the grain to the other.
+fn crossings(values: &[u32]) -> usize {
+    values.windows(2).filter(|w| (w[0] < 128) != (w[1] < 128)).count()
+}
+
+#[test]
+fn a_grain_stretched_to_a_rectangle_repeats_at_two_periods() {
+    let Some(gpu) = gpu() else { return };
+    let _check = NoErrors(&gpu);
+    // a checker grain, its tile 64 across: white where a tile's two halves agree, so it crosses
+    // every 32 pixels across. Stretched to 192 down, it crosses every 96 down instead, three
+    // times as far apart as across, rather than squaring up.
+    let periods = |across: f32, down: f32| {
+        let side = 288;
+        let mut doc = Document::new(side, side);
+        let mut canvas = Canvas::new(&gpu, &doc).unwrap();
+        let mut style = StrokeStyle {
+            grain: Some(0),
+            grain_mode: procraft_engine::brush::GrainMode::Texturized,
+            grain_depth: 1.0,
+            grain_scale: across,
+            grain_scale_y: down,
+            grain_blend: 1,
+            rendering: Rendering::Gradual,
+            laid_in_place: true,
+            ..StrokeStyle::new(StrokeTool::Paint, [0.0, 0.0, 0.0], 1.0)
+        };
+        let pixels: Vec<u8> =
+            (0..512 * 512).map(|i| if (i % 512 < 256) == (i / 512 < 256) { 255 } else { 0 }).collect();
+        canvas.use_full_grain(&gpu, &mut style, 7, 512, &pixels);
+        canvas.begin_stroke(doc.current(), style);
+        canvas.add_stamps(&[Stamp::round(Vec2::new(144.0, 144.0), 220.0, 1.0)]);
+        canvas.end_stroke();
+        canvas.render(&gpu, &mut doc, None);
+        let layer = canvas.read_layer(&gpu, doc.current()).unwrap();
+        let row: Vec<u32> = (0..side).map(|x| u32::from(pixel(&layer, side, x, 144)[3])).collect();
+        let column: Vec<u32> = (0..side).map(|y| u32::from(pixel(&layer, side, 144, y)[3])).collect();
+        (crossings(&row), crossings(&column))
+    };
+    let (across, down) = periods(32.0, 96.0);
+    let (square_across, square_down) = periods(32.0, 32.0);
+    // square, the two agree: the grain crosses as often down as across
+    assert!(square_across >= 12 && square_down >= 12, "{square_across} {square_down}");
+    assert!(square_across.abs_diff(square_down) <= 1, "{square_across} {square_down}");
+    // stretched three times as far down, it crosses a third as often down as across
+    assert!(across >= 12, "{across}");
+    assert!(down * 3 <= across + 2 && down * 3 + 2 >= across, "{across} across, {down} down");
+}
+
 #[test]
 fn a_stroke_reads_a_brush_file_s_grain_at_its_own_size() {
     let Some(gpu) = gpu() else { return };
@@ -6473,3 +6522,4 @@ fn a_gpu_laying_the_carried_rule_pass_wrong_lays_dual_brushes_by_the_plain_pass(
     // itself (up to 580 ms beside other builds and tests), 83 to 112 ms on the Adreno 750
     assert!(ms_here.unwrap() < 1500.0 && ms_wrong.unwrap() < 1500.0, "the check took {ms_here:?} and {ms_wrong:?} ms");
 }
+

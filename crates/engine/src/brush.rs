@@ -580,9 +580,12 @@ pub struct Grain {
     /// An image of the user's own, in place of `image`.
     pub source: Option<Source>,
     pub mode: GrainMode,
-    /// Size of one grain tile on the canvas, pixels (a moving grain's is
+    /// Size of one grain tile on the canvas across, pixels (a moving grain's is
     /// [`Grain::moving_tile`]).
     pub scale: f32,
+    /// Size of it down, pixels: a grain stretched to a rectangle, wider or taller than it is
+    /// across. None at 0 or less, which is the same as `scale` (a square tile).
+    pub scale_y: f32,
     /// How strongly the grain shows, 0..1.
     pub depth: f32,
 }
@@ -609,9 +612,19 @@ fn stand_in_tile(theirs: Option<f32>, ours: Option<f32>) -> f32 {
 const CROPPED_GRAIN_TILE: f32 = 256.0 / std::f32::consts::FRAC_1_SQRT_2;
 
 impl Grain {
+    /// The scale down: `scale_y` when it is set, else the same as across.
+    pub fn scale_down(&self) -> f32 {
+        if self.scale_y > 0.0 && self.scale_y.is_finite() { self.scale_y } else { self.scale }
+    }
+
     /// The scale as brush files keep it (`textureScale`): the studio's control squared, times 16.
     pub fn file_scale(&self) -> f32 {
         16.0 * (self.scale / crate::studio::MAX_GRAIN_SCALE).powi(2)
+    }
+
+    /// The scale down as brush files keep it, as [`Grain::file_scale`] keeps the one across.
+    pub fn file_scale_down(&self) -> f32 {
+        16.0 * (self.scale_down() / crate::studio::MAX_GRAIN_SCALE).powi(2)
     }
 
     /// A moving grain's tile on the canvas (pixels) under a stamp `diameter` pixels across, its
@@ -620,7 +633,9 @@ impl Grain {
     /// cropped, [`CROPPED_GRAIN_TILE`] times it. In between the zoom goes by how much of the tile
     /// the stamp spans, not by the tile's size, so a big tile gives way to a small one early.
     pub fn moving_tile(&self, diameter: f32, zoom: f32, scale_by: f32) -> f32 {
-        let scale = self.file_scale() * scale_by;
+        // a tile stretched to a rectangle gives a stamp the footprint of its two sides together
+        // (the same tile as before while it is square)
+        let scale = (self.file_scale() * self.file_scale_down()).sqrt() * scale_by;
         let (zoom, diameter) = (zoom.clamp(0.0, 1.0), diameter.max(1e-3));
         let least = 1.0 / 32.0;
         let follow = std::f32::consts::FRAC_1_SQRT_2 / scale.max(least);
@@ -966,6 +981,16 @@ impl Brush {
                 f.width as f32 * self.grain.file_scale() / std::f32::consts::SQRT_2
             }
             _ => self.grain.scale * self.stand_in_tile(),
+        }
+    }
+
+    /// [`Brush::grain_tile`] down: the tile's height where it is stretched to a rectangle.
+    pub fn grain_tile_down(&self) -> f32 {
+        match self.grain_file_now() {
+            Some(f) if self.grain.mode == GrainMode::Texturized && f.width > 0 => {
+                f.width as f32 * self.grain.file_scale_down() / std::f32::consts::SQRT_2
+            }
+            _ => self.grain.scale_down() * self.stand_in_tile(),
         }
     }
 

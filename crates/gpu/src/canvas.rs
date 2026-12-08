@@ -234,8 +234,10 @@ pub struct StrokeStyle {
     /// A grain image, or none.
     pub grain: Option<u32>,
     pub grain_mode: GrainMode,
-    /// One grain tile on the canvas, pixels.
+    /// One grain tile on the canvas, pixels across.
     pub grain_scale: f32,
+    /// The tile down, pixels: 0 or less is the same as across (a square tile).
+    pub grain_scale_y: f32,
     pub grain_depth: f32,
     pub rendering: Rendering,
     /// Smudge: the brush's smudge pull, 0..1. At each stamp the brush keeps this to the power
@@ -324,6 +326,13 @@ pub struct StrokeStyle {
 }
 
 impl StrokeStyle {
+    /// The grain's tile down, pixels: its own where it is set, else the same as across.
+    pub fn grain_scale_down(&self) -> f32 {
+        if self.grain_scale_y > 0.0 && self.grain_scale_y.is_finite() { self.grain_scale_y } else { self.grain_scale }
+    }
+}
+
+impl StrokeStyle {
     /// Whether the stroke changes its layer as it goes (smudging, painting wet) rather than
     /// building up in the stroke texture.
     pub fn in_place(&self) -> bool {
@@ -390,6 +399,7 @@ impl StrokeStyle {
             grain: None,
             grain_mode: GrainMode::Texturized,
             grain_scale: 256.0,
+            grain_scale_y: 0.0,
             grain_depth: 0.0,
             rendering: Rendering::BuildUp,
             pull: NEW_SMUDGE_PULL,
@@ -452,6 +462,7 @@ impl StrokeStyle {
             // stamp reading it where it lands
             grain_mode: if brush.grain_each_stamp() { GrainMode::Moving } else { brush.grain.mode },
             grain_scale: brush.grain_tile().max(1.0),
+            grain_scale_y: brush.grain_tile_down().max(1.0),
             grain_depth: brush.grain.depth.clamp(0.0, 1.0),
             rendering: brush.rendering,
             pull: brush.setting("smudge_pull").clamp(0.0, 1.0),
@@ -1296,6 +1307,8 @@ struct StampUniform {
     grain_side: f32,
     /// What its shapes are (see [`TipKind`]).
     tip_kind: u32,
+    /// The grain's tile down, pixels (its first; the rest for later).
+    grain_extra: [f32; 4],
 }
 
 #[repr(C)]
@@ -1445,7 +1458,8 @@ impl LayerUniform {
         match s.canvas_grain() {
             Some((g, scale, depth)) => {
                 let start = s.grain_start.map(|t| if t.is_finite() { t.rem_euclid(1.0) } else { 0.0 });
-                let grain_start = [start[0], start[1], 0.0, 0.0];
+                // (its third place the tile's size down, where a grain is stretched to a rectangle)
+                let grain_start = [start[0], start[1], s.grain_scale_down(), 0.0];
                 LayerUniform { grain: g as i32, grain_scale: scale, grain_depth: depth, grain_start, ..look }
             }
             None => look,
@@ -1959,6 +1973,7 @@ fn smudge_uniform(s: &StampInstance, style: &StrokeStyle, bbox: IRect, (width, h
         grain: style.grain.map_or(-1, |g| g as i32),
         // a moving grain sized and as deep as this stamp says
         grain_scale: if moving { -(style.grain_scale * s.look[1].abs()).max(1.0) } else { style.grain_scale },
+        grain_extra: [if moving { (style.grain_scale_down() * s.look[1].abs()).max(1.0) } else { style.grain_scale_down() }, 0.0, 0.0, 0.0],
         grain_depth: if moving { (style.grain_depth * s.look[0]).clamp(0.0, 1.0) } else { style.grain_depth },
         // only the patch turns by the stamp's own turn, where it is read from staying put: the
         // wet shader turns all it reads, so that is turned back first
@@ -2151,6 +2166,8 @@ struct SmudgeUniform {
     /// The paper wet paint takes, as a stroke's uniform has it ([`LayerUniform::paper`]): set as
     /// the stamp is laid (see `Canvas::paper_look`).
     paper: [f32; 4],
+    /// The grain's tile down, pixels (its first; the rest for later).
+    grain_extra: [f32; 4],
 }
 
 const _: () = assert!(size_of::<SmudgeUniform>().is_multiple_of(16));
@@ -2229,7 +2246,7 @@ fn wet_stamp(
         int(y1),
         if u.grain_mirrored != 0 { 1.0 } else { 0.0 },
         f32::from_bits(u.dither),
-        0.0,
+        u.grain_extra[0],
         0.0,
     ]
 }
@@ -4250,6 +4267,7 @@ impl Canvas {
         active.style.grain_side = TEXTURE_SIZE as f32;
         active.style.grain = Some(0);
         active.style.grain_scale = self.width as f32;
+        active.style.grain_scale_y = self.height as f32;
         active.style.grain_rotation = 0.0;
         active.style.grain_sharp = false;
         self.stroke_grain = Some(grain.clone());
@@ -7370,6 +7388,7 @@ impl Canvas {
                         grain,
                         grain_scale,
                         grain_depth,
+                        grain_extra: [style.grain_scale_down(), 0.0, 0.0, 0.0],
                         grain_brightness: style.grain_brightness,
                         grain_contrast: style.grain_contrast,
                         grain_rotation: style.grain_rotation,
