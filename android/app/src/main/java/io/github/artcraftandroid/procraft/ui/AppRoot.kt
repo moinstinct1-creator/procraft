@@ -125,8 +125,12 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
         }
         // where this box is on the window, for touches on it to be told from the side bar's
         val boxAt = androidx.compose.runtime.remember { floatArrayOf(0f, 0f) }
+        // (its children are placed where the screen has them, whichever way the interface runs:
+        // an absoluteOffset from here is a distance from the window's left, and the bars that stand
+        // on the right stand there by their own AbsoluteAlignment)
         BoxWithConstraints(
-            Modifier.fillMaxSize().background(Pc.Surround).dragAndDropTarget(
+            contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
+            modifier = Modifier.fillMaxSize().background(Pc.Surround).dragAndDropTarget(
                 shouldStartDragAndDrop = { it.fromElsewhere() },
                 target = dropped,
             )

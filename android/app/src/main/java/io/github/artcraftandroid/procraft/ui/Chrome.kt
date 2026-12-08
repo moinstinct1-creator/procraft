@@ -348,6 +348,9 @@ fun SideBar(
     // glass under them is already)
     val track = BarGlass(shown, moved, window = true).takeIf { Pc.sliderLook.frosted != true }
     Box(
+        // (its own left is the window's left however the interface runs: what is placed on it by
+        // x() is a distance from its left edge, not from its start)
+        contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
         // (its glass where it is drawn: laid down, across, not standing where it was laid out)
         turn.then(rememberFrost(Pc.SideBarCorner, body)).then(modifier).size(Pc.SideBarWidth, Pc.SideBarHeight - shorter * 2)
             // a touch on it keeps a slider's panel up

@@ -118,7 +118,7 @@ fun BoxScope.QuickMenu(vm: CanvasViewModel) {
         fresh.clear()
     }
     // a tap elsewhere closes the picker or the menus if open, else the menu
-    BoxWithConstraints(
+    ScreenBoxWithConstraints(
         Modifier.fillMaxSize().pointerInput(Unit) {
             detectTapGestures {
                 when {
@@ -546,7 +546,7 @@ private val PickerTitleInk = Color(0xFFC4C4C4)
 fun BoxScope.LayerChoice(vm: CanvasViewModel) {
     val (at, ids) = vm.layerChoice ?: return
     val density = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { vm.layerChoice = null } }) {
+    ScreenBoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { vm.layerChoice = null } }) {
         // no taller than the window (more layers scroll), and on it
         val tall = minOf((ids.size * 44 + 16).dp, maxHeight - 16.dp).coerceAtLeast(60.dp)
         val x = with(density) { at.x.toDp() }.within(8.dp, maxWidth - 208.dp)

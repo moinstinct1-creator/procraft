@@ -81,7 +81,7 @@ internal fun ringMiddle(want: DpOffset, reach: Dp, width: Dp, height: Dp): DpOff
 @Composable
 fun PluginRingView(vm: CanvasViewModel, panel: PluginPanel) {
     val density = LocalDensity.current
-    BoxWithConstraints(
+    ScreenBoxWithConstraints(
         Modifier.fillMaxSize().pointerInput(panel) {
             awaitEachGesture {
                 awaitFirstDown().consume()

@@ -63,7 +63,7 @@ internal fun HoldingLayers(vm: CanvasViewModel, content: @Composable BoxScope.()
             vm.fingersAt.clear()
         }
     }
-    Box(
+    ScreenBox(
         Modifier.fillMaxSize().onGloballyPositioned { root = it }.pointerInput(vm) {
             awaitPointerEventScope {
                 while (true) {

@@ -347,18 +347,25 @@ impl CanvasSession {
         self.shared.frame(st);
     }
 
-    /// Trims the selection to what is drawn on the current layer (or on the reference layer, when
-    /// another layer is it, as the automatic selection reads): only the layer's non-transparent
-    /// pixels stay selected, in the drawing's own shape. With nothing selected, everything drawn on
-    /// the layer is selected. Where nothing drawn lies within the selection, it is left as it was.
+    /// Trims the selection to what is drawn: only the pixels the layers hold stay selected, in the
+    /// drawing's own shape, whichever layer each is on. The background is no drawing: the
+    /// document's own is left out of what the layers are seen as, and a layer of its own filling
+    /// the frame is passed over for the current layer's own pixels. With nothing selected,
+    /// everything drawn is selected. Where nothing drawn lies within the selection, it is left as
+    /// it was.
     pub fn select_trim_to_drawing(&self) -> TrimOutcome {
         let mut guard = self.shared.lock();
         let st = &mut *guard;
         let (w, h) = (st.doc.width(), st.doc.height());
-        let current = st.doc.current();
-        let layer = st.doc.reference().filter(|&r| r != current).unwrap_or(current);
-        let Some(pixels) = st.layer_pixels(layer) else { return TrimOutcome::NothingToSelect };
-        let drawn = Mask::by_alpha(w, h, &pixels, DRAWN_CUT);
+        let Some(seen) = st.seen_layers_pixels() else { return TrimOutcome::NothingToSelect };
+        let mut drawn = Mask::by_alpha(w, h, &seen, DRAWN_CUT);
+        // a background of its own, a layer filling the frame, would take all of it: what is drawn
+        // on the current layer goes by instead
+        if drawn.bounds() == Some([0, 0, w, h]) {
+            let current = st.doc.current();
+            let Some(pixels) = st.layer_pixels(current) else { return TrimOutcome::NothingToSelect };
+            drawn = Mask::by_alpha(w, h, &pixels, DRAWN_CUT);
+        }
         if drawn.is_empty() {
             return TrimOutcome::NothingToSelect;
         }
