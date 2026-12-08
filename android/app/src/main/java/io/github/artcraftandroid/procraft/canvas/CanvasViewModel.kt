@@ -5570,6 +5570,18 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         readCrop()
     }
 
+    /** Two fingers on the crop screen: the view zoomed by [factor] about window point [at]. */
+    fun cropViewZoom(factor: Float, at: Offset) {
+        session?.cropViewZoom(factor, at.x, at.y)
+        refreshView()
+    }
+
+    /** Two fingers on the crop screen: the view moved by ([dx], [dy]) window pixels. */
+    fun cropViewPan(dx: Float, dy: Float) {
+        session?.cropViewPan(dx, dy)
+        refreshView()
+    }
+
     fun changeCropAngle(radians: Float) {
         session?.cropSetAngle(radians)
         readCrop()

@@ -3,6 +3,7 @@
 //! first step puts it back.
 
 use procraft_engine::crop::{crop, resample};
+use procraft_engine::geom::{Affine, Vec2};
 use procraft_engine::view::View;
 use procraft_gpu::{Canvas, Gpu};
 
@@ -12,6 +13,48 @@ use crate::{CanvasSession, State};
 
 /// How long the canvas takes to shrink into place as crop begins.
 const CROP_SHRINK_SECONDS: f32 = 0.3;
+/// How far the crop screen's view may be shrunk from the fit, and how far enlarged: room round the
+/// artwork to work in, and near enough to place an edge.
+const CROP_VIEW_LEAST: f32 = 0.25;
+const CROP_VIEW_MOST: f32 = 8.0;
+/// How much of the artwork stays inside the window however far the view is dragged: a pinch always
+/// finds it again.
+const CROP_KEEP: f32 = 24.0;
+
+/// The view with the artwork kept from being dragged right out of the window: at least
+/// [`CROP_KEEP`] points of it stay inside.
+fn kept_in_window(view: Affine, doc: (u32, u32), window: (u32, u32)) -> Affine {
+    let (w, h) = (doc.0 as f32, doc.1 as f32);
+    let (ww, wh) = (window.0 as f32, window.1 as f32);
+    let corners = [
+        view.apply(Vec2::new(0.0, 0.0)),
+        view.apply(Vec2::new(w, 0.0)),
+        view.apply(Vec2::new(w, h)),
+        view.apply(Vec2::new(0.0, h)),
+    ];
+    let xs = corners.map(|p| p.x);
+    let ys = corners.map(|p| p.y);
+    let (left, right) = (xs.iter().copied().fold(f32::INFINITY, f32::min), xs.iter().copied().fold(f32::NEG_INFINITY, f32::max));
+    let (top, bottom) = (ys.iter().copied().fold(f32::INFINITY, f32::min), ys.iter().copied().fold(f32::NEG_INFINITY, f32::max));
+    let keep = CROP_KEEP.min(ww / 4.0).min(wh / 4.0);
+    let mut dx = 0.0;
+    let mut dy = 0.0;
+    if right < keep {
+        dx = keep - right;
+    } else if left > ww - keep {
+        dx = ww - keep - left;
+    }
+    if bottom < keep {
+        dy = keep - bottom;
+    } else if top > wh - keep {
+        dy = wh - keep - top;
+    }
+    if dx == 0.0 && dy == 0.0 {
+        view
+    } else {
+        view.then(Affine::translate(Vec2::new(dx, dy)))
+    }
+}
 
 /// What the apps tell when the GPU's device is lost (see [`CanvasSession::take_failure`]).
 #[allow(non_snake_case)]
@@ -308,6 +351,51 @@ impl CanvasSession {
         if st.view_motion.is_none() {
             st.view = Some(to);
         }
+        if let Some(c) = st.canvas.as_mut() {
+            c.invalidate();
+        }
+        self.shared.frame(st);
+    }
+
+    /// The crop screen's view zoomed by `factor` about window point (`x`, `y`): below the fit as
+    /// well, so the artwork can be shrunk into the empty space round it, and no further than
+    /// [`CROP_VIEW_LEAST`] of the fit or [`CROP_VIEW_MOST`] times it.
+    pub fn crop_view_zoom(&self, factor: f32, x: f32, y: f32) {
+        if !factor.is_finite() || factor <= 0.0 || !x.is_finite() || !y.is_finite() {
+            return;
+        }
+        let mut guard = self.shared.lock();
+        let st = &mut *guard;
+        let Some(view) = st.view else { return };
+        let fit = View::fit((st.doc.width(), st.doc.height()), st.window_size).to_screen().scale_factor();
+        let now = view.to_screen().scale_factor();
+        if !(fit > 0.0) || !(now > 0.0) {
+            return;
+        }
+        let want = (now * factor).clamp(fit * CROP_VIEW_LEAST, fit * CROP_VIEW_MOST);
+        let about = Affine::translate(Vec2::new(-x, -y))
+            .then(Affine::scale(want / now))
+            .then(Affine::translate(Vec2::new(x, y)));
+        let to = view.to_screen().then(about);
+        st.view_motion = None;
+        st.view = Some(View::from_affine(kept_in_window(to, (st.doc.width(), st.doc.height()), st.window_size)));
+        if let Some(c) = st.canvas.as_mut() {
+            c.invalidate();
+        }
+        self.shared.frame(st);
+    }
+
+    /// The crop screen's view moved by (`dx`, `dy`) window pixels.
+    pub fn crop_view_pan(&self, dx: f32, dy: f32) {
+        if !dx.is_finite() || !dy.is_finite() {
+            return;
+        }
+        let mut guard = self.shared.lock();
+        let st = &mut *guard;
+        let Some(view) = st.view else { return };
+        let to = view.to_screen().then(Affine::translate(Vec2::new(dx, dy)));
+        st.view_motion = None;
+        st.view = Some(View::from_affine(kept_in_window(to, (st.doc.width(), st.doc.height()), st.window_size)));
         if let Some(c) = st.canvas.as_mut() {
             c.invalidate();
         }

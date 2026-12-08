@@ -97,14 +97,29 @@ fun BoxScope.CropOverlay(vm: CanvasViewModel) {
     Canvas(
         Modifier.fillMaxSize().pointerInput(Unit) {
             // the core takes the part pressed and follows the drag (snapping, a locked aspect);
-            // another finger kept still keeps the frame's ratio for as long as it is held
+            // another finger kept still keeps the frame's ratio for as long as it is held; two
+            // fingers that move pinch and drag the view itself, so the artwork can be shrunk into
+            // the empty space round it or enlarged to place an edge
             awaitEachGesture {
                 val down = awaitFirstDown()
-                vm.cropPress(down.position)
                 down.consume()
+                // the frame is taken only once the touch is known to be on it: a pinch that begins
+                // with one finger must not nudge the frame
+                var taken = false
+                fun take() {
+                    if (!taken) {
+                        taken = true
+                        vm.cropPress(down.position)
+                    }
+                }
                 var hold: Pair<androidx.compose.ui.input.pointer.PointerId, Offset>? = null
                 var heldFrom = 0L
                 var holding = false
+                // two fingers are on the view: the frame is let go and takes no touch again until
+                // every finger has lifted
+                var onView = false
+                var spread = 0f
+                var middle = Offset.Zero
                 fun letGo() {
                     if (holding) {
                         holding = false
@@ -112,26 +127,70 @@ fun BoxScope.CropOverlay(vm: CanvasViewModel) {
                     }
                     hold = null
                 }
+                fun pressed(event: androidx.compose.ui.input.pointer.PointerEvent) =
+                    event.changes.filter { it.pressed }
+                fun spreadOf(ps: List<androidx.compose.ui.input.pointer.PointerInputChange>): Float {
+                    if (ps.size < 2) return 0f
+                    var sum = 0f
+                    var n = 0
+                    for (i in ps.indices) for (j in i + 1 until ps.size) {
+                        sum += (ps[i].position - ps[j].position).getDistance()
+                        n++
+                    }
+                    return if (n == 0) 0f else sum / n
+                }
+                fun middleOf(ps: List<androidx.compose.ui.input.pointer.PointerInputChange>): Offset =
+                    if (ps.isEmpty()) Offset.Zero else ps.fold(Offset.Zero) { a, p -> a + p.position } / ps.size.toFloat()
                 while (true) {
                     val event = awaitPointerEvent()
                     val c = event.changes.firstOrNull { it.id == down.id } ?: break
                     if (!c.pressed) break
                     c.consume()
-                    vm.cropDrag(c.position)
+                    if (onView) {
+                        val ps = pressed(event)
+                        ps.forEach { it.consume() }
+                        if (ps.size >= 2) {
+                            val at = middleOf(ps)
+                            val apart = spreadOf(ps)
+                            if (spread > 0f && apart > 0f) vm.cropViewZoom(apart / spread, at)
+                            if (at != middle) vm.cropViewPan(at.x - middle.x, at.y - middle.y)
+                            spread = apart
+                            middle = at
+                        }
+                        continue
+                    }
                     val other = event.changes.firstOrNull { it.id != down.id && it.pressed }
                     val now = System.nanoTime() / 1_000_000
                     if (other == null) {
                         letGo()
+                        take()
+                        vm.cropDrag(c.position)
                     } else {
                         val seen = hold
+                        val moved = if (seen == null) 0f else (other.position - seen.second).getDistance()
                         if (seen == null || seen.first != other.id) {
                             letGo()
                             hold = other.id to other.position
                             heldFrom = now
-                        } else if (!holding && now - heldFrom >= 200 && (other.position - seen.second).getDistance() <= 8.dp.toPx()) {
+                            take()
+                            vm.cropDrag(c.position)
+                        } else if (!holding && moved > 8.dp.toPx()) {
+                            // two fingers moving are on the view, not on the frame
+                            letGo()
+                            onView = true
+                            vm.cropRelease()
+                            val ps = pressed(event)
+                            spread = spreadOf(ps)
+                            middle = middleOf(ps)
+                        } else if (!holding && now - heldFrom >= 200 && moved <= 8.dp.toPx()) {
+                            take()
                             holding = true
                             vm.cropConstrain(true)
+                        } else {
+                            take()
+                            vm.cropDrag(c.position)
                         }
+                        other.consume()
                     }
                 }
                 letGo()
