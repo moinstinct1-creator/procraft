@@ -389,7 +389,7 @@ fun SideBar(
                 drawPath(ring, Pc.SliderEdge)
             },
     ) {
-        BrushSlider(vm.size, vm::changeSize, Modifier.absoluteOffset(x(SliderLeft, Pc.SliderWidth), SizeTrackTop).then(track?.let { rememberFrost(Pc.SliderCorner, it) } ?: Modifier), panel(vm, CanvasViewModel.SliderPanel.SIZE), vm.sizeNotches, trackHeight)
+        BrushSlider(vm.size, vm::changeSize, Modifier.absoluteOffset(x(SliderLeft, Pc.SliderWidth), SizeTrackTop).then(track?.let { rememberFrost(Pc.SliderCorner, it) } ?: Modifier), panel(vm, CanvasViewModel.SliderPanel.SIZE), vm.sizeNotches, trackHeight, onDragStart = { vm.showSizePreview(true) }, onDragEnd = { vm.showSizePreview(false) })
         BrushSlider(vm.opacity, vm::changeOpacity, Modifier.absoluteOffset(x(SliderLeft, Pc.SliderWidth), opacityTop).then(track?.let { rememberFrost(Pc.SliderCorner, it) } ?: Modifier), panel(vm, CanvasViewModel.SliderPanel.OPACITY), vm.opacityNotches, trackHeight)
         // beside the slider it belongs to, a little above it, outside the bar
         vm.sliderPanel?.let { which ->
@@ -495,11 +495,13 @@ private fun SliderPanel(vm: CanvasViewModel, which: CanvasViewModel.SliderPanel,
  * is pulled onto it, and a tap on one goes there. On a notch, the thumb shows a blue bar.
  */
 @Composable
-fun BrushSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier, panel: SliderPanelHooks? = null, notches: List<Float> = emptyList(), height: Dp = Pc.SliderHeight) {
+fun BrushSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier, panel: SliderPanelHooks? = null, notches: List<Float> = emptyList(), height: Dp = Pc.SliderHeight, onDragStart: (() -> Unit)? = null, onDragEnd: (() -> Unit)? = null) {
     val current by rememberUpdatedState(value)
     val change by rememberUpdatedState(onChange)
     val hooks by rememberUpdatedState(panel)
     val marks by rememberUpdatedState(notches)
+    val started by rememberUpdatedState(onDragStart)
+    val ended by rememberUpdatedState(onDragEnd)
     fun near(v: Float, reach: Float = CanvasViewModel.NOTCH_NEAR) =
         marks.filter { kotlin.math.abs(it - v) < reach }.minByOrNull { kotlin.math.abs(it - v) }
     Box(
@@ -528,7 +530,10 @@ fun BrushSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
                         }
                         val dy = c.position.y - last
                         if (dy != 0f) {
-                            if (!moved) hooks?.show()
+                            if (!moved) {
+                                hooks?.show()
+                                started?.invoke()
+                            }
                             moved = true
                             last = c.position.y
                             // the farther out to the side the finger is, the finer the thumb follows
@@ -561,6 +566,7 @@ fun BrushSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
                     while (!lifted) lifted = !follow()
                     // let go, the panel stays up for its + (and so does it for a touch the pen took)
                     if (taken) hooks?.show()
+                    if (moved) ended?.invoke()
                 }
             }
             .drawBehind {
@@ -646,7 +652,10 @@ fun BrushCursor(vm: CanvasViewModel) {
     val paint = CanvasSpace.color(vm.colorRgb())
     val shape = vm.cursorShape
     val turn = vm.cursorTurn
-    val fill = vm.cursorFill.takeIf { vm.cursorHovering }
+    // the eraser has its own colour: it paints nothing, so the colour painted with would say the
+    // wrong thing about what the next touch does
+    val erasing = vm.tool == ToolKind.ERASE
+    val fill = vm.cursorFill.takeIf { vm.cursorHovering && !erasing }
     // as the brush would paint at its estimated pressure: as strong, and as big
     val look = vm.cursorFillLook
     val strength = hoverFillStrength(vm.opacity, look.opacity)
@@ -684,14 +693,59 @@ fun BrushCursor(vm: CanvasViewModel) {
         // (a fill at the faintest opacities is as good as none: the lines show with it)
         when (cursorLines(style, vm.cursorOutline, filled = fill != null && strength >= CURSOR_FILL_SEEN)) {
             CursorLines.NONE -> Unit
-            CursorLines.CONTRAST -> { outline(Color.White, 3.dp.toPx()); outline(Color.Black, 1.dp.toPx()) }
-            CursorLines.COLOUR -> { outline(Color(0x99FFFFFF), 3.dp.toPx()); outline(paint, 1.5.dp.toPx()) }
+            CursorLines.CONTRAST ->
+                if (erasing) { outline(Color.White, 3.dp.toPx()); outline(EraserInk, 1.5.dp.toPx()) }
+                else { outline(Color.White, 3.dp.toPx()); outline(Color.Black, 1.dp.toPx()) }
+            CursorLines.COLOUR ->
+                if (erasing) { outline(Color(0x99FFFFFF), 3.dp.toPx()); outline(EraserInk, 1.5.dp.toPx()) }
+                else { outline(Color(0x99FFFFFF), 3.dp.toPx()); outline(paint, 1.5.dp.toPx()) }
         }
     }
 }
 
+/**
+ * The eraser's own line: a mid grey that reads over light and dark artwork alike, inside the white
+ * halo the cursor always draws. Near enough to the artwork's own greys to say "this takes away"
+ * rather than "this paints", far enough from white and black to stay seen over either.
+ */
+private val EraserInk = Color(0xFF8C8C8C)
+
 /** A hover fill drawn at least this strong (the brush's opacity) shows by itself. */
 private const val CURSOR_FILL_SEEN = 0.1f
+
+/**
+ * The nib at its true size on the canvas while the size slider is dragged: the circle the next stroke
+ * will be, at the canvas's own scale, with the size beside it. The slider's panel draws the same nib,
+ * but kept inside its box, so a brush bigger than that box stops reading at its real size there; this
+ * one is not kept, so a big brush shows as big.
+ */
+@Composable
+fun SizePreview(vm: CanvasViewModel) {
+    if (!vm.sizePreview) return
+    val diameter = vm.brushScreenDiameter()
+    if (diameter < 2f) return
+    val ink = if (vm.tool == ToolKind.ERASE) EraserInk else Color.Black
+    val percent = sideSliderShownPercent(true, vm.size)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val r = diameter / 2f
+        val width = with(density) { maxWidth.toPx() }
+        val height = with(density) { maxHeight.toPx() }
+        val at = Offset(width / 2f, height / 2f)
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            drawCircle(Color.White, r, at, style = Stroke(3.dp.toPx()))
+            drawCircle(ink, r, at, style = Stroke(1.5.dp.toPx()))
+        }
+        // the size beside it, kept on the screen however big the nib is
+        val shift = with(density) { (r + 12.dp.toPx()).coerceAtMost(width / 2f - 90.dp.toPx()) }
+        Box(
+            Modifier.align(Alignment.Center).graphicsLayer { translationX = shift }
+                .clip(RoundedCornerShape(12.dp)).background(Color(0xB3000000)).padding(horizontal = 10.dp, vertical = 4.dp),
+        ) {
+            Text("$percent%", color = Color.White, fontSize = 16.sp, maxLines = 1, softWrap = false)
+        }
+    }
+}
 
 /** How strongly the hover fill shows: the opacity painted with ([opacity]), times what the brush's estimated hover pressure leaves of it ([atPressure]). */
 internal fun hoverFillStrength(opacity: Float, atPressure: Float): Float = opacity.coerceIn(0f, 1f) * atPressure.coerceIn(0f, 1f)

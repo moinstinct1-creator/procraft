@@ -333,6 +333,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleBrushSliders() {
         brushSlidersShown = !brushSlidersShown
         sliderPanel = null
+        // the bar going away takes a size preview dragged on it with it
+        sizePreview = false
         interfacePrefs.edit().putBoolean("brush_sliders_shown", brushSlidersShown).apply()
         applyFitInsets()
     }
@@ -430,6 +432,17 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         brushCursorOn = on
         if (!on) cursorAt = null
         interfacePrefs.edit().putBoolean(BRUSH_CURSOR, on).apply()
+    }
+
+    /**
+     * While the size slider is dragged: the nib shown at its true size on the canvas, so its size
+     * against the artwork reads before a stroke is made.
+     */
+    var sizePreview by mutableStateOf(false)
+        private set
+
+    fun showSizePreview(on: Boolean) {
+        sizePreview = on
     }
 
     /** Where the brush cursor is (window pixels), and its radius there; none while not shown. */
@@ -9630,6 +9643,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         if (!switchModes(ModeButton.Bars)) return
         barsHidden = !barsHidden
         if (barsHidden) panel = Panel.NONE
+        // (a size preview dragged on the bar goes with the interface)
+        sizePreview = false
         applyFitInsets()
     }
 

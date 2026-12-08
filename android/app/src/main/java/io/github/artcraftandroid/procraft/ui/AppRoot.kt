@@ -361,6 +361,8 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                 goesWith = { if (vm.transforming && !vm.barsHidden) TransformPopover(vm, maxWidth, maxHeight) },
             ) { TransformToolbar(vm, maxWidth) }
             BrushCursor(vm)
+            // the nib at its true size while the size slider is dragged
+            SizePreview(vm)
             // the Reference window floats over the bars and the canvas's own marks; the panels,
             // menus and pages opened later come over it
             ReferenceWindow(vm)
