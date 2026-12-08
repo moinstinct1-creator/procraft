@@ -15,7 +15,7 @@ const FIRST_SIZE: [f32; 2] = [350.0, 423.0];
 const FIRST_WIDTH: f32 = 350.0;
 
 /// The least and the most the window is sized to by its handles (points, its bars included).
-const LEAST: [f32; 2] = [282.0, 230.0];
+const LEAST: [f32; 2] = [180.0, 140.0];
 const MOST: [f32; 2] = [650.0, 650.0];
 
 /// The picture's size `size` (points, between the bars) as the window shows it in `room` (the
@@ -158,15 +158,15 @@ mod tests {
         let big = [f32::NAN; 2];
         // the first size, and one left at the old least or most
         assert_eq!(fitted_size(FIRST_SIZE, big), [350.0, 423.0]);
-        assert_eq!(fitted_size([150.0, 150.0], big), [282.0, 150.0]);
-        assert_eq!(fitted_size([300.0, 100.0], big), [300.0, 230.0 - BARS]);
+        assert_eq!(fitted_size([150.0, 150.0], big), [180.0, 150.0]);
+        assert_eq!(fitted_size([300.0, 100.0], big), [300.0, 100.0]);
         assert_eq!(fitted_size([700.0, 700.0], big), [650.0, 650.0 - BARS]);
         // a split screen's half: no bigger than it; a screen smaller than the least: the least
         assert_eq!(fitted_size([600.0, 500.0], [530.0, 400.0]), [530.0, 400.0 - BARS]);
-        assert_eq!(fitted_size([350.0, 423.0], [200.0, 180.0]), [282.0, 230.0 - BARS]);
+        assert_eq!(fitted_size([350.0, 423.0], [200.0, 180.0]), [200.0, 180.0 - BARS]);
         assert_eq!(fitted_size([f32::NAN, 9.0], big), FIRST_SIZE);
         assert_eq!(fitted_size([300.0, 300.0], [f32::INFINITY, -f32::INFINITY]), [300.0, 300.0]);
-        assert_eq!(fitted_size([300.0, 300.0], [-5.0, 0.0]), [282.0, 230.0 - BARS]);
+        assert_eq!(fitted_size([300.0, 300.0], [-5.0, 0.0]), [180.0, 140.0 - BARS]);
     }
 
     #[test]
@@ -180,7 +180,7 @@ mod tests {
         // the canvas fills it: the window's shape is the canvas's
         assert!(((h + BARS) / w - 2266.0 / 1488.0).abs() < 1e-4);
         // a wide one stops at the least, a tall one at the most
-        assert_eq!(first_size([4000, 1000]), [350.0, 230.0 - BARS]);
+        assert_eq!(first_size([4000, 1000]), [350.0, 140.0 - BARS]);
         assert_eq!(first_size([1000, 4000]), [350.0, 650.0 - BARS]);
         // none: the first size as it always was
         assert_eq!(first_size([0, 500]), FIRST_SIZE);

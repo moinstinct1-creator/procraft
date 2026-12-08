@@ -194,7 +194,7 @@ pub struct ReferenceSize {
 }
 
 /// The size a window `width` wide, its picture `height` tall between the bars, shows at on a
-/// screen `screen_width` x `screen_height` (points; not a number: no screen yet): 282 to 650 wide
+/// screen `screen_width` x `screen_height` (points; not a number: no screen yet): 180 to 650 wide
 /// and 230 to 650 tall with its bars, and no bigger than the screen while that leaves it that.
 #[uniffi::export]
 pub fn reference_window_size(width: f32, height: f32, screen_width: f32, screen_height: f32) -> ReferenceSize {

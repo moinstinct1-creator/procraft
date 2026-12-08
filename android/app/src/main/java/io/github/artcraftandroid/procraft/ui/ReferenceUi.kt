@@ -190,7 +190,12 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
     androidx.compose.ui.layout.Layout(
         modifier = Modifier.fillMaxSize(),
         content = {
-        Box(Modifier.padding(start = margin, end = margin, bottom = below).size(picture.width, tall).shadow(18.dp, RoundedCornerShape(ReferenceCorner)).clip(RoundedCornerShape(ReferenceCorner)).background(PictureFill)) {
+        Box(
+            Modifier.padding(start = margin, end = margin, bottom = below).size(picture.width, tall).shadow(18.dp, RoundedCornerShape(ReferenceCorner)).clip(RoundedCornerShape(ReferenceCorner)).background(PictureFill),
+            // (its own left is the window's left however the interface runs: a size handle is
+            // placed from it, and the left one has to be the left one)
+            contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
+        ) {
             // the picture: the whole window's, under the bars. A tap hides them or brings them
             // back; a finger moves it, two zoom and move it, a finger held still picks a colour
             // from it; touches here never reach the canvas under the window
