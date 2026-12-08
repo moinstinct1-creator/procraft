@@ -19,6 +19,8 @@ pub struct Mask {
 pub enum Combine {
     Add,
     Remove,
+    /// Only what both take: each pixel's coverage the two multiplied.
+    Intersect,
 }
 
 /// Rows of sub-samples per pixel when filling a polygon.
@@ -180,6 +182,7 @@ impl Mask {
             *a = match how {
                 Combine::Add => (*a).max(b),
                 Combine::Remove => (*a).min(255 - b),
+                Combine::Intersect => ((u16::from(*a) * u16::from(b) + 127) / 255) as u8,
             };
         }
     }
@@ -257,6 +260,17 @@ impl Mask {
     /// premultiplied RGBA8 `pixels` the mask's size: an automatic selection.
     pub fn by_colour(width: u32, height: u32, pixels: &[u8], seed: (u32, u32), threshold: f32) -> Mask {
         ColourFlood::new(width, height, pixels, seed).map_or_else(|| Mask::empty(width, height), |f| f.mask(threshold))
+    }
+
+    /// What is drawn on `pixels` (premultiplied RGBA8, the mask's size): each pixel's coverage is
+    /// its alpha where that is above `cut`, and nothing where it is not, so a selection of the
+    /// drawing's own shape, its soft edges and all.
+    pub fn by_alpha(width: u32, height: u32, pixels: &[u8], cut: u8) -> Mask {
+        let mut mask = Mask::empty(width, height);
+        for (n, px) in mask.data.iter_mut().zip(pixels.as_chunks::<4>().0) {
+            *n = if px[3] > cut { px[3] } else { 0 };
+        }
+        mask
     }
 }
 
@@ -1064,5 +1078,27 @@ mod tests {
         let all = Mask::by_colour(6, 1, &px, (0, 0), 1.0);
         assert!(all.data.iter().all(|&v| v == 255));
         assert!(Mask::by_colour(6, 1, &px, (9, 0), 0.5).is_empty());
+    }
+
+    #[test]
+    fn the_drawing_and_an_intersection_keep_only_what_both_take() {
+        // a 4 x 1 canvas, drawn with alpha 0, 4, 200 and 255
+        let px = [0u8, 0, 0, 0, 0, 0, 0, 4, 10, 10, 10, 200, 20, 20, 20, 255];
+        let drawn = Mask::by_alpha(4, 1, &px, 8);
+        assert_eq!(drawn.data, vec![0, 0, 200, 255]);
+        // the right half of it: only where both are
+        let mut half = Mask::empty(4, 1);
+        half.data[2] = 255;
+        half.data[3] = 255;
+        let mut both = drawn.clone();
+        both.combine(&half, Combine::Intersect);
+        assert_eq!(both.data, vec![0, 0, 200, 255]);
+        // a soft edge against a full one keeps its coverage
+        let mut soft = Mask::empty(4, 1);
+        soft.data[2] = 128;
+        let mut cut = drawn;
+        cut.combine(&soft, Combine::Intersect);
+        assert_eq!(cut.data[2], 100);
+        assert_eq!(cut.data[3], 0);
     }
 }

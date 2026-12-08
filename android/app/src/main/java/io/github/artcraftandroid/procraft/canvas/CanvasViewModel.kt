@@ -9409,6 +9409,22 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         if (layersShown) refreshThumbnails()
     }
 
+    /**
+     * Trims the selection to what is drawn on the layer: only its drawn pixels stay selected, in
+     * their own shape. With nothing selected, everything drawn on the layer is selected; where
+     * nothing drawn lies inside the selection, it is left as it was and the notice says so.
+     */
+    fun trimSelectionToDrawing() {
+        val s = session ?: return
+        when (s.selectTrimToDrawing()) {
+            io.github.artcraftandroid.procraft.core.TrimOutcome.TRIMMED -> {
+                selectionChanged()
+                refresh()
+            }
+            else -> showNotice(t("Nothing is drawn there."))
+        }
+    }
+
     /** The feather popover's amount (0..1): the selection's edges softened from how they were before. */
     fun featherTo(amount: Float) {
         featherAmount = amount

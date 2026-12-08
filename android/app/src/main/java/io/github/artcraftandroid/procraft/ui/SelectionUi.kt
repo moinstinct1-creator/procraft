@@ -102,6 +102,11 @@ fun SelectionToolbar(vm: CanvasViewModel, screenWidth: Dp, modifier: Modifier = 
         }
         ToolbarButton(PcIcons.SelectRemove, t("Remove"), active = removable && vm.selectionRemoves, enabled = removable, width = w, iconSize = 44.dp) { vm.chooseSelectionRemoves(true) }
         ToolbarButton(PcIcons.Invert, t("Invert"), enabled = has, width = w, iconSize = 44.dp) { vm.invertSelection() }
+        // what is drawn inside the selection only, in its own shape: with nothing selected it takes
+        // everything drawn on the layer
+        ToolbarButton(PcIcons.Selection, t("Trim to drawing"), width = w, iconSize = 44.dp, labelSize = long) {
+            vm.trimSelectionToDrawing()
+        }
         ToolbarButton(PcIcons.SelectCopyPaste, t("Copy & Paste"), enabled = has || drawing, width = w, iconSize = 44.dp, labelSize = long) { vm.copySelectionToLayer() }
         ToolbarButton(PcIcons.Feather, t("Feather"), active = vm.selectionPopup == SelectionPopup.FEATHER, enabled = has || drawing, width = w, iconSize = 44.dp) {
             vm.openSelectionPopup(SelectionPopup.FEATHER)

@@ -37,8 +37,23 @@ pub enum SelectionDisplay {
     ColourFill,
 }
 
+/// What trimming the selection to the drawing left.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum TrimOutcome {
+    /// The selection now holds only what is drawn on the layer.
+    Trimmed,
+    /// Nothing drawn lies within the selection: it is as it was.
+    NothingDrawn,
+    /// Nothing is drawn on the layer, so there is nothing to select.
+    NothingToSelect,
+}
+
 /// Points around an ellipse drawn as a polygon.
 const ELLIPSE_POINTS: usize = 128;
+
+/// The alpha above which a pixel counts as drawn when the selection is trimmed to the drawing: the
+/// faintest trace the canvas keeps, below the dither of an empty edge.
+const DRAWN_CUT: u8 = 8;
 
 /// While a colour selection's threshold is dragged: the layer it goes by (the current one, or
 /// the reference layer when another is it), read once as the drag began at the artwork's
@@ -330,6 +345,41 @@ impl CanvasSession {
             st.record_selection(before, spoken("Automatic Selection"));
         }
         self.shared.frame(st);
+    }
+
+    /// Trims the selection to what is drawn on the current layer (or on the reference layer, when
+    /// another layer is it, as the automatic selection reads): only the layer's non-transparent
+    /// pixels stay selected, in the drawing's own shape. With nothing selected, everything drawn on
+    /// the layer is selected. Where nothing drawn lies within the selection, it is left as it was.
+    pub fn select_trim_to_drawing(&self) -> TrimOutcome {
+        let mut guard = self.shared.lock();
+        let st = &mut *guard;
+        let (w, h) = (st.doc.width(), st.doc.height());
+        let current = st.doc.current();
+        let layer = st.doc.reference().filter(|&r| r != current).unwrap_or(current);
+        let Some(pixels) = st.layer_pixels(layer) else { return TrimOutcome::NothingToSelect };
+        let drawn = Mask::by_alpha(w, h, &pixels, DRAWN_CUT);
+        if drawn.is_empty() {
+            return TrimOutcome::NothingToSelect;
+        }
+        let before = st.selection.clone();
+        let trimmed = match before.clone() {
+            Some(mut kept) => {
+                kept.combine(&drawn, Combine::Intersect);
+                kept
+            }
+            None => drawn,
+        };
+        if trimmed.is_empty() {
+            return TrimOutcome::NothingDrawn;
+        }
+        st.selection = Some(trimmed);
+        st.feather_base = None;
+        // the shapes' paths no longer go with what is selected
+        st.selection_outlines.clear();
+        st.record_selection(before, spoken("Trim to drawing"));
+        self.shared.frame(st);
+        TrimOutcome::Trimmed
     }
 
     /// Selection mask visibility, 0..1 (a quarter by default).

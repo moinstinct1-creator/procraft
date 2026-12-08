@@ -365,6 +365,7 @@ fn table() -> &'static HashMap<&'static str, &'static str> {
         strings.insert("This group is empty", "هذه المجموعة فارغة");
         strings.insert("This isn't a ProCraft plugin.", "هذه ليست إضافة ProCraft.");
         strings.insert("This layer is empty", "هذه الطبقة فارغة");
+        strings.insert("Trim to drawing", "اقتصر على الرسم");
         strings.insert("This plugin adds a filter to Adjustments, which changes only the layer you use it on.", "تضيف هذه الإضافة مرشحًا إلى التعديلات، وهو لا يغيّر إلا الطبقة التي تطبّقه عليها.");
         strings.insert("This plugin adds filters to Adjustments, which change only the layer you use them on.", "تضيف هذه الإضافة فلاتر إلى التعديلات، وهي لا تغيّر إلا الطبقة التي تطبّقها عليها.");
         strings.insert("This plugin asks for permissions ProCraft doesn't give.", "هذه الإضافة تطلب صلاحيات لا يمنحها ProCraft.");
