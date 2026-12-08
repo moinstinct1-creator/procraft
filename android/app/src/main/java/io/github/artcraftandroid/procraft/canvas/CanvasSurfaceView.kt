@@ -61,6 +61,9 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
 
     private var strokePointer = -1
 
+    /** Whether the pointer drawing now is a finger (its brush cursor shows as a pen's does). */
+    private var fingerPainting = false
+
     private val pickSide get() = (CanvasViewModel.PICK_WINDOW_DP * vm.density).toInt() or 1
 
     init {
@@ -203,6 +206,7 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
                     emptyList()
                 } else {
                     val kind = kindOf(e, i)
+                    fingerPainting = kind == PointerKind.FINGER
                     // a pen's stroke goes by its lean only if its device says how it leans
                     if (kind == PointerKind.STYLUS || kind == PointerKind.STYLUS_ERASER) {
                         s.setPenTiltKnown(tiltKnown(e))
@@ -244,6 +248,11 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
         }
         if (e.actionMasked == MotionEvent.ACTION_MOVE) predict(s)
         obey(out)
+        if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_POINTER_UP ||
+            e.actionMasked == MotionEvent.ACTION_CANCEL
+        ) {
+            fingerPainting = false
+        }
         scheduleTouchTick(s)
     }
 
@@ -273,7 +282,7 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
             TouchCommand.ViewMoved -> vm.refreshView()
             TouchCommand.ViewSettles -> vm.followView()
             is TouchCommand.Cursor -> {
-                vm.showCursor(Offset(c.x, c.y))
+                vm.showCursor(Offset(c.x, c.y), finger = fingerPainting)
                 // cloning, the source follows the brush
                 if (vm.adjustment == Adjustment.CLONE) vm.followClonePuck()
             }

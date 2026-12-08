@@ -565,8 +565,10 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
      * zoom, as long as it shows when [hovering] (or painting); a hovering pen held as [pen] says
      * (none: a mouse, or a pen that doesn't tell).
      */
-    fun showCursor(p: Offset?, hovering: Boolean = false, pen: io.github.artcraftandroid.procraft.core.CursorPen? = null) {
-        val wanted = if (hovering) cursorShows != CursorShows.PAINTING else cursorShows != CursorShows.HOVERING
+    fun showCursor(p: Offset?, hovering: Boolean = false, pen: io.github.artcraftandroid.procraft.core.CursorPen? = null, finger: Boolean = false) {
+        // a finger never hovers, so the hovering-or-painting choice would hide it from a finger
+        // artist altogether: a finger's stroke shows it as a pen's painting does
+        val wanted = if (hovering) cursorShows != CursorShows.PAINTING else finger || cursorShows != CursorShows.HOVERING
         if (!brushCursorOn || p == null || !wanted) {
             // (hovering again, it goes on from where it comes back)
             if (p == null) session?.cursorHoverGone()
