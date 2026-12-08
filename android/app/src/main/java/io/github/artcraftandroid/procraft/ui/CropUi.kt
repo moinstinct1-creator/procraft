@@ -290,7 +290,7 @@ private fun CropSettings(vm: CanvasViewModel, modifier: Modifier) {
             }
             Column(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(GroupFill)) {
                 Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("DPI", color = SettingsInk, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                    Text(t("DPI"), color = SettingsInk, fontSize = 17.sp, modifier = Modifier.weight(1f))
                     NumberField("%.1f".format(vm.cropDpi), null, Modifier.width(80.dp).height(36.dp)) { it.toFloatOrNull()?.let(vm::changeCropDpi) }
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(RowLine))

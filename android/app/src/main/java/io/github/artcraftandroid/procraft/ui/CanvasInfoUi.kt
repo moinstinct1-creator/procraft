@@ -245,7 +245,7 @@ fun CanvasInfo(vm: CanvasViewModel) {
                     Spacer(Modifier.height(21.dp))
                     Rows(listOf(t("Physical width") to mm(c.width), t("Physical height") to mm(c.height)))
                     Spacer(Modifier.height(21.dp))
-                    Rows(listOf("DPI" to if (dpi % 1f == 0f) "${dpi.toInt()}" else "%.1f".format(dpi)))
+                    Rows(listOf(t("DPI") to if (dpi % 1f == 0f) "${dpi.toInt()}" else "%.1f".format(dpi)))
                 }
                 2 -> {
                     val l = session.layerStats()
