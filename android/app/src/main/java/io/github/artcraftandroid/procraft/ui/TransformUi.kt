@@ -302,7 +302,7 @@ fun TransformToolbar(vm: CanvasViewModel, screenWidth: Dp, modifier: Modifier = 
             ToolbarButton(PcIcons.TransformReset, t("Reset"), width = w, iconSize = 44.dp) { vm.transformAction(TransformAction.RESET) }
             // the same switch as the row in the numeric popover, so it is reached from here too:
             // the transform takes the selected region of the layer alone
-            ToolbarButton(PcIcons.Selection, ArPhrases.selectionOnly(), active = vm.transformSelectionOnly, width = w, iconSize = 44.dp, labelSize = long) {
+            ToolbarButton(PcIcons.SelectionTransform, ArPhrases.selectionOnly(), active = vm.transformSelectionOnly, width = w, iconSize = 44.dp, labelSize = long) {
                 vm.chooseSelectionOnly()
             }
     }

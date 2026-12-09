@@ -10,9 +10,9 @@ internal object ArPhrases {
     fun selectionOnly(): String =
         if (Lang.arabic) "تحويل التحديد فقط" else "Transform the selection only"
 
-    /** Select a region of the layer first, then transform it on its own. */
+    /** Select the part with the Selection tool first, then transform it on its own. */
     fun selectFirst(): String =
-        if (Lang.arabic) "حدّد جزءًا من الطبقة أولًا، ثم حوّله وحده." else "Select a region of the layer first, then transform it on its own."
+        if (Lang.arabic) "حدّد الجزء بأداة «تحديد» أولًا، ثم حوّله وحده." else "Select the part with the Selection tool first, then transform it on its own."
 
     /** “${it.name}” goes, and its settings with it. (row 128) */
     fun pluginRemoved(name: Any?): String =
