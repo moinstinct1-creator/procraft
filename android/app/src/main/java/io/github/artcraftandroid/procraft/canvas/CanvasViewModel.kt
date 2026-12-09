@@ -1050,7 +1050,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 val bytes = runCatching {
                     getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes() }
                 }.getOrNull() ?: return@withContext false
-                plugins.setPictureFile(file, fileName(uri) ?: "Picture", bytes)
+                plugins.setPictureFile(file, fileName(uri) ?: t("Picture"), bytes)
             }
             if (kept) setPluginTexture(texture, value) else message = t("This picture couldn't be used. Pick a PNG or a JPEG.")
         }
