@@ -1,174 +1,178 @@
 <p align="center">
-  <img src="assets/app-icon/procraft-1024.png" alt="ProCraft's app icon: a paintbrush in a warm-to-cool blend on a black tile" width="128">
+  <img src="assets/app-icon/procraft-1024.png" alt="أيقونة التطبيق: فرشاة رسم على مربّع أسود، بتدرّج من الدافئ إلى البارد" width="128">
 </p>
 
-<h1 align="center">ProCraft</h1>
+<h1 align="center">المرسم (ProCraft)</h1>
 
 <p align="center">
-  <b>An open-source painting app for Android tablets, Windows and Linux, with its own Rust engine and GPU renderer: a Kotlin/Jetpack Compose UI on Android, the same interface in egui on the desktop.</b><br>
-  Pressure-sensitive brushes, layers with blend modes, adjustments, selection and transform, animation and 3D painting, written from scratch.
-</p>
-
-<p align="center">
-  <a href="https://github.com/bearcraft-studios/procraft/releases"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="60"></a>
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/bearcraft-studios/procraft"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60"></a>
-  <a href="https://discord.gg/gypGes3Uca"><img src="docs/images/discord-badge.svg" alt="Join us on Discord" height="60"></a>
+  <b>تطبيق رسم مفتوح المصدر لأجهزة أندرويد اللوحية وويندوز ولينكس، بمحرّك خاص مكتوب بلغة Rust وعارض GPU: واجهة Kotlin/Jetpack Compose على أندرويد، والواجهة نفسها بـ egui على سطح المكتب.</b><br>
+  فرش حساسة للضغط، وطبقات بأوضاع مزج، وتعديلات، وتحديد وتحويل، ورسوم متحركة، ورسم ثلاثي الأبعاد، مكتوبة من الصفر.
 </p>
 
 <p align="center">
-  <a href="https://discord.gg/gypGes3Uca"><img alt="Discord: join the community" src="https://img.shields.io/badge/Discord-join%20the%20community-5865F2?style=flat&logo=discord&logoColor=white"></a>
-  <img alt="Rust engine" src="https://img.shields.io/badge/engine-Rust-lightblue?style=flat&logo=rust&logoColor=white">
-  <img alt="GPU renderer: wgpu" src="https://img.shields.io/badge/renderer-wgpu-lightblue?style=flat">
-  <img alt="Kotlin and Jetpack Compose" src="https://img.shields.io/badge/UI-Kotlin%20%C2%B7%20Jetpack%20Compose-blue?style=flat">
-  <img alt="Minimum: Android 8 (API 26)" src="https://img.shields.io/badge/min-Android%208%20%28API%2026%29-blue?style=flat">
-  <img alt="Target: Android 16 (API 36)" src="https://img.shields.io/badge/target-Android%2016%20%28API%2036%29-blue?style=flat">
-  <img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue?style=flat">
-  <img alt="Desktop: Windows and Linux" src="https://img.shields.io/badge/desktop-Windows%20%C2%B7%20Linux-blue?style=flat">
-  <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-lightblue?style=flat">
+  <a href="https://github.com/bearcraft-studios/procraft/releases"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="احصل عليه من GitHub" height="60"></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/bearcraft-studios/procraft"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="احصل عليه من Obtainium" height="60"></a>
+  <a href="https://discord.gg/gypGes3Uca"><img src="docs/images/discord-badge.svg" alt="انضمّ إلينا على Discord" height="60"></a>
 </p>
 
 <p align="center">
-  <sub>From <a href="https://github.com/bearcraft-studios/procraft/releases">Releases</a>: Android tablets take the <code>arm64.apk</code> (the <code>legacy-armeabi-v7a.apk</code> is only for older 32-bit tablets), or Obtainium, for updates; Windows the <code>windows-x64</code> <code>.msi</code> installer or portable <code>.zip</code> (the <code>windows-arm64</code> ones are only for ARM laptops, such as Snapdragon ones: any other PC says "This app can't run on your PC"); Linux the <code>.AppImage</code>, the <code>.deb</code> or the <code>.tar.gz</code> (videos and PDFs there use the system's <code>ffmpeg</code> and <code>poppler-utils</code>); iPads the <code>ipados-unsigned.ipa</code>, with a sideloading tool (<a href="#installing-on-an-ipad">how</a>).</sub>
+  <a href="https://discord.gg/gypGes3Uca"><img alt="Discord: انضمّ إلى المجتمع" src="https://img.shields.io/badge/Discord-join%20the%20community-5865F2?style=flat&logo=discord&logoColor=white"></a>
+  <img alt="المحرّك: Rust" src="https://img.shields.io/badge/engine-Rust-lightblue?style=flat&logo=rust&logoColor=white">
+  <img alt="العارض: wgpu" src="https://img.shields.io/badge/renderer-wgpu-lightblue?style=flat">
+  <img alt="الواجهة: Kotlin و Jetpack Compose" src="https://img.shields.io/badge/UI-Kotlin%20%C2%B7%20Jetpack%20Compose-blue?style=flat">
+  <img alt="الحد الأدنى: Android 8 (API 26)" src="https://img.shields.io/badge/min-Android%208%20%28API%2026%29-blue?style=flat">
+  <img alt="الهدف: Android 16 (API 36)" src="https://img.shields.io/badge/target-Android%2016%20%28API%2036%29-blue?style=flat">
+  <img alt="الرخصة: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue?style=flat">
+  <img alt="سطح المكتب: ويندوز ولينكس" src="https://img.shields.io/badge/desktop-Windows%20%C2%B7%20Linux-blue?style=flat">
+  <img alt="الحالة: بيتا" src="https://img.shields.io/badge/status-beta-lightblue?style=flat">
 </p>
 
 <p align="center">
-  <a href="#painting">Painting</a> ·
-  <a href="#layers-and-colour">Layers &amp; colour</a> ·
-  <a href="#adjustments-and-transform">Adjustments &amp; transform</a> ·
-  <a href="#actions">Actions</a> ·
-  <a href="#planned-features">Planned features</a> ·
-  <a href="#building-instructions">Building</a>
+  <sub>من صفحة <a href="https://github.com/bearcraft-studios/procraft/releases">الإصدارات</a>: تأخذ الأجهزة اللوحية العاملة بأندرويد ملف <code>arm64.apk</code> (وملف <code>legacy-armeabi-v7a.apk</code> للأجهزة اللوحية القديمة ذات المعالج 32 بت فقط)، أو Obtainium للتحديثات؛ وويندوز يأخذ مثبّت <code>windows-x64</code> بصيغة <code>.msi</code> أو النسخة المحمولة <code>.zip</code> (وملفات <code>windows-arm64</code> للحواسيب المحمولة العاملة بمعالجات ARM فقط، مثل Snapdragon: وأي حاسوب آخر يعرض رسالة «This app can't run on your PC»)؛ ولينكس يأخذ <code>.AppImage</code> أو <code>.deb</code> أو <code>.tar.gz</code> (وتستخدم مقاطع الفيديو وملفات PDF هناك أداتَي النظام <code>ffmpeg</code> و<code>poppler-utils</code>)؛ والآيباد يأخذ <code>ipados-unsigned.ipa</code> مع أداة تثبيت جانبي (<a href="#installing-on-an-ipad">الطريقة</a>).</sub>
+</p>
+
+<p align="center">
+  <a href="#painting">الرسم</a> ·
+  <a href="#layers-and-colour">الطبقات والألوان</a> ·
+  <a href="#adjustments-and-transform">التعديلات والتحويل</a> ·
+  <a href="#actions">الإجراءات</a> ·
+  <a href="#planned-features">الميزات المخططة</a> ·
+  <a href="#building-instructions">البناء</a>
 </p>
 
 <br>
 
 <p align="center">
-  <img src="docs/images/demo.webp" alt="Dusk painted in ProCraft from a blank canvas, at a person's pace: the Soft Airbrush picked in the brush library and its size set; colours picked on the Classic square; the sky filled indigo by dragging the colour onto the canvas and airbrushed in bands of purple, magenta, orange and gold; a new layer for a glow and one for the sun, a circle that snaps round and is filled; two ranges of hills outlined and filled; pines and birds inked; stars airbrushed and made to glow with Bloom; the Layers panel opened on its seven layers" width="100%">
+  <img src="docs/images/demo.webp" alt="لوحة الغسق مرسومة في المرسم من لوحة بيضاء وبالسرعة التي يرسم بها إنسان: اختيار الفرشاة الهوائية الناعمة من مكتبة الفرش وضبط حجمها؛ واختيار الألوان على مربّع Classic؛ وتعبئة السماء بالنيلي بسحب اللون إلى اللوحة ثم التلوين الهوائي بشرائط من البنفسجي والأرجواني والبرتقالي والذهبي؛ ثم طبقة للتوهّج وأخرى للشمس، ودائرة تُثبَّت مستديرة وتُملأ؛ وتحديد سلسلتَي تلال وتعبئتهما؛ ووضع الصنوبر والطيور بالحبر؛ ثم نثر النجوم وتوهيجها بأداة Bloom؛ ولوحة الطبقات مفتوحة على طبقاتها السبع" width="100%">
   <br>
-  <sub><b>Dusk</b>, painted from a blank canvas on a Lenovo Legion Tab: the brush library, the colour picker, the layers, a sun snapped round and filled, hills filled the same way, pines, stars with Bloom. About 1:20; the <a href="docs/images/demo.mp4">full video</a> (MP4, 2:21) shows every menu at close to real speed. Every stroke is a pen stroke with pressure, eased in and out, played by the <a href="tools/showcase">demo script</a>.</sub>
+  <sub><b>الغسق</b>، مرسوم من لوحة بيضاء على جهاز Lenovo Legion Tab: مكتبة الفرش، ومنتقي اللون، والطبقات، وشمس تُثبَّت مستديرة وتُملأ، وتلال تُملأ بالطريقة نفسها، وصنوبر، ونجوم مع أداة Bloom. المدة نحو 1:20؛ و<a href="docs/images/demo.mp4">الفيديو الكامل</a> (MP4، مدته 2:21) يعرض كل قائمة بسرعة قريبة من الحقيقية. كل خط في الرسم خط بقلم وضغط، مُهيَّأ في بدايته ونهايته، يشغّله <a href="tools/showcase">سكربت العرض</a>.</sub>
 </p>
 
 <br>
 
 <p align="center">
-  <img src="docs/images/canvas.jpg" alt="The finished Dusk on the canvas: a sky from deep indigo through purple, magenta and orange to gold, a pale sun with a soft glow, birds, two ranges of purple hills with dark pines, and stars; the top bar with Gallery and the tools, and the sidebar with the size and opacity sliders, undo and redo" width="100%">
+  <img src="docs/images/canvas.jpg" alt="الغسق مكتملًا على اللوحة: سماء من النيلي العميق عبر البنفسجي والأرجواني والبرتقالي إلى الذهبي، وشمس باهتة بتوهّج ناعم، وطيور، وسلسلتا تلال بنفسجية مع صنوبر داكن، ونجوم؛ والشريط العلوي يحمل المعرض والأدوات، والشريط الجانبي يحمل منزلقَي الحجم والعتامة والتراجع والإعادة" width="100%">
   <br>
-  <sub>The canvas: the tools along the top, size and opacity in the sidebar, the whole screen for the painting.</sub>
+  <sub>اللوحة: الأدوات في أعلى الشاشة، والحجم والعتامة في الشريط الجانبي، والشاشة كلها للرسم.</sub>
 </p>
 
 <br>
-
-## Painting
+<a id="painting"></a>
+## الرسم
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/brushes.jpg" alt="The Brush library over Dusk: the sets Sketching, Inking, Drawing, Painting (chosen), Watercolour, Calligraphy, Airbrushing, Spray Paint, Charcoals, Textures and Abstract, each with its icon, and the Painting set's brushes with a preview stroke each"><br><sub>The brush library: eleven sets of our own brushes, each previewed with a stroke.</sub></td>
-<td width="50%"><img src="docs/images/studio.jpg" alt="The Brush Studio on Round Brush: the tabs from Stroke path to About this brush, the Shape tab with its shape source and input style, and the Drawing Pad with a pressure scribble"><br><sub>The Brush Studio: stroke path, stabilization, taper, shape, grain, rendering, wet mix, colour dynamics and more, tried out on the drawing pad.</sub></td>
+<td width="50%"><img src="docs/images/brushes.jpg" alt="مكتبة الفرش فوق لوحة الغسق: المجموعات Sketching وInking وDrawing وPainting (المختارة) وWatercolour وCalligraphy وAirbrushing وSpray Paint وCharcoals وTextures وAbstract، ولكل منها أيقونتها، وفرش مجموعة Painting ومعها خط معاينة لكل فرشاة"><br><sub>مكتبة الفرش: إحدى عشرة مجموعة من فرشنا، لكل فرشاة خط معاينة.</sub></td>
+<td width="50%"><img src="docs/images/studio.jpg" alt="استوديو الفرشاة على Round Brush: تبويبات من مسار الخط إلى نبذة عن الفرشاة، وتبويب Shape بمصدر الشكل ونمط الإدخال، ولوحة الرسم مع خط تجريبي بالضغط"><br><sub>استوديو الفرشاة: مسار الخط، والتثبيت، والتنعيم الطرفي، والشكل، والحبيبات، والعرض، والمزج الرطب، وديناميكية اللون وغيرها، تُجرَّب على لوحة الرسم.</sub></td>
 </tr>
 </table>
 
 <br>
 
-## Brush files
+## ملفات الفرش
 
-Brushes come in from a file manager (open with ProCraft) or from the brush library's **+ › Add from File**.
+تدخل الفرش من مدير الملفات (فتح بواسطة المرسم) أو من مكتبة الفرش بزر **+ › Add from File**.
 
-| File Type | Parsing Method | Plugin Engine Support |
+| نوع الملف | طريقة القراءة | دعم محرّكات الإضافات |
 |---|---|---|
-| `.brush`, `.brushset`, `.brushlibrary` | read as they are, every setting kept; edited in the Brush Studio | not needed |
-| `.abr` (Photoshop) | tips, textures and dynamics made into ProCraft brushes | not yet |
-| `.gbr`, `.gih`, `.vbr` (GIMP) | tips (each image of a pipe, the shape of a generated brush) made into ProCraft brushes | not yet |
-| `.kpp`, `.bundle` (Krita) | made into ProCraft brushes | **Krita brushes** plugin: drawn as Krita draws them, with a Krita brush studio of its own |
-| `.sut`, `.sutg` (Clip Studio Paint) | made into ProCraft brushes; textures it keeps encrypted come in as their previews | not yet |
+| `.brush` و`.brushset` و`.brushlibrary` | تُقرأ كما هي ويُحفظ كل إعداد فيها؛ وتُحرَّر في استوديو الفرشاة | لا يلزم |
+| `.abr` (Photoshop) | تُحوَّل الرؤوس والحبيبات والديناميكية إلى فرش للمرسم | ليس بعد |
+| `.gbr` و`.gih` و`.vbr` (GIMP) | تُحوَّل الرؤوس (كل صورة من الأنبوب، وشكل الفرشاة المولَّدة) إلى فرش للمرسم | ليس بعد |
+| `.kpp` و`.bundle` (Krita) | تُحوَّل إلى فرش للمرسم | إضافة **Krita brushes**: تُرسم كما ترسمها Krita، ولها استوديو فرشاة خاص بها |
+| `.sut` و`.sutg` (Clip Studio Paint) | تُحوَّل إلى فرش للمرسم؛ والحبيبات التي يحفظها مشفَّرة تدخل بصورتها المعاينة | ليس بعد |
 
-<sub>A brush made from another app's file keeps its look as closely as ProCraft's engine allows; a plugin engine draws it the way that app does. Plugins are off until you turn them on in Prefs › Plugins.</sub>
+<sub>الفرشاة المأخوذة من ملف تطبيق آخر تحفظ شكلها بأقصى ما يسمح به محرّك المرسم؛ ومحرّك الإضافة يرسمها كما يرسمها ذلك التطبيق. والإضافات متوقفة حتى تشغّلها من Prefs › Plugins.</sub>
 
 <br>
 
-## Layers and colour
+<a id="layers-and-colour"></a>
+## الطبقات والألوان
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/layers.jpg" alt="The Layers panel over Dusk: seven layers, each with its thumbnail (stars, pines, the near and far hills, the sun, its glow and the sky), their blend mode letters and visibility boxes, and the background colour"><br><sub>Layers with blend modes, opacity, alpha lock, clipping masks, masks and groups. Layers past what the GPU holds are kept compressed, so artworks with hundreds of layers open and paint smoothly.</sub></td>
-<td width="50%"><img src="docs/images/colour.jpg" alt="The Colors panel on its Disc tab: a hue ring around a saturation and brightness disc, the current and previous colours, and the Classic, Harmony, Value and Palettes tabs"><br><sub>Colour: disc, classic, harmony, value (with hex) and palettes.</sub></td>
+<td width="50%"><img src="docs/images/layers.jpg" alt="لوحة الطبقات فوق الغسق: سبع طبقات، لكل منها صورتها المصغّرة (النجوم، والصنوبر، والتلال القريبة والبعيدة، والشمس، وتوهّجها، والسماء)، وحروف وضع المزج وصناديق الظهور، ولون الخلفية"><br><sub>طبقات بأوضاع مزج وعتامة وقفل الشفافية وأقنعة قصّ وأقنعة ومجموعات. والطبقات الزائدة عن سعة GPU تُحفظ مضغوطة، فتُفتح الأعمال ذات المئات من الطبقات وتُرسم بسلاسة.</sub></td>
+<td width="50%"><img src="docs/images/colour.jpg" alt="لوحة الألوان على تبويب Disc: حلقة تدرّج حول قرص للتشبّع والسطوع، واللون الحالي والسابق، وتبويبات Classic وHarmony وValue وPalettes"><br><sub>اللون: قرص، وكلاسيكي، وتناغم، وقيمة (مع القيمة السداسية)، ولوحات ألوان.</sub></td>
 </tr>
 </table>
 
 <br>
 
-## Adjustments and transform
+<a id="adjustments-and-transform"></a>
+## التعديلات والتحويل
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/adjust.jpg" alt="Hue, Saturation, Brightness on Dusk's sky: the hue moved to 40 percent turns the sky blue at the top and pink at the horizon, with the Hue, Saturation and Brightness sliders below"><br><sub>Hue, saturation, brightness on the sky layer, live. Also colour balance, curves, gradient map, blurs, noise, sharpen, bloom, glitch, halftone, chromatic aberration, liquify and clone, on the layer or painted on.</sub></td>
-<td width="50%"><img src="docs/images/transform.jpg" alt="Transform in Warp on the sun layer: a mesh with corner handles over the sun, and the toolbar with Freeform, Uniform, Distort and Warp, then Advanced Mesh, Flip Horizontal, Flip Vertical, Rotate 45, Fit to Canvas, Bilinear and Reset"><br><sub>Transform: freeform, uniform, distort and warp, with snapping. Selection: automatic, freehand, rectangle and ellipse, with feather.</sub></td>
+<td width="50%"><img src="docs/images/adjust.jpg" alt="تعديل الصبغة والتشبّع والسطوع على سماء الغسق: نقل الصبغة إلى 40 بالمئة يحوّل السماء إلى الأزرق في الأعلى والوردي عند الأفق، مع منزلقات الصبغة والتشبّع والسطوع أسفلها"><br><sub>الصبغة والتشبّع والسطوع على طبقة السماء، مباشرة. وكذلك توازن الألوان والمنحنيات وخريطة التدرّج والتمويه والضجيج والحِدّة وBloom وglitch ونصف الطبع والانحراف اللوني والتسييل والاستنساخ، على الطبقة أو مرسومة عليها.</sub></td>
+<td width="50%"><img src="docs/images/transform.jpg" alt="التحويل في وضع Warp على طبقة الشمس: شبكة بمقابض أركان فوق الشمس، وشريط أدوات فيه Freeform وUniform وDistort وWarp، ثم Advanced Mesh وFlip Horizontal وFlip Vertical وRotate 45 وFit to Canvas وBilinear وReset"><br><sub>التحويل: حرّ، ومتناسق، وتشويه، والتواء، مع التثبيت. والتحديد: تلقائي، وحر، ومستطيل، وبيضاوي، مع التنعيم.</sub></td>
 </tr>
 </table>
 
 <br>
 
-## Actions
+<a id="actions"></a>
+## الإجراءات
 
 <p align="center">
-  <img src="docs/images/actions.jpg" alt="The Actions panel on its Canvas tab over Dusk: Crop and Resize, the Animation Assist, Page Assist, Drawing Guide and Reference switches, Edit Drawing Guide, Flip horizontal, Flip vertical and Canvas information, under the Add, Canvas, Share, Video, Prefs and Help tabs" width="100%">
+  <img src="docs/images/actions.jpg" alt="لوحة الإجراءات على تبويب Canvas فوق الغسق: القص وتغيير الحجم، ومساعد الرسوم المتحركة، ومساعد الصفحات، ودليل الرسم، ونافذة المرجع، ومفاتيحها، وتحرير دليل الرسم، والقلب الأفقي، والقلب الرأسي، ومعلومات اللوحة، تحت تبويبات Add وCanvas وShare وVideo وPrefs وHelp" width="100%">
   <br>
-  <sub>Actions: add files, photos and text; the canvas, its guides and assists; share as PNG, JPEG, PSD, PDF, TIFF, GIF or MP4; a time-lapse of every artwork; preferences and gesture controls.</sub>
+  <sub>الإجراءات: إضافة الملفات والصور والنصوص؛ واللوحة وأدلّتها ومساعداتها؛ والمشاركة بصيغ PNG وJPEG وPSD وPDF وTIFF وGIF وMP4؛ وتسجيل زمني لكل عمل؛ والإعدادات وأوامر الإيماءات.</sub>
 </p>
 
 <br>
+<a id="planned-features"></a>
+## الميزات المخططة
 
-## Planned features
+المرسم (ProCraft) في نسخة بيتا، على الأجهزة اللوحية العاملة بأندرويد، وعلى سطح المكتب (ويندوز ولينكس)، وعلى الآيباد.
 
-ProCraft is in beta, on Android tablets, on the desktop (Windows and Linux) and on the iPad.
-
-| Area | Status |
+| المجال | الحالة |
 |---|---|
-| Canvas: the top bar, the sidebar (size, opacity, modify, undo, redo), full screen, gestures (pinch, rotate, quick fit, two- and three-finger taps, scrub to clear) | ✅ |
-| Brush engine: shape and grain sources, stroke path, stabilization, taper, rendering and glazes, wet mix, colour dynamics, pen pressure and tilt; the library and the Brush Studio | ✅ |
-| Layers: blend modes, opacity, alpha lock, clipping masks, masks, groups, merge, the reference layer; large artworks kept compressed off the GPU | ✅ |
-| Colour: disc, classic, harmony, value and palettes; history; eyedropper; filling by dragging the colour onto the canvas | ✅ |
-| Adjustments, each with its toolbar, on the layer or painted on | ✅ |
-| Selection (automatic, freehand, shapes, feather) and transform (freeform, uniform, distort, warp, snapping) | ✅ |
-| Shapes that snap clean, drawing guides and drawing assist (2D, isometric, perspective, symmetry), text | ✅ |
-| Animation and page assists, the reference window | ✅ |
-| Gallery: stacks, new-canvas presets, import and share (PNG, JPEG, PSD, PDF, TIFF, GIF, MP4), time-lapse | 🚧 nearly done |
-| 3D painting: OBJ and USDZ models, texture sets, painting on the mesh, lights and environments | 🚧 |
-| Desktop: Windows and Linux, the same interface with a mouse, a pen tablet and keyboard shortcuts; an installer, an AppImage and a .deb | 🚧 beta |
-| iPad: the same app in SwiftUI over the shared engine, with the Apple Pencil's hover, squeeze and barrel roll; an unsigned .ipa to sideload | 🚧 beta |
-| Plugins: `.procraft-plugin` files you import in Prefs › Plugins, each off until you turn it on and gone without a trace when you turn it off. Filters (a few lines of WGSL, under Adjustments) and sandboxed WebAssembly that changes how the app behaves, such as Interface, Touch offset and ColorDrop tools. How to write one: [docs/plugins.md](docs/plugins.md) | ✅ |
-| More for plugins: buttons that change the artwork (asking permission first), panels of their own, the colour picker drawn their way, kinds of artwork and of layer of their own, such as Vector layers | ✅ |
-| Brush engines in plugins: brush files another app's engine draws, drawn by a plugin as that app draws them, with a brush studio of its own, such as Krita brushes (Krita's pixel brush) | 🚧 |
-| Phones: their own app, ProCraft Pocket (this one is for tablets) | ⬜ |
+| اللوحة: الشريط العلوي، والشريط الجانبي (الحجم، والعتامة، والتعديل، والتراجع، والإعادة)، وملء الشاشة، والإيماءات (القرص بإصبعين، والتدوير، والملاءمة السريعة، والنقر بإصبعين وثلاثة، والمسح للسحب لإزالة الطبقة) | ✅ |
+| محرّك الفرش: مصادر الشكل والحبيبات، ومسار الخط، والتثبيت، والتنعيم الطرفي، والعرض والتزجيج، والمزج الرطب، وديناميكية اللون، وضغط القلم وميله؛ والمكتبة واستوديو الفرشاة | ✅ |
+| الطبقات: أوضاع المزج، والعتامة، وقفل الشفافية، وأقنعة القصّ، والأقنعة، والمجموعات، والدمج، وطبقة المرجع؛ والأعمال الكبيرة تُحفظ مضغوطة خارج GPU | ✅ |
+| اللون: القرص، والكلاسيكي، والتناغم، والقيمة، ولوحات الألوان؛ والسجل؛ والقطّارة؛ والتعبئة بسحب اللون إلى اللوحة | ✅ |
+| التعديلات، لكل منها شريط أدواتها، على الطبقة أو مرسومة عليها | ✅ |
+| التحديد (تلقائي، وحر، وأشكال، وتنعيم) والتحويل (حرّ، ومتناسق، وتشويه، والتواء، وتثبيت) | ✅ |
+| أشكال تُثبَّت نظيفة، وأدلّة رسم ومساعدة في الرسم (ثنائي الأبعاد، وأيزومتري، ومنظور، وتماثل)، ونص | ✅ |
+| مساعدا الرسوم المتحركة والصفحات، ونافذة المرجع | ✅ |
+| المعرض: الأكوام، وقوالب لوحة جديدة، والاستيراد والمشاركة (PNG، JPEG، PSD، PDF، TIFF، GIF، MP4)، والتسجيل الزمني | 🚧 قارب الانتهاء |
+| الرسم ثلاثي الأبعاد: مجسّمات OBJ وUSDZ، ومجموعات الخامات، والرسم على الشبكة، والأضواء والبيئات | 🚧 |
+| سطح المكتب: ويندوز ولينكس، بالواجهة نفسها مع فأرة ولوح رسم واختصارات لوحة المفاتيح؛ ومثبّت وAppImage و.deb | 🚧 بيتا |
+| الآيباد: التطبيق نفسه بـ SwiftUI فوق المحرّك المشترك، مع تحويم Apple Pencil والضغط على جانبه وتدويره؛ وملف .ipa غير موقَّع للتثبيت الجانبي | 🚧 بيتا |
+| الإضافات: ملفات `.procraft-plugin` تُستورد من Prefs › Plugins، وكل إضافة متوقفة حتى تشغّلها وتزول دون أثر عند إيقافها. مرشّحات (أسطر قليلة من WGSL، تحت Adjustments) وWebAssembly معزولة تغيّر سلوك التطبيق، مثل Interface وTouch offset وأدوات ColorDrop. وكيفية كتابة إضافة: [docs/plugins.md](docs/plugins.md) | ✅ |
+| المزيد للإضافات: أزرار تغيّر العمل (بعد طلب الإذن أولًا)، ولوحات خاصة بها، ومنتقي لون ترسمه بطريقتها، وأنواع خاصة بها من الأعمال والطبقات، مثل طبقات Vector | ✅ |
+| محرّكات فرش في الإضافات: ملفات فرش يرسمها محرّك تطبيق آخر، ترسمها إضافة كما يرسمها ذلك التطبيق، مع استوديو فرشاة خاص بها، مثل فرش Krita (الفرشاة النقطية في Krita) | 🚧 |
+| الهواتف: تطبيق خاص بها، ProCraft Pocket (هذا التطبيق للأجهزة اللوحية) | ⬜ |
 
-<sub>✅ works today · 🚧 in progress · ⬜ not started · 🚫 not planned</sub>
+<sub>✅ يعمل اليوم · 🚧 قيد العمل · ⬜ لم يبدأ · 🚫 غير مخطط له</sub>
+
+<br>
+<a id="installing-on-an-ipad"></a>
+## التركيب على الآيباد
+
+لا تُثبَّت التطبيقات على الآيباد مباشرة من الشبكة، لذلك يُثبَّت تطبيق الآيباد (`procraft-<version>-ipados-unsigned.ipa` من صفحة [الإصدارات](https://github.com/bearcraft-studios/procraft/releases)) بأداة تثبيت جانبي توقّعه بمعرّف Apple الخاص بك:
+
+* **AltStore** (بحاسوب يعمل بويندوز أو بجهاز Mac): ثبّت AltServer على الحاسوب، ومنه AltStore على الآيباد، ثم في My Apps داخل AltStore اضغط **+** واختر ملف .ipa.
+* **SideStore** (دون حاسوب بعد إعداده): ثبّته كما يشرح دليله، ثم في My Apps اضغط **+** واختر ملف .ipa.
+* **Sideloadly** (ويندوز أو Mac): وصّل الآيباد، وأسقط ملف .ipa على Sideloadly، وأدخل معرّف Apple، واضغط Start.
+
+في المرة الأولى يطلب iPadOS الوثوق بمعرّف Apple (Settings › General › VPN & Device Management)، ويطلب، من iPadOS 16، تشغيل Developer Mode (Settings › Privacy & Security). وبمعرّف Apple مجاني يعمل التطبيق الموقَّع بهذه الطريقة سبعة أيام قبل أن يلزم تجديده (وAltStore وSideStore يجددانه تلقائيًا ما دام الحاسوب أو التطبيق في المتناول)، ولا يمكن تثبيت أكثر من ثلاثة تطبيقات من هذا النوع في وقت واحد.
 
 <br>
 
-## Installing on an iPad
+<a id="building-instructions"></a>
+## تعليمات البناء
+*أمر Gradle واحد يبني التطبيق كله: يترجم محرّك Rust بـ [cargo-ndk](https://github.com/bbqsrc/cargo-ndk) ويولّد ارتباطات Kotlin.*
 
-Apps don't install on an iPad straight from the web, so the iPad app (`procraft-<version>-ipados-unsigned.ipa` from [Releases](https://github.com/bearcraft-studios/procraft/releases)) goes on with a sideloading tool, which signs it with your own Apple ID:
+* استنسخ هذا المستودع.
+* تأكد من وجود مساحة قرص حرة لا تقل عن 6 جيجابايت.
+* ادخل مجلّد `android` ونفّذ `./gradlew assembleRelease -Pprocraft.abis=arm64-v8a`، أو افتح ذلك المجلّد في Android Studio واضغط Run.
+* تطبيق سطح المكتب: `cargo run --release -p procraft-desktop` من جذر المستودع؛ ومثبّته وحزمه بـ `packaging/windows/package.ps1` (WiX v5) و`packaging/linux/package.sh` (nfpm وappimagetool).
+* تطبيق الآيباد، على جهاز Mac مع Xcode وXcodeGen: ينتج `ios/build-ipa.sh` ملف .ipa غير الموقَّع.
 
-* **AltStore** (with a Windows PC or a Mac): install AltServer on the computer and, through it, AltStore on the iPad, then in AltStore's My Apps tap **+** and pick the .ipa.
-* **SideStore** (no computer once it is set up): install it as its own guide says, then in its My Apps tap **+** and pick the .ipa.
-* **Sideloadly** (Windows or Mac): plug the iPad in, drop the .ipa on Sideloadly, enter your Apple ID and press Start.
-
-The first time, iPadOS asks you to trust your Apple ID (Settings › General › VPN & Device Management) and, from iPadOS 16, to turn on Developer Mode (Settings › Privacy & Security). With a free Apple ID an app signed this way runs for 7 days before it must be refreshed (AltStore and SideStore do that by themselves while the computer or the app is reachable), and only 3 such apps can be installed at once.
-
-<br>
-
-## Building Instructions
-*One Gradle command builds the whole app: it compiles the Rust engine with [cargo-ndk](https://github.com/bbqsrc/cargo-ndk) and generates the Kotlin bindings.*
-
-* Clone this repository
-* Make sure you have at least 6 GB of free disk space
-* enter `android` and run `./gradlew assembleRelease -Pprocraft.abis=arm64-v8a`, or open that folder in Android Studio and press Run.
-* the desktop app: `cargo run --release -p procraft-desktop` from the repository's root; its installer and packages with `packaging/windows/package.ps1` (WiX v5) and `packaging/linux/package.sh` (nfpm, appimagetool).
-* the iPad app, on a Mac with Xcode and XcodeGen: `ios/build-ipa.sh` makes the unsigned .ipa.
-
-Build time dependencies:
+الاعتماديات اللازمة للبناء:
 
 <details>
-  <summary>required tools</summary>
+  <summary>الأدوات المطلوبة</summary>
 
   ```
       rustup, with the aarch64-linux-android and x86_64-linux-android targets
@@ -178,36 +182,22 @@ Build time dependencies:
   ```
 </details>
 
-`cargo test --workspace` runs the engine's and the renderer's tests on the desktop.
+يشغّل `cargo test --workspace` اختبارات المحرّك والعارض على سطح المكتب.
 
-| Path | What |
+| المسار | المحتوى |
 |---|---|
-| `crates/engine` | document, brushes, stroke geometry, canvas view (no GPU) |
-| `crates/gpu` | wgpu renderer: layers, strokes, compositing, display |
-| `crates/core` | what both apps share above the renderer: the canvas session, every touch and gesture, the tools' state (adjustments, transform, selection, crop, Recolor) and which of them a button ends, the gallery, presets, gradients, time-lapse, the brush library's files, the layer menu, exports and their file names, and keyboard shortcuts; with the Android app's UniFFI bindings |
-| `android` | the Android app (Gradle) |
-| `desktop` | the desktop app (egui) for Windows and Linux |
-| `ios` | the iPad app (SwiftUI over `crates/core`) |
-| `packaging` | the desktop app's Windows installer and Linux packages, as the release workflow builds them |
+| `crates/engine` | المستند، والفرش، وهندسة الخط، وعرض اللوحة (بلا GPU) |
+| `crates/gpu` | عارض wgpu: الطبقات، والخطوط، والتركيب، والعرض |
+| `crates/core` | ما يشترك فيه التطبيقان فوق العارض: جلسة اللوحة، وكل لمسة وإيماءة، وحالة الأدوات (التعديلات، والتحويل، والتحديد، والقص، وRecolor) وأيّ زر ينهي كلًّا منها، والمعرض، والقوالب، والتدرّجات، والتسجيل الزمني، وملفات مكتبة الفرش، وقائمة الطبقات، والتصدير وأسماء ملفاته، واختصارات لوحة المفاتيح؛ مع ارتباطات UniFFI لتطبيق أندرويد |
+| `android` | تطبيق أندرويد (Gradle) |
+| `desktop` | تطبيق سطح المكتب (egui) لويندوز ولينكس |
+| `ios` | تطبيق الآيباد (SwiftUI فوق `crates/core`) |
+| `packaging` | مثبّت تطبيق سطح المكتب لويندوز وحزم لينكس، كما يبنيها سير عمل الإصدار |
 
-*Builds are only tested on Windows 11.*
-
-<br>
-
-## License
-
-[MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE), at your option.
-
-- **Third-party material:** the Inter font, Lucide icons and the light panoramas the app bundles,
-  and the libraries it's built with, are listed in [NOTICE](NOTICE).
-- **Every asset**, with its author, source and licence, is in [ATTRIBUTION.md](ATTRIBUTION.md).
-- **Icons** drawn using vector outlines ([`tools/icons/draw_icons.py`](tools/icons/draw_icons.py),
-  to the [style guide](docs/icons/STYLE_GUIDE.md)).
-- **The demo painting**, *Dusk*, is our own, made in the app.
+*البناء لا يُختبر إلا على ويندوز 11.*
 
 <br>
 
-## Misc info for myself
+## الرخصة
 
-Try to use [semantic commit](https://kapeli.com/cheat_sheets/Semantic_Commits.docset/Contents/Resources/Documents/index)
-messages. Use `feat:` / `fix:` / `chore:` / `docs:` / etc.
+[MIT](LICENSE-MIT) أو [Apache-2.0](LICENSE-APACHE)، كما تختار.
