@@ -232,7 +232,9 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
                                 dstSize = IntSize(r[2].roundToInt(), r[3].roundToInt()),
                                 filterQuality = if (crisp) androidx.compose.ui.graphics.FilterQuality.None else androidx.compose.ui.graphics.FilterQuality.Low,
                             )
-                        }
+                            // the phone's frame, drawn inside this same turn: a picture turned by
+                            // hand carries its frame with it, rather than leaving the frame upright
+                            // over an artwork that is not
                         // the phone's frame: the part of the canvas the screen shows now, as its share
                         // of the artwork, put at that same share of what the window shows, so the
                         // canvas and a picture imported both say where he is
@@ -266,6 +268,7 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
                                 drawPath(frame, Color(0x66000000), style = androidx.compose.ui.graphics.drawscope.Stroke((if (small) 3.dp else 4.dp).toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
                                 drawPath(frame, Color(0xF2FFFFFF), style = androidx.compose.ui.graphics.drawscope.Stroke((if (small) 1.dp else 2.dp).toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
                             }
+                        }
                         }
                     }
                 }
