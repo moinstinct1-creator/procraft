@@ -211,16 +211,27 @@ fun clearance(plugins: Plugins, changes: Any? = null): Clearance {
 /** The width (points) under which the interface shows smaller than a plugin asks for it, to fit across: a phone's. */
 private const val NARROW_WIDTH = 600f
 
+/**
+ * The height (points) under which it shows smaller than a plugin asks for it, to fit down: a window
+ * turned on its side, whose bars and panels are as tall as they are drawn however little height it has.
+ */
+private const val SHORT_HEIGHT = 600f
+
 /** The least the interface shows at in a window too narrow for it as drawn: the plugin's own Size slider's least. */
 private const val NARROW_LEAST = 0.75f
 
 /**
- * How big the interface shows in a window [across] points wide, [asked] being what the plugins ask
- * for it: in a window too narrow for the interface as drawn (a phone), smaller, down to
- * [NARROW_LEAST], so that its panels and bars fit across it. A wider window is left as asked.
+ * How big the interface shows in a window [across] points wide and [down] tall, [asked] being what
+ * the plugins ask for it: in a window too narrow for the interface as drawn (a phone), or too short
+ * for its bars and panels (a phone turned on its side), smaller, down to [NARROW_LEAST], so that they
+ * fit across it and down it. A window wide and tall enough is left as asked.
  */
-internal fun narrowInterfaceSize(across: Float, asked: Float): Float =
-    if (across >= NARROW_WIDTH) asked else minOf(asked, (across / NARROW_WIDTH).coerceIn(NARROW_LEAST, 1f))
+internal fun narrowInterfaceSize(across: Float, down: Float, asked: Float): Float {
+    // (a size not known yet shrinks nothing)
+    val byWidth = if (across.isFinite() && across < NARROW_WIDTH) (across / NARROW_WIDTH).coerceIn(NARROW_LEAST, 1f) else 1f
+    val byHeight = if (down.isFinite() && down > 0f && down < SHORT_HEIGHT) (down / SHORT_HEIGHT).coerceIn(NARROW_LEAST, 1f) else 1f
+    return minOf(asked, byWidth, byHeight)
+}
 
 /** How big the interface shows with [chosen] set: as far as the window, less what it keeps [clear] of, has room. */
 @Composable
@@ -230,7 +241,7 @@ fun fittedInterfaceSize(plugins: Plugins, changes: Any? = null, clear: Clearance
     return remember(plugins, changes, screen.screenWidthDp, screen.screenHeightDp, clear, density) {
         val across = screen.screenWidthDp - (clear.left + clear.right) / density
         val down = screen.screenHeightDp - (clear.top + clear.bottom) / density
-        narrowInterfaceSize(across, plugins.interfaceScale(across, down))
+        narrowInterfaceSize(across, down, plugins.interfaceScale(across, down))
     }
 }
 
