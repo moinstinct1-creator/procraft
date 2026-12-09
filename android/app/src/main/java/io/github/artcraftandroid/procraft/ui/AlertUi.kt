@@ -294,13 +294,15 @@ private fun ProgressCard(shown: CardShown?, title: String, glyph: ImageVector, o
                 if (detail == null) {
                     Spacer(Modifier.height(40.dp))
                 } else {
-                    Box(Modifier.fillMaxWidth().height(ImportNameBlock), contentAlignment = Alignment.TopCenter) {
+                    // the name is what the card is about, so it wraps to a second line rather than
+                    // trailing off; the block keeps its height and only grows when the name needs two
+                    Box(Modifier.fillMaxWidth().heightIn(min = ImportNameBlock), contentAlignment = Alignment.TopCenter) {
                         Text(
                             detail,
                             color = AlertInk,
                             fontSize = 18.sp,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.MiddleEllipsis,
+                            maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             modifier = Modifier.paddingFromBaseline(top = ImportNameBaseline),
                         )
                     }
