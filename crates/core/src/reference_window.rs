@@ -400,8 +400,8 @@ mod tests {
             placed: true,
             x: 40.0,
             y: 60.0,
-            canvas_view: ReferenceView { zoom: 2.0, x: 5.0, y: 6.0 },
-            image_view: ReferenceView { zoom: 3.0, x: 7.0, y: 8.0 },
+            canvas_view: ReferenceView { zoom: 2.0, x: 5.0, y: 6.0, turn: 0.0 },
+            image_view: ReferenceView { zoom: 3.0, x: 7.0, y: 8.0, turn: 0.0 },
         }
     }
 
@@ -643,7 +643,7 @@ mod tests {
         let broken = ReferenceWindowState {
             width: f32::NAN,
             x: f32::INFINITY,
-            image_view: ReferenceView { zoom: f32::NAN, x: 0.0, y: 0.0 },
+            image_view: ReferenceView { zoom: f32::NAN, x: 0.0, y: 0.0, turn: 0.0 },
             ..state()
         };
         take_state(&mut window, broken, false);
