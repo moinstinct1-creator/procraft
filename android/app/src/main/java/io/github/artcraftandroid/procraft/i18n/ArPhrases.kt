@@ -107,6 +107,8 @@ internal object ArPhrases {
      * changes goes into the workbook and the line comes out of here.
      */
     private val names = mapOf(
+        // the app's own name wherever it is drawn through t()
+        "ProCraft" to "الرسّام",
         "Multiply" to "ضرب",
         "Color Burn" to "حرق اللون",
         "Linear Burn" to "حرق خطي",
@@ -124,6 +126,12 @@ internal object ArPhrases {
         "Exclusion" to "استبعاد",
         "Luminosity" to "الإضاءة",
     )
+
+    /** The app's own name as the interface says it: «الرسّام» in Arabic, and ProCraft in English. */
+    fun appName(): String = if (Lang.arabic) "الرسّام" else "ProCraft"
+
+    /** About the app: «حول الرسّام». */
+    fun aboutApp(): String = if (Lang.arabic) "حول الرسّام" else "About ProCraft"
 
     /** [english]'s Arabic from the names kept here, if one is. */
     fun handKept(english: String): String? = names[english]

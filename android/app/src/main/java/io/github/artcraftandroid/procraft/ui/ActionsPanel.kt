@@ -280,7 +280,7 @@ fun ActionsPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier)
             listOfNotNull(
                 Heading(t("Share Image")),
                 // ours first, then the same package named for the other app
-                Act(CanvasViewModel.OWN_LABEL) { sharePackage(CanvasViewModel.OWN_EXTENSION) },
+                Act(t(CanvasViewModel.OWN_LABEL)) { sharePackage(CanvasViewModel.OWN_EXTENSION) },
                 Act(CanvasViewModel.PACKAGE_LABEL) { sharePackage(CanvasViewModel.PACKAGE_EXTENSION) },
                 Act("PSD") { share(CanvasViewModel.Export.PSD) },
                 Act("PDF") { pdfAsking = CanvasViewModel.Export.PDF },
@@ -345,7 +345,7 @@ fun ActionsPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier)
         )
         else -> listOf(
             listOf(
-                Act(t("About ProCraft")) { dialog = "ProCraft" to t("Version %s").format(versionName(context)) },
+                Act(ArPhrases.aboutApp()) { dialog = ArPhrases.appName() to t("Version %s").format(versionName(context)) },
                 Act(t("Licences")) { dialog = t("Licences") to licences(context) },
             ),
             listOf(
@@ -520,7 +520,7 @@ private fun modelGroups(
         listOf(
             Heading(t("Share Model")),
             // ours comes back whole in another copy of the app; the other package holds no model yet
-            Act(CanvasViewModel.OWN_LABEL) { share(CanvasViewModel.Export.MODEL_ARTWORK, 100) },
+            Act(t(CanvasViewModel.OWN_LABEL)) { share(CanvasViewModel.Export.MODEL_ARTWORK, 100) },
             Act(CanvasViewModel.PACKAGE_LABEL),
             Act("USDZ") { share(CanvasViewModel.Export.MODEL_USDZ, 100) },
             Act("OBJ") { share(CanvasViewModel.Export.MODEL_OBJ, 100) },

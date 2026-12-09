@@ -217,7 +217,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
         val dropCell = cellSize(screenWidth, columns)
         // the title row laid out for the window (the shared core's rules): the buttons that fit,
         // the rest under More, and the title on one line, shrunk to fit beside them
-        val titleText = vm.openStack?.name ?: "ProCraft"
+        val titleText = vm.openStack?.name ?: ArPhrases.appName()
         val titleStyle = androidx.compose.material3.LocalTextStyle.current.merge(androidx.compose.ui.text.TextStyle(fontSize = 36.sp, fontWeight = FontWeight.Bold))
         val titleMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
         val titleSize = remember(titleText, titleStyle) { titleMeasurer.measure(titleText, titleStyle, softWrap = false, maxLines = 1).size }
@@ -258,7 +258,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
             if (selecting) {
                 val pick = picked()
                 SelectHeader(
-                    title = vm.openStack?.name ?: "ProCraft",
+                    title = vm.openStack?.name ?: ArPhrases.appName(),
                     fit = fit,
                     titleHeight = titleHeight,
                     count = pick.entries.size,
@@ -919,7 +919,7 @@ private fun GalleryHeader(
                 // as wide as there is room beside the capsule, the name on one line in it
                 Box(Modifier.padding(start = 32.dp, end = 32.dp, top = 11.dp).size(fit.titleRoom.dp, titleHeight), contentAlignment = Alignment.CenterStart) {
                     GalleryTitle(
-                        "ProCraft",
+                        ArPhrases.appName(),
                         Pc.GalleryTitle,
                         fit,
                         Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = onAbout),
@@ -2052,11 +2052,12 @@ private fun AboutApp(onRecover: () -> Unit, onShareLog: () -> Unit, onClose: () 
         // that the word and the button keep their places, and the word is fitted to its width too
         val cardScale = (maxHeight / 760.dp).coerceIn(0.45f, 1f)
         val mark = 300.dp * cardScale
+        val word = ArPhrases.appName()
         val wordStyle = androidx.compose.ui.text.TextStyle(fontSize = 64.sp, fontWeight = FontWeight.Bold)
         val wordMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
         val wordRoom = (maxWidth - 48.dp).coerceAtLeast(1.dp)
         val wordWidth = with(androidx.compose.ui.platform.LocalDensity.current) {
-            wordMeasurer.measure("ProCraft", wordStyle, softWrap = false, maxLines = 1).size.width.toDp()
+            wordMeasurer.measure(word, wordStyle, softWrap = false, maxLines = 1).size.width.toDp()
         }
         val wordScale = if (wordWidth > 0.dp) (wordRoom / wordWidth).coerceIn(0.35f, 1f) else 1f
         Column(Modifier.fillMaxWidth().padding(top = 95.dp * cardScale), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -2069,7 +2070,7 @@ private fun AboutApp(onRecover: () -> Unit, onShareLog: () -> Unit, onClose: () 
                 )
             }
             Text(
-                "ProCraft",
+                word,
                 color = Color.White,
                 fontSize = 64.sp * wordScale * cardScale,
                 fontWeight = FontWeight.Bold,
