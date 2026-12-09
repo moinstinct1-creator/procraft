@@ -10,8 +10,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/bearcraft-studios/procraft/releases"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="احصل عليه من GitHub" height="60"></a>
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/bearcraft-studios/procraft"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="احصل عليه من Obtainium" height="60"></a>
+  <sub>هذا المستودع نسخة من المشروع الأصلي <a href="https://github.com/bearcraft-studios/procraft">bearcraft-studios/procraft</a>، وهو الأساس الذي بُني عليه المرسم (ProCraft)، والتنزيل من إصدارات هذا المستودع.</sub>
+</p>
+
+<p align="center">
+  <a href="https://github.com/moinstinct1-creator/procraft/releases"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="احصل عليه من GitHub" height="60"></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/moinstinct1-creator/procraft"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="احصل عليه من Obtainium" height="60"></a>
   <a href="https://discord.gg/gypGes3Uca"><img src="docs/images/discord-badge.svg" alt="انضمّ إلينا على Discord" height="60"></a>
 </p>
 
@@ -28,7 +32,7 @@
 </p>
 
 <p align="center">
-  <sub>من صفحة <a href="https://github.com/bearcraft-studios/procraft/releases">الإصدارات</a>: تأخذ الأجهزة اللوحية العاملة بأندرويد ملف <code>arm64.apk</code> (وملف <code>legacy-armeabi-v7a.apk</code> للأجهزة اللوحية القديمة ذات المعالج 32 بت فقط)، أو Obtainium للتحديثات؛ وويندوز يأخذ مثبّت <code>windows-x64</code> بصيغة <code>.msi</code> أو النسخة المحمولة <code>.zip</code> (وملفات <code>windows-arm64</code> للحواسيب المحمولة العاملة بمعالجات ARM فقط، مثل Snapdragon: وأي حاسوب آخر يعرض رسالة «This app can't run on your PC»)؛ ولينكس يأخذ <code>.AppImage</code> أو <code>.deb</code> أو <code>.tar.gz</code> (وتستخدم مقاطع الفيديو وملفات PDF هناك أداتَي النظام <code>ffmpeg</code> و<code>poppler-utils</code>)؛ والآيباد يأخذ <code>ipados-unsigned.ipa</code> مع أداة تثبيت جانبي (<a href="#التركيب-على-الآيباد">الطريقة</a>).</sub>
+  <sub>من صفحة <a href="https://github.com/moinstinct1-creator/procraft/releases">الإصدارات</a>: تأخذ الأجهزة اللوحية العاملة بأندرويد ملف <code>arm64.apk</code> (وملف <code>legacy-armeabi-v7a.apk</code> للأجهزة اللوحية القديمة ذات المعالج 32 بت فقط)، أو Obtainium للتحديثات؛ وويندوز يأخذ مثبّت <code>windows-x64</code> بصيغة <code>.msi</code> أو النسخة المحمولة <code>.zip</code> (وملفات <code>windows-arm64</code> للحواسيب المحمولة العاملة بمعالجات ARM فقط، مثل Snapdragon: وأي حاسوب آخر يعرض رسالة «This app can't run on your PC»)؛ ولينكس يأخذ <code>.AppImage</code> أو <code>.deb</code> أو <code>.tar.gz</code> (وتستخدم مقاطع الفيديو وملفات PDF هناك أداتَي النظام <code>ffmpeg</code> و<code>poppler-utils</code>)؛ والآيباد يأخذ <code>ipados-unsigned.ipa</code> مع أداة تثبيت جانبي (<a href="#التركيب-على-الآيباد">الطريقة</a>).</sub>
 </p>
 
 <p align="center">
@@ -146,7 +150,7 @@
 
 ## التركيب على الآيباد
 
-لا تُثبَّت التطبيقات على الآيباد مباشرة من الشبكة، لذلك يُثبَّت تطبيق الآيباد (`procraft-<version>-ipados-unsigned.ipa` من صفحة [الإصدارات](https://github.com/bearcraft-studios/procraft/releases)) بأداة تثبيت جانبي توقّعه بمعرّف Apple الخاص بك:
+لا تُثبَّت التطبيقات على الآيباد مباشرة من الشبكة، لذلك يُثبَّت تطبيق الآيباد (`procraft-<version>-ipados-unsigned.ipa` من صفحة [الإصدارات](https://github.com/moinstinct1-creator/procraft/releases)) بأداة تثبيت جانبي توقّعه بمعرّف Apple الخاص بك:
 
 * **AltStore** (بحاسوب يعمل بويندوز أو بجهاز Mac): ثبّت AltServer على الحاسوب، ومنه AltStore على الآيباد، ثم في My Apps داخل AltStore اضغط **+** واختر ملف .ipa.
 * **SideStore** (دون حاسوب بعد إعداده): ثبّته كما يشرح دليله، ثم في My Apps اضغط **+** واختر ملف .ipa.
