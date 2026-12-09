@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
 import io.github.artcraftandroid.procraft.core.TransformKind
+import io.github.artcraftandroid.procraft.i18n.ArPhrases
 import io.github.artcraftandroid.procraft.i18n.t
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -141,6 +142,8 @@ fun TransformNumeric(vm: CanvasViewModel) {
                         }
                     }
                 }
+                // the added option: the selected region of the layer alone, off until he chooses it
+                SelectionOnlyRow(vm, Modifier.padding(top = 10.dp))
                 Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (row in listOf(listOf("AC", "±", "⌫"), listOf("7", "8", "9"), listOf("4", "5", "6"), listOf("1", "2", "3"))) {
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -154,6 +157,25 @@ fun TransformNumeric(vm: CanvasViewModel) {
                 }
             }
         }
+    }
+}
+
+/** The arrow's added option: the transform takes the selected region of the layer alone. */
+@Composable
+private fun SelectionOnlyRow(vm: CanvasViewModel, modifier: Modifier = Modifier) {
+    val on = vm.transformSelectionOnly
+    Box(
+        modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(10.dp)).background(if (on) Pc.Accent else FieldIdle)
+            .tap { vm.chooseSelectionOnly() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            ArPhrases.selectionOnly(),
+            color = if (on) Color.White else KeyInk,
+            fontSize = 14.sp,
+            maxLines = 1,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
     }
 }
 

@@ -9686,6 +9686,27 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     fun transformSetSize(width: Float, height: Float) = transformMoved(session?.transformSetSize(width, height))
 
+    /**
+     * The transform takes the selected region of the layer alone, once he has asked for it: off at
+     * the start, so a transform nobody chose behaves as it always has. With nothing selected it
+     * says to select a region rather than turning on and doing nothing.
+     */
+    var transformSelectionOnly by mutableStateOf(false)
+        private set
+
+    /** The arrow's option, pressed: the selected region alone, or back to the whole layer. */
+    fun chooseSelectionOnly() {
+        if (transformSelectionOnly) {
+            transformSelectionOnly = false
+            return
+        }
+        if (!hasSelection) {
+            showNotice(io.github.artcraftandroid.procraft.i18n.ArPhrases.selectFirst())
+            return
+        }
+        transformSelectionOnly = true
+    }
+
     fun transformSetAngle(degrees: Float) = transformMoved(session?.transformSetAngle(degrees))
 
     /** Re-reads the view, after a gesture moved it, while something is drawn over the canvas. */

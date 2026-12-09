@@ -6,6 +6,14 @@ package io.github.artcraftandroid.procraft.i18n
  * the workbook he approved (its row named in the comment) rather than a lookup by the English.
  */
 internal object ArPhrases {
+    /** Transform the selection only: the arrow's option, the transform taking the selected region alone. */
+    fun selectionOnly(): String =
+        if (Lang.arabic) "تحويل التحديد فقط" else "Transform the selection only"
+
+    /** Select a region of the layer first, then transform it on its own. */
+    fun selectFirst(): String =
+        if (Lang.arabic) "حدّد جزءًا من الطبقة أولًا، ثم حوّله وحده." else "Select a region of the layer first, then transform it on its own."
+
     /** “${it.name}” goes, and its settings with it. (row 128) */
     fun pluginRemoved(name: Any?): String =
         if (Lang.arabic) "سيُحذف \"$name\" مع إعداداته." else "“$name” goes, and its settings with it."
