@@ -120,7 +120,10 @@ fun LightingStudio(vm: CanvasViewModel) {
             else -> vm.closeLightingStudio(keep = false)
         }
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
+        modifier = Modifier.fillMaxSize(),
+    ) {
         // the view: a touch with a popover open only closes it
         Box(
             Modifier.fillMaxSize().pointerInput(Unit) {

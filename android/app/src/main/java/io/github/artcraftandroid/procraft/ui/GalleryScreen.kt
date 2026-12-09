@@ -1573,7 +1573,10 @@ private fun PinchOpeningOverlay(o: PinchOpening, version: Int, done: (Boolean) -
     var held by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var opens by remember { mutableStateOf(false) }
     val density = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
+        modifier = Modifier.fillMaxSize(),
+    ) {
         val screen = with(density) { androidx.compose.ui.geometry.Size(maxWidth.toPx(), maxHeight.toPx()) }
         val from = o.from
         // fitted to the screen, as Preview shows it

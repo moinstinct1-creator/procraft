@@ -48,9 +48,12 @@ fun BoxScope.CopyPastePanel(vm: CanvasViewModel) {
         vm.copyPasteOpen = false
         f()
     }
-    BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { vm.copyPasteOpen = false } }) {
+    BoxWithConstraints(
+        contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
+        modifier = Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { vm.copyPasteOpen = false } },
+    ) {
         Box(
-            Modifier.offset(x = (maxWidth - 496.dp) / 2, y = maxHeight * (617f / 1133f)).size(496.dp, 106.dp).clip(RoundedCornerShape(30.dp)).background(PanelFill)
+            Modifier.absoluteOffset(x = (maxWidth - 496.dp) / 2, y = maxHeight * (617f / 1133f)).size(496.dp, 106.dp).clip(RoundedCornerShape(30.dp)).background(PanelFill)
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
             Box(Modifier.align(Alignment.TopCenter).padding(top = 5.dp).size(40.dp, 4.dp).clip(CircleShape).background(Color(0xFF7C7C7C)))

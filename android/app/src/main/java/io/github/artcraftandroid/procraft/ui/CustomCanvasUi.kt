@@ -235,7 +235,10 @@ fun CustomCanvasScreen(vm: CanvasViewModel, onMade: () -> Unit) {
         if (vm.finishCustomCanvas(preset())) onMade()
     }
     BackHandler { vm.closeCustomCanvas() }
-    BoxWithConstraints(Modifier.fillMaxSize().background(ScreenFill).pointerInput(Unit) { detectTapGestures { } }) {
+    BoxWithConstraints(
+        contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
+        modifier = Modifier.fillMaxSize().background(ScreenFill).pointerInput(Unit) { detectTapGestures { } },
+    ) {
         val fit = CanvasSheetFit(maxWidth)
         // the sections (in a narrow window their icons alone, in a rail)
         Column(
@@ -277,11 +280,11 @@ fun CustomCanvasScreen(vm: CanvasViewModel, onMade: () -> Unit) {
             ),
             cursorBrush = SolidColor(Pc.Accent),
             modifier = if (fit.narrow) {
-                Modifier.offset(x = fit.nameStart, y = 28.dp).width(fit.nameWidth)
+                Modifier.absoluteOffset(x = fit.nameStart, y = 28.dp).width(fit.nameWidth)
             } else if (wide) {
                 Modifier.padding(start = 372.dp, end = 32.dp).offset(y = 28.dp).fillMaxWidth()
             } else {
-                Modifier.offset(x = 394.dp, y = 28.dp).width(maxWidth - 394.dp - 160.dp)
+                Modifier.absoluteOffset(x = 394.dp, y = 28.dp).width(maxWidth - 394.dp - 160.dp)
             },
         )
         Row(Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -386,7 +389,7 @@ fun CustomCanvasScreen(vm: CanvasViewModel, onMade: () -> Unit) {
         if (picking && section == 3) {
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { picking = false } })
             val pick = remember { HeldColor(background) { background = it } }
-            CompactColors(vm, pick, arrowX = 200.dp, modifier = Modifier.offset(x = maxWidth - 260.dp, y = 168.dp))
+            CompactColors(vm, pick, arrowX = 200.dp, modifier = Modifier.absoluteOffset(x = maxWidth - 260.dp, y = 168.dp))
         }
     }
 }

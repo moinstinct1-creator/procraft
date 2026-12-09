@@ -165,7 +165,10 @@ private fun ExportScreen(
     panel: @Composable ColumnScope.() -> Unit,
 ) {
     var settingsOpen by remember { mutableStateOf(false) }
-    BoxWithConstraints(Modifier.fillMaxSize().background(ScreenFill).pointerInput(Unit) { detectTapGestures { } }) {
+    BoxWithConstraints(
+        contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
+        modifier = Modifier.fillMaxSize().background(ScreenFill).pointerInput(Unit) { detectTapGestures { } },
+    ) {
         val wide = maxWidth > maxHeight
         BackHandler { if (settingsOpen && !wide) settingsOpen = false else onCancel() }
         val left = if (wide) PanelWidth + 10.dp else 0.dp
@@ -173,18 +176,18 @@ private fun ExportScreen(
         val boxWidth = maxWidth - left - inset * 2
         val boxHeight = if (wide) minOf(boxWidth, maxHeight - 104.dp) else boxWidth
         val side = with(LocalDensity.current) { minOf(boxWidth, boxHeight).roundToPx() }
-        Box(Modifier.offset(x = left + inset, y = 110.dp).size(boxWidth, boxHeight), contentAlignment = Alignment.Center) { preview(side) }
+        Box(Modifier.absoluteOffset(x = left + inset, y = 110.dp).size(boxWidth, boxHeight), contentAlignment = Alignment.Center) { preview(side) }
         if (wide) {
             // the name and size centred between the panel and the buttons
             Column(
-                Modifier.offset(x = left + 24.dp, y = 23.dp).width(maxWidth - left - 24.dp - 224.dp),
+                Modifier.absoluteOffset(x = left + 24.dp, y = 23.dp).width(maxWidth - left - 24.dp - 224.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(name, color = TitleInk, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.height(30.dp))
                 Text(size ?: "", color = SizeInk, fontSize = 13.sp, maxLines = 1, modifier = Modifier.height(20.dp))
             }
         } else {
-            Row(Modifier.offset(x = 14.dp, y = 20.dp).clickable { settingsOpen = !settingsOpen }.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.absoluteOffset(x = 14.dp, y = 20.dp).clickable { settingsOpen = !settingsOpen }.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(60.dp), contentAlignment = Alignment.Center) {
                     Icon(PcIcons.ChevronLeft, contentDescription = null, tint = TitleInk, modifier = Modifier.size(28.dp))
                 }

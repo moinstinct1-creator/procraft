@@ -148,12 +148,17 @@ fun BoxScope.AnimationBar(vm: CanvasViewModel) {
             // Onion skin colors opens a page in the settings' place; closed, they open on settings again
             var colorsPage by remember { mutableStateOf(false) }
             if (!vm.animationSettingsOpen) colorsPage = false
+            // (a page above the bar is placed from the bar's left however the interface runs)
             if (vm.animationSettingsOpen) {
-                DownPopover(290.dp, 145.dp, Modifier.offset(x = (settingsAt - 145.dp).coerceIn(0.dp, barWidth - 290.dp))) {
-                    if (colorsPage) OnionColorsPage(vm) { colorsPage = false } else AnimationSettingsPage(vm) { colorsPage = true }
+                ScreenBox(Modifier.fillMaxWidth()) {
+                    DownPopover(290.dp, 145.dp, Modifier.absoluteOffset(x = (settingsAt - 145.dp).coerceIn(0.dp, barWidth - 290.dp))) {
+                        if (colorsPage) OnionColorsPage(vm) { colorsPage = false } else AnimationSettingsPage(vm) { colorsPage = true }
+                    }
                 }
             } else if (vm.frameOptionsOpen) {
-                DownPopover(260.dp, 130.dp, Modifier.offset(x = barWidth / 2 - 130.dp)) { FrameOptionsPage(vm) }
+                ScreenBox(Modifier.fillMaxWidth()) {
+                    DownPopover(260.dp, 130.dp, Modifier.absoluteOffset(x = barWidth / 2 - 130.dp)) { FrameOptionsPage(vm) }
+                }
             }
             // the whole bar takes its touches: none reach the canvas under it (a swipe would paint)
             Box(Modifier.padding(bottom = BarGap).size(barWidth, BarHeight).clip(RoundedCornerShape(30.dp)).background(BarFill).pointerInput(Unit) { detectTapGestures { } }) {
@@ -175,7 +180,7 @@ fun BoxScope.AnimationBar(vm: CanvasViewModel) {
                     Spacer(Modifier.width(23.dp))
                     BarText(if (pages) t("New Page") else t("Add Frame"), Modifier) { vm.addFrame() }
                 }
-                Timeline(vm, barWidth - 24.dp, Modifier.offset(x = 12.dp, y = 42.dp))
+                Timeline(vm, barWidth - 24.dp, Modifier.absoluteOffset(x = 12.dp, y = 42.dp))
             }
         }
     }
@@ -226,6 +231,9 @@ private fun Timeline(vm: CanvasViewModel, width: Dp, modifier: Modifier) {
     DisposableEffect(Unit) { onDispose { if (dragging) vm.endScrub(null) } }
     val drag = rememberDraggableState { delta -> scrubTo((at - delta / pitchPx).coerceIn(0f, last.toFloat())) }
     Box(
+        // (its frames are placed from its left however the interface runs: a frame's x is a
+        // distance from the strip's left edge, not from its start)
+        contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
         modifier.size(width, 44.dp).clip(RoundedCornerShape(18.dp)).background(TrackFill).border(1.dp, TrackEdge, RoundedCornerShape(18.dp))
             .draggable(
                 drag,

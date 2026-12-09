@@ -501,7 +501,10 @@ fun FloatingPanels(vm: CanvasViewModel, maxWidth: Dp, maxHeight: Dp) {
     // place among them, stacked by its order (raised, none moves, so a drag on one goes on)
     // (in a box of their own, stacked among themselves: under the panels hanging from the bar)
     val order = vm.pieceOrder()
-    Box(Modifier.size(maxWidth, maxHeight)) {
+    Box(
+        contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
+        modifier = Modifier.size(maxWidth, maxHeight),
+    ) {
         // (each in its slot whether it shows or not: one coming to show before it, as a tab torn out of
         // its window does, never moves it or composes it anew, which would end the drag on its strip)
         for ((piece, showing) in floatingWindowSlots(order)) key(piece) {

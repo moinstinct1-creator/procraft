@@ -65,7 +65,10 @@ private const val COMPANION_START_Y = 0.54f
 @Composable
 fun BoxScope.TouchCompanion(vm: CanvasViewModel) {
     if (!vm.singleTouchCompanion) return
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
+        modifier = Modifier.fillMaxSize(),
+    ) {
         val density = LocalDensity.current
         // a phone is narrower than the bar was made for: it takes the screen it has, less its edges
         val width = minOf(CompanionWidth, (maxWidth - CompanionMargin * 2).coerceAtLeast(120.dp))

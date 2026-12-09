@@ -186,7 +186,10 @@ fun CanvasInfo(vm: CanvasViewModel) {
     // on a wide screen the pages are named on a card, the page and the name to its right
     val screen = androidx.compose.ui.platform.LocalConfiguration.current
     val wide = screen.screenWidthDp > screen.screenHeightDp
-    Box(Modifier.fillMaxSize().background(ScreenFill).pointerInput(Unit) { detectTapGestures { } }) {
+    Box(
+        contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
+        modifier = Modifier.fillMaxSize().background(ScreenFill).pointerInput(Unit) { detectTapGestures { } },
+    ) {
         if (wide) {
             InfoPagesCard(page) { page = it }
         } else {
@@ -214,7 +217,7 @@ fun CanvasInfo(vm: CanvasViewModel) {
             modifier = if (wide) {
                 Modifier.padding(start = WideContentStart, end = WideContentEnd).offset(y = 30.dp).fillMaxWidth()
             } else {
-                Modifier.offset(x = 101.dp, y = 30.dp).width(400.dp)
+                Modifier.absoluteOffset(x = 101.dp, y = 30.dp).width(400.dp)
             },
         )
         Row(Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {

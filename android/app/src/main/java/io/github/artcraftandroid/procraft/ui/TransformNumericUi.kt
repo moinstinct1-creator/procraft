@@ -95,7 +95,10 @@ fun TransformNumeric(vm: CanvasViewModel) {
     }
     // the panel's height once laid out (it shows from then on)
     var tall by remember(open) { mutableStateOf<Dp?>(null) }
-    BoxWithConstraints(Modifier.fillMaxSize().pointerInput(open) { detectTapGestures { vm.transformNumeric = null } }) {
+    BoxWithConstraints(
+        contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
+        modifier = Modifier.fillMaxSize().pointerInput(open) { detectTapGestures { vm.transformNumeric = null } },
+    ) {
         // beside the node, on its side of the box, level with it and its arrow pointing at it, kept on the screen
         val width = NUMERIC_WIDTH.dp
         val whole = width + Pc.ArrowHeight
