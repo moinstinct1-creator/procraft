@@ -763,7 +763,9 @@ private fun PluginsPage(vm: CanvasViewModel, onBack: () -> Unit) {
             val density = androidx.compose.ui.platform.LocalDensity.current
             val at = dragAt - grab - listBounds.topLeft
             Box(
-                Modifier.absoluteOffset { androidx.compose.ui.unit.IntOffset(at.x.roundToInt(), at.y.roundToInt()) }
+                // (placed from the list's left however the interface runs: at is a distance from
+                // its left edge, so the card follows the finger on the screen in Arabic too)
+                Modifier.wrapContentSize(androidx.compose.ui.AbsoluteAlignment.TopLeft).absoluteOffset { androidx.compose.ui.unit.IntOffset(at.x.roundToInt(), at.y.roundToInt()) }
                     .size(with(density) { width.toDp() }, with(density) { (headHeights[id] ?: 0).toDp() })
                     .clip(RoundedCornerShape(22.dp)).background(Pc.RowSelected.copy(alpha = 0.9f)),
             ) {
