@@ -8937,6 +8937,12 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     fun closeSelecting() {
         if (!selecting) return
+        // the switch waiting for a tap lets go when the tool closes without one, and the way the
+        // tool was on before it goes back: his own choice, never the one this one pass used
+        selectionThenTransform = false
+        selectionLetGo = false
+        selectionKindBeforeArm?.let { selectionKind = it }
+        selectionKindBeforeArm = null
         // a freehand path still open closes into the selection; with Color Fill, what is selected
         // is filled and the selection ends with it (one undo step, which brings it back)
         val s = session
@@ -8952,8 +8958,17 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     fun chooseSelectionKind(kind: SelectionKind) {
         closeFreehand()
+        // a way he picked himself is his from now on: the switch's one pass has nothing to put back
+        selectionKindBeforeArm = null
         selectionKind = kind
         transformPrefs.edit().putString(SELECTION_KIND, kind.name).apply()
+        showSelectionLook()
+    }
+
+    /** A way for one pass only, not saved: his next «تحديد» still opens on the way he chose. */
+    private fun useSelectionKindOnce(kind: SelectionKind) {
+        closeFreehand()
+        selectionKind = kind
         showSelectionLook()
     }
 
@@ -8994,7 +9009,16 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     fun selectionTouched() {
         shapeDrag = null
         selectionChanged()
+        // only once the gesture that made the selection has let go: a tap that switched modes with
+        // the finger still down would leave the lift to the transform, and the transform's own tap
+        // would nudge the layer a pixel
+        val letGo = selectionLetGo
+        selectionLetGo = false
+        if (letGo) selectionThenTransformIfWaited()
     }
+
+    /** A colour selection's gesture has let go; its SelectionChanged follows it, finger off. */
+    private var selectionLetGo = false
 
     /** The threshold slid last and not yet shown: shown once a frame, however many moves come in one. */
     private var colourDue: Pair<Offset, Float>? = null
@@ -9014,6 +9038,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         // the touches made the selection as it was let go (a move still waiting is left out)
+        selectionLetGo = true
         colourDue = null
         thresholdDrag = null
         selectionThreshold = threshold
@@ -9693,6 +9718,18 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     var transformSelectionOnly by mutableStateOf(false)
         private set
 
+    /**
+     * Pressed with nothing selected, the switch opens the selection tool on «تلقائي» and waits for a
+     * tap on the drawing: that tap takes the connected area under the finger, and the transform
+     * starts on it with the switch already on. Closing the selection tool without tapping lets the
+     * wait go, and nothing is transformed.
+     */
+    var selectionThenTransform by mutableStateOf(false)
+        private set
+
+    /** The way the selection tool was on before the switch armed its one-tap pass, put back after. */
+    private var selectionKindBeforeArm: SelectionKind? = null
+
     /** The arrow's option, pressed: the selected region alone, or back to the whole layer. */
     fun chooseSelectionOnly() {
         if (transformSelectionOnly) {
@@ -9700,10 +9737,29 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if (!hasSelection) {
-            showNotice(io.github.artcraftandroid.procraft.i18n.ArPhrases.selectFirst())
+            // with Color Fill on, closing the selection tool fills the selection and ends it, so a
+            // pass that ended in a transform would have nothing selected: it says what to do instead
+            if (colorFill) {
+                showNotice(io.github.artcraftandroid.procraft.i18n.ArPhrases.selectFirst())
+                return
+            }
+            selectionThenTransform = true
+            selectionLetGo = false
+            selectionKindBeforeArm = selectionKind
+            useSelectionKindOnce(SelectionKind.AUTOMATIC)
+            if (!selecting) toggleSelecting()
+            showNotice(io.github.artcraftandroid.procraft.i18n.ArPhrases.tapThePart())
             return
         }
         transformSelectionOnly = true
+    }
+
+    /** The tap that selected the part while the switch waited for it: into the transform on it. */
+    private fun selectionThenTransformIfWaited() {
+        if (!selectionThenTransform || !hasSelection) return
+        selectionThenTransform = false
+        transformSelectionOnly = true
+        if (!transforming) toggleTransform()
     }
 
     fun transformSetAngle(degrees: Float) = transformMoved(session?.transformSetAngle(degrees))

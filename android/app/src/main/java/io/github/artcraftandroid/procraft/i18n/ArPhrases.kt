@@ -10,6 +10,10 @@ internal object ArPhrases {
     fun selectionOnly(): String =
         if (Lang.arabic) "تحويل التحديد فقط" else "Transform the selection only"
 
+    /** Tap the part you want to transform on the canvas. */
+    fun tapThePart(): String =
+        if (Lang.arabic) "دوس على الجزء اللي عايز تحوّله في اللوحة." else "Tap the part you want to transform on the canvas."
+
     /** Select the part with the Selection tool first, then transform it on its own. */
     fun selectFirst(): String =
         if (Lang.arabic) "حدّد الجزء بأداة «تحديد» أولًا، ثم حوّله وحده." else "Select the part with the Selection tool first, then transform it on its own."
