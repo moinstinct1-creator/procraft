@@ -108,7 +108,7 @@ internal object ArPhrases {
      */
     private val names = mapOf(
         // the app's own name wherever it is drawn through t()
-        "ProCraft" to "الرسّام",
+        "ProCraft" to "المرسم",
         "Multiply" to "ضرب",
         "Color Burn" to "حرق اللون",
         "Linear Burn" to "حرق خطي",
@@ -127,11 +127,11 @@ internal object ArPhrases {
         "Luminosity" to "الإضاءة",
     )
 
-    /** The app's own name as the interface says it: «الرسّام» in Arabic, and ProCraft in English. */
-    fun appName(): String = if (Lang.arabic) "الرسّام" else "ProCraft"
+    /** The app's own name as the interface says it: «المرسم» in Arabic, and ProCraft in English. */
+    fun appName(): String = if (Lang.arabic) "المرسم" else "ProCraft"
 
-    /** About the app: «حول الرسّام». */
-    fun aboutApp(): String = if (Lang.arabic) "حول الرسّام" else "About ProCraft"
+    /** About the app: «حول المرسم». */
+    fun aboutApp(): String = if (Lang.arabic) "حول المرسم" else "About ProCraft"
 
     /** [english]'s Arabic from the names kept here, if one is. */
     fun handKept(english: String): String? = names[english]

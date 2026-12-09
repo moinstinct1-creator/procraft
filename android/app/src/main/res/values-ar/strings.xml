@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">الرسّام</string>
+    <string name="app_name">المرسم</string>
     <string name="widget_recent_name">العمل الأخير</string>
-    <string name="widget_recent_description">يفتح الرسّام على آخر عمل عملت عليه.</string>
+    <string name="widget_recent_description">يفتح المرسم على آخر عمل عملت عليه.</string>
 </resources>
