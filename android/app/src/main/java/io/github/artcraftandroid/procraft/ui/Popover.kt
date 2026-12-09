@@ -201,7 +201,11 @@ fun Popover(
 ) {
     val hang = LocalHang.current?.takeIf { side == ArrowSide.TOP }
     val float = LocalFloat.current?.takeIf { side == ArrowSide.TOP }
-    androidx.compose.runtime.CompositionLocalProvider(LocalHang provides null, LocalFloat provides null) {
+    // hung from the bar, a panel is drawn as wide as the place its host found for it (its own width
+    // where the window has room); taken here, so a page opened within it keeps its own
+    val hungWidth = LocalPanelWidth.current
+    val drawn = hungWidth ?: width
+    androidx.compose.runtime.CompositionLocalProvider(LocalHang provides null, LocalFloat provides null, LocalPanelWidth provides null) {
         if (float != null) {
             // floating: as big as its window, its strip over it and the room for its corner under it
             PopoverBody(float.width, 0.dp, modifier.height(float.height), fill, corner, ArrowSide.NONE, window = true) {
@@ -212,7 +216,7 @@ fun Popover(
                 if (float.sizable) FloatingBottom(float.frame)
             }
         } else {
-            PopoverBody(width, hang?.arrow ?: arrowX, modifier, fill, corner, hang?.side ?: side, content = content)
+            PopoverBody(drawn, hang?.arrow ?: arrowX, modifier, fill, corner, hang?.side ?: side, content = content)
         }
     }
 }

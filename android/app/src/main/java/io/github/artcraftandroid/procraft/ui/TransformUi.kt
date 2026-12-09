@@ -482,7 +482,7 @@ fun TransformPopover(vm: CanvasViewModel, screenWidth: Dp, screenHeight: Dp) {
 /** A popover [left] from the screen's left whose arrow points down at its button, the tip at [bottom] from the top. */
 @Composable
 internal fun MenuPopover(arrowX: Dp, left: Dp, bottom: Dp, width: Dp = MenuWidth, content: @Composable ColumnScope.() -> Unit) {
-    Box(Modifier.fillMaxSize()) {
+    ScreenBox(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .layoutAbove(left, bottom)

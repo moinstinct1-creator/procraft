@@ -397,39 +397,39 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                 val fromLeft = shown == Panel.ACTIONS || shown == Panel.ADJUSTMENTS
                 // its button where the top bar shows it, at the bar's size
                 val bar = Pc.partScale(io.github.artcraftandroid.procraft.core.InterfacePart.TOP_BAR)
-                // the bar runs the other way round in Arabic: the tools it counts from its right edge
-                // are on the left then, and the actions it counts from its left edge on the right, so
-                // the panel's arrow must follow the button to the side it is drawn on
-                val flipped = androidx.compose.ui.platform.LocalLayoutDirection.current ==
+                // which side of the window the panel's half of the bar stands on, and how far its
+                // button's centre stands from that side: the same distance in either direction,
+                // because the bar lays each half out from the side it stands on
+                val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current ==
                     androidx.compose.ui.unit.LayoutDirection.Rtl
-                val fromStart = fromLeft != flipped
-                val buttonX = if (fromStart) {
-                    Pc.actionCentre(button, maxWidth / bar) * bar
-                } else {
-                    maxWidth - Pc.toolCentreFromRight(button, maxWidth / bar) * bar
-                }
-                // panels keep clear of the side bar, on whichever side it is
+                val side = if (fromLeft) actionsSide(rtl) else toolsSide(rtl)
+                val along = buttonAlong(fromLeft, button, maxWidth / bar) * bar
+                val fromStart = side == WindowSide.LEFT
+                // the side bar's side, which a panel keeps clear of
+                val sliders = sliderSide(vm.rightHanded)
                 val clear = if (vm.showSideBar) Pc.sideBarShown + Pc.PopoverGap else Pc.PopoverGap
+                val clearLeft = if (sliders == WindowSide.LEFT) clear else Pc.PopoverGap
+                val clearRight = if (sliders == WindowSide.RIGHT) clear else Pc.PopoverGap
                 // placed at the size it shows (the panels' size), and laid out at its own
                 val k = Pc.partScale(io.github.artcraftandroid.procraft.core.InterfacePart.PANELS)
-                // a panel wider than the screen it hangs over (a phone): it fills the screen, less a
-                // margin either side, rather than hanging off it
-                val shownWidth = (width * k).coerceAtMost((maxWidth - Pc.PopoverGap * 2).coerceAtLeast(0.dp))
+                // a panel wider than the window it hangs over (a phone): it fills the window, less a
+                // margin either side, rather than hanging off it, and its body is drawn that wide
+                val shownWidth = panelWidth(width * k, maxWidth)
                 // (a width to divide by: a closed panel is none)
                 val grown = if (shownWidth > 0.dp) shownWidth else 1.dp
-                val place = if (vm.rightHanded) popoverPlace(shownWidth, buttonX, maxWidth, minRight = clear) else popoverPlace(shownWidth, buttonX, maxWidth, clear)
+                val place = panelPlace(shownWidth, along, side, maxWidth, clearLeft, clearRight)
                 // from where Edit layout moved its half of the top bar, if it did: under the button,
                 // over it, or beside it (the core works out where)
                 val half = if (fromStart) io.github.artcraftandroid.procraft.core.LayoutBar.TOP_LEFT else io.github.artcraftandroid.procraft.core.LayoutBar.TOP_RIGHT
                 val hang = vm.barMoved(half)?.let {
                     val barWidth = maxWidth / bar
                     val fit = Pc.barFit(barWidth)
-                    val along = if (fromStart) {
+                    val alongHalf = if (fromStart) {
                         TopBarHalfEnd + Pc.GalleryWidth + fit.actionGap + fit.button / 2 + (fit.button + fit.actionGap) * button
                     } else {
                         topBarHalfLength(false, barWidth) - TopBarHalfEnd - fit.button / 2 - (fit.button + fit.toolGap) * button
                     }
-                    vm.barLayout.hang(half, (along * bar).value, shownWidth.value, Pc.ArrowShift.value, Pc.PopoverGap.value, (Pc.ArrowHeight * k).value)
+                    vm.barLayout.hang(half, (alongHalf * bar).value, shownWidth.value, Pc.ArrowShift.value, Pc.PopoverGap.value, (Pc.ArrowHeight * k).value)
                 }
                 val hangSide = when (hang?.side) {
                     null, io.github.artcraftandroid.procraft.core.HangSide.BELOW -> ArrowSide.TOP
@@ -437,7 +437,9 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                     io.github.artcraftandroid.procraft.core.HangSide.RIGHT -> ArrowSide.LEFT
                     io.github.artcraftandroid.procraft.core.HangSide.LEFT -> ArrowSide.RIGHT
                 }
-                val panelLeft = hang?.x?.dp ?: place.left
+                // never past the window's edges, whatever the arithmetic said: a panel off the screen
+                // reads as a button that does nothing
+                val panelLeft = (hang?.x?.dp ?: place.left).coerceIn(0.dp, (maxWidth - shownWidth).coerceAtLeast(0.dp))
                 // its top; hanging over the bar, its bottom
                 val panelTop = hang?.y?.dp ?: Pc.barShown
                 // the arrow's tip along its edge, as it shows
@@ -496,6 +498,8 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                 PartScaled(io.github.artcraftandroid.procraft.core.InterfacePart.PANELS) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalHang provides hang?.let { Hang(hangSide, arrowX) }) {
                 ProvidePanelLook(PanelLook(seen, scale, pivot)) {
+                    // drawn as wide as the place found for it, its own width on a window with room
+                    androidx.compose.runtime.CompositionLocalProvider(LocalPanelWidth provides (shownWidth / k)) {
                     when (shown) {
                         Panel.LAYERS -> if (vm.backgroundPicking) {
                             ColorPanel(vm, arrowX, room, at, background = true)
@@ -510,6 +514,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                         Panel.ACTIONS -> ActionsPanel(vm, arrowX, at.heightIn(max = room - Pc.BarHeight - 25.dp))
                         Panel.ADJUSTMENTS -> AdjustmentsPanel(vm, arrowX, at.heightIn(max = room - Pc.BarHeight - 25.dp))
                         Panel.NONE -> Unit
+                    }
                     }
                 }
                 }

@@ -389,7 +389,11 @@ fun <T> PanelPresence(
     // the interface keeps clear of)
     val corner = LocalClearance.current.corner
     val backdrops = LocalBackdrops.current
-    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = backdrops?.onCanvas(it.positionOnScreen()) ?: (it.positionOnScreen() - corner) }) {
+    // (on the app's own absolute placement path, as the gallery and the canvas screen are: a panel
+    // is put at an absoluteOffset, a distance from the window's left, so its children are placed
+    // from that edge whichever way the interface runs. Aligning them to the interface's start
+    // instead put every panel its own width too far right in Arabic, its button left on the screen.)
+    ScreenBox(Modifier.fillMaxSize().onGloballyPositioned { origin = backdrops?.onCanvas(it.positionOnScreen()) ?: (it.positionOnScreen() - corner) }) {
         content(shown, if (target == hidden) fade.value else 1f, 1f, origin)
     }
 }
