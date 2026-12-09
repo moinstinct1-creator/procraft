@@ -917,7 +917,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
      * where a ring it shows opens.
      */
     fun runPluginAction(key: String, at: Offset? = null) {
-        val s = session ?: return
+        // the launcher is there with no artwork open too: a button that does nothing says why
+        val s = session ?: run { message = t("Open a canvas first."); return }
         closePanels()
         viewModelScope.launch {
             withContext(Dispatchers.Default) {

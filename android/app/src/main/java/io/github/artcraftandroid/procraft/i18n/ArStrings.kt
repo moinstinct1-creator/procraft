@@ -37,7 +37,7 @@ internal object ArStrings {
         into["A bar or window against a side gets a button that slides it into that side, leaving a slim tab: tap the tab or pull it out to bring it back. Collapse All in Edit Layout and each window's menu."] = "الشريط أو النافذة الملاصقة لجانب يحصل على زر يزلقها إلى ذلك الجانب ويترك لسانًا رفيعًا: اضغط اللسان أو اسحبه لإعادتها. «طيّ الكل» في تعديل التخطيط وفي قائمة كل نافذة."
         into["A belt at the bottom left where floating panels park: let one go on it to park it as a chip, tap a chip to put it back, or drag it off anywhere."] = "حزام أسفل اليسار تركن إليه اللوحات العائمة: أفلت لوحة عليه لتُختزن كرقاقة، واضغط رقاقة لإعادتها، أو اسحبها بعيدًا إلى أي مكان."
         into["A brush came in without its texture."] = "جاءت فرشاة بدون حبيباتها."
-        into["Open an artwork first."] = "افتح عملًا أولًا."
+        into["Open a canvas first."] = "افتح لوحة أولًا."
         into["Some brushes came in without their texture."] = "جاءت بعض الفرش بدون حبيباتها."
         into["A brush file couldn't be read."] = "تعذّرت قراءة ملف الفرشاة."
         into["A colour of its own"] = "لون خاص بها"
