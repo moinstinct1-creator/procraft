@@ -124,12 +124,15 @@ fun <T : Any> Alert(
             val measurer = androidx.compose.ui.text.rememberTextMeasurer()
             val density = androidx.compose.ui.platform.LocalDensity.current
             val said = message(kept)
+            // measured in the interface's own face: a style of sizes alone would measure Arabic with
+            // the fallback font, narrower than it is drawn, and the title would be cut to fit that
+            val face = androidx.compose.material3.LocalTextStyle.current
             val titled = with(density) {
-                measurer.measure(title(kept), androidx.compose.ui.text.TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold)).size.width.toDp() +
+                measurer.measure(title(kept), face.merge(androidx.compose.ui.text.TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold))).size.width.toDp() +
                     if (icon != null) 32.dp else 0.dp
             }
             val words = with(density) {
-                val m = if (said.isEmpty()) 0 else measurer.measure(said, androidx.compose.ui.text.TextStyle(fontSize = 16.sp, lineHeight = 20.sp)).size.width
+                val m = if (said.isEmpty()) 0 else measurer.measure(said, face.merge(androidx.compose.ui.text.TextStyle(fontSize = 16.sp, lineHeight = 20.sp))).size.width
                 maxOf(m.toDp(), titled)
             }
             val width = (words + AlertTextSide * 2).coerceIn(need, maxOf(AlertMostWidth, need))
