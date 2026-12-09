@@ -78,7 +78,9 @@ private val BottomBarHeight = 45.dp
 private val ModeRowClear = 44.dp
 private val ReferenceCorner = 24.dp
 /** The room the size handles' touches have, around the window's bottom corners. */
-private val HandleSide = 76.dp
+/** The room a window keeps from the screen's edges when it is placed: what the size handles once
+ *  needed, kept as it was so no window that is already placed moves. */
+private val PlacementRoom = 76.dp
 /** The grip at the window's top left: a drag there moves it, the bars shown or not. */
 private val GrabWidth = 76.dp
 private val GrabHeight = 24.dp
@@ -127,7 +129,7 @@ private fun ReferenceResizeGrip(w: CanvasViewModel.ReferenceWindow, modifier: Mo
     Box(
         modifier.size(36.dp).clip(CircleShape).background(CloseFill).border(1.dp, CloseEdge, CircleShape)
             .followsFingerInRoot { _, by ->
-                w.resize(with(density) { by.x.toDp() }, with(density) { by.y.toDp() }, fromLeft = false)
+                w.resize(with(density) { by.x.toDp() }, with(density) { by.y.toDp() })
             },
         contentAlignment = Alignment.Center,
     ) {
@@ -218,8 +220,8 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
     }
     // room around the window for the handles, which reach past its corners (touches outside a
     // layout's bounds don't reach it)
-    val margin = HandleSide / 2 - 12.dp
-    val below = HandleSide / 2 - 15.dp
+    val margin = PlacementRoom / 2 - 12.dp
+    val below = PlacementRoom / 2 - 15.dp
     val barsShown = androidx.compose.animation.core.animateFloatAsState(if (w.barsHidden) 0f else 1f, Motion.bars(), label = "reference bars").value
     // placed at the screen's own coordinates, so the window goes where it is dragged: an offset
     // inside a right-to-left interface comes back mirrored, which sent it the other way
@@ -396,7 +398,7 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
             // the window's bottom edge sizes it: a finger there makes it taller or shorter
             Box(
                 Modifier.align(Alignment.BottomStart).padding(bottom = BottomBarHeight).fillMaxWidth().height(SizeEdge)
-                    .followsFingerInRoot { _, by -> w.resize(0.dp, with(density) { by.y.toDp() }, fromLeft = false) },
+                    .followsFingerInRoot { _, by -> w.resize(0.dp, with(density) { by.y.toDp() }) },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(Modifier.size(44.dp, 4.dp).clip(CircleShape).background(GrabLine))
@@ -408,38 +410,6 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
             ) {
                 Box(Modifier.padding(start = 14.dp).size(44.dp, 4.dp).clip(CircleShape).background(GrabLine))
             }
-            // the size handles, seen: two strokes at each bottom corner, on a darker one so they
-            // read on any picture, over the bars or not
-            Canvas(Modifier.fillMaxSize()) {
-                val arm = 15.dp.toPx()
-                val inset = 10.dp.toPx()
-                // the picture area's corners: above the bottom bar, and at the window's own when it goes
-                val bottom = size.height - BottomBarHeight.toPx() * barsShown - inset
-                fun mark(x: Float, dir: Float) {
-                    val path = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(x + dir * arm, bottom)
-                        lineTo(x, bottom)
-                        lineTo(x, bottom - arm)
-                    }
-                    drawPath(path, Color(0x59000000), style = androidx.compose.ui.graphics.drawscope.Stroke(4.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                    drawPath(path, Color(0xE6FFFFFF), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                }
-                mark(inset, 1f)
-                mark(size.width - inset, -1f)
-            }
-        }
-        // the size handles, unseen, centred 12 in from the window's bottom corners and 15 up
-        for (left in listOf(true, false)) {
-            // both sit inside the window: it clips its own children, so a handle that reached
-            // past its edge took no touches in the part that hung outside it
-            val x = if (left) 0.dp else picture.width - HandleSide
-            Box(
-                // the left handle stays on the left however the interface is laid out
-                Modifier.absoluteOffset(x = x, y = tall - BottomBarHeight * barsShown - 15.dp - HandleSide / 2).size(HandleSide)
-                    .followsFingerInRoot { _, by ->
-                        w.resize(with(density) { by.x.toDp() }, with(density) { by.y.toDp() }, fromLeft = left)
-                    },
-            )
         }
         },
     ) { measurables, constraints ->

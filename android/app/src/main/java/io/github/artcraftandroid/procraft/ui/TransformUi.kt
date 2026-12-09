@@ -78,6 +78,7 @@ import io.github.artcraftandroid.procraft.core.TransformAction
 import io.github.artcraftandroid.procraft.core.TransformBox
 import io.github.artcraftandroid.procraft.core.TransformHandle
 import io.github.artcraftandroid.procraft.core.TransformKind
+import io.github.artcraftandroid.procraft.i18n.ArPhrases
 import io.github.artcraftandroid.procraft.i18n.t
 import io.github.artcraftandroid.procraft.i18n.tracking
 import kotlin.math.atan2
@@ -271,7 +272,7 @@ internal fun Modifier.tap(onClick: () -> Unit): Modifier = composed {
 @Composable
 fun TransformToolbar(vm: CanvasViewModel, screenWidth: Dp, modifier: Modifier = Modifier) {
     FloatingToolbar(
-        toolbarLayout(screenWidth, 7, TransformButtonRoomy, TransformIcon, TransformPill),
+        toolbarLayout(screenWidth, 8, TransformButtonRoomy, TransformIcon, TransformPill),
         onBackground = { vm.transformPopup = TransformPopup.NONE },
         modifier = modifier,
         segments = {
@@ -299,6 +300,11 @@ fun TransformToolbar(vm: CanvasViewModel, screenWidth: Dp, modifier: Modifier = 
                 vm.transformPopup = if (popup == TransformPopup.INTERPOLATION) TransformPopup.NONE else TransformPopup.INTERPOLATION
             }
             ToolbarButton(PcIcons.TransformReset, t("Reset"), width = w, iconSize = 44.dp) { vm.transformAction(TransformAction.RESET) }
+            // the same switch as the row in the numeric popover, so it is reached from here too:
+            // the transform takes the selected region of the layer alone
+            ToolbarButton(PcIcons.Selection, ArPhrases.selectionOnly(), active = vm.transformSelectionOnly, width = w, iconSize = 44.dp, labelSize = long) {
+                vm.chooseSelectionOnly()
+            }
     }
 }
 
@@ -467,8 +473,8 @@ private fun interpolationName(i: Interpolation, short: Boolean): String = when (
 fun TransformPopover(vm: CanvasViewModel, screenWidth: Dp, screenHeight: Dp) {
     val popup = vm.transformPopup
     if (popup == TransformPopup.NONE) return
-    val layout = toolbarLayout(screenWidth, 7, TransformButtonRoomy, TransformIcon, TransformPill)
-    val buttonCentre = toolbarButtonCentre(screenWidth, layout, if (popup == TransformPopup.SNAPPING) 0 else 5, 7)
+    val layout = toolbarLayout(screenWidth, 8, TransformButtonRoomy, TransformIcon, TransformPill)
+    val buttonCentre = toolbarButtonCentre(screenWidth, layout, if (popup == TransformPopup.SNAPPING) 0 else 5, 8)
     val left = (buttonCentre - MenuWidth / 2).coerceIn(0.dp, screenWidth - MenuWidth)
     MenuPopover(buttonCentre - left, left, bottom = toolbarButtonsTop(screenHeight)) {
         when (popup) {

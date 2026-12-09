@@ -5895,10 +5895,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         /** A drag on a size handle, from the size the window shows at; from the left one the window's left edge moves. */
-        fun resize(dx: Dp, dy: Dp, fromLeft: Boolean) {
+        fun resize(dx: Dp, dy: Dp) {
             val old = shown
-            val new = fitted(DpSize(old.width + if (fromLeft) -dx else dx, old.height + dy))
-            if (fromLeft) offset = offset.copy(x = offset.x + (old.width - new.width).value * density)
+            val new = fitted(DpSize(old.width + dx, old.height + dy))
             size = new
             offset = onScreen(offset)
             keep()
