@@ -316,8 +316,7 @@ private fun RepeatSwitch(label: String, on: Boolean, onChange: (Boolean) -> Unit
 @Composable
 private fun SimpleSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier) {
     BoxWithConstraints(
-        contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
-        modifier.fillMaxWidth().height(20.dp).pointerInput(Unit) {
+        modifier = modifier.fillMaxWidth().height(20.dp).pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown()
                 fun send(x: Float) = onChange((x / size.width).coerceIn(0f, 1f))

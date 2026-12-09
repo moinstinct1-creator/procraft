@@ -231,9 +231,6 @@ private fun Timeline(vm: CanvasViewModel, width: Dp, modifier: Modifier) {
     DisposableEffect(Unit) { onDispose { if (dragging) vm.endScrub(null) } }
     val drag = rememberDraggableState { delta -> scrubTo((at - delta / pitchPx).coerceIn(0f, last.toFloat())) }
     Box(
-        // (its frames are placed from its left however the interface runs: a frame's x is a
-        // distance from the strip's left edge, not from its start)
-        contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
         modifier.size(width, 44.dp).clip(RoundedCornerShape(18.dp)).background(TrackFill).border(1.dp, TrackEdge, RoundedCornerShape(18.dp))
             .draggable(
                 drag,
@@ -256,6 +253,9 @@ private fun Timeline(vm: CanvasViewModel, width: Dp, modifier: Modifier) {
                     }
                 },
             ),
+        // (its frames are placed from its left however the interface runs: a frame's x is a
+        // distance from the strip's left edge, not from its start)
+        contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
     ) {
         slots.forEachIndexed { i, frame ->
             // a frame's held places: grey cards after it
