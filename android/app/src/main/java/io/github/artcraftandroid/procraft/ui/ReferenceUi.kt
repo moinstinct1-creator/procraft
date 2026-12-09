@@ -110,6 +110,36 @@ fun BoxScope.ReferenceWindow(vm: CanvasViewModel) {
     }
 }
 
+/**
+ * The grip in the window's bottom bar that sizes it: a drag out or down makes it bigger, in or up
+ * smaller, in the bar the mode buttons already take touches in. It is a child of the bar rather
+ * than a corner of the window, so nothing the window clips, and nothing drawn over its edge, can
+ * take the press from it.
+ */
+@Composable
+private fun ReferenceResizeGrip(w: CanvasViewModel.ReferenceWindow, modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
+    Box(
+        modifier.size(36.dp).clip(CircleShape).background(CloseFill).border(1.dp, CloseEdge, CircleShape)
+            .followsFingerInRoot { _, by ->
+                w.resize(with(density) { by.x.toDp() }, with(density) { by.y.toDp() }, fromLeft = false)
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.size(16.dp)) {
+            val stroke = 1.8.dp.toPx()
+            val a = size.minDimension
+            val round = androidx.compose.ui.graphics.StrokeCap.Round
+            // a line out of the corner, an arrowhead at each end
+            drawLine(CloseInk, Offset(0f, a), Offset(a, 0f), stroke, cap = round)
+            drawLine(CloseInk, Offset(a * 0.42f, 0f), Offset(a, 0f), stroke, cap = round)
+            drawLine(CloseInk, Offset(a, 0f), Offset(a, a * 0.42f), stroke, cap = round)
+            drawLine(CloseInk, Offset(0f, a * 0.58f), Offset(0f, a), stroke, cap = round)
+            drawLine(CloseInk, Offset(0f, a), Offset(a * 0.58f, a), stroke, cap = round)
+        }
+    }
+}
+
 /** Touches here go no further: not to the picture under a bar. */
 private fun Modifier.ownTouches(): Modifier = pointerInput(Unit) {
     awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() }
@@ -350,6 +380,9 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
                         }
                     }
                 }
+                // an added way to size the window: a grip in the bar, a drag out or down making it
+                // bigger and in or up smaller. The corner handles stay as they are.
+                ReferenceResizeGrip(w, Modifier.align(Alignment.CenterEnd).padding(end = 4.dp))
             }
             // the window's bottom edge sizes it: a finger there makes it taller or shorter
             Box(

@@ -785,7 +785,7 @@ internal fun PanelHeader(
                 .then(if (onTitle != null) Modifier.clickable(interactionSource = null, indication = null, onClick = onTitle) else Modifier),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, color = Pc.PanelTitle, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(title, color = Pc.PanelTitle, fontSize = Pc.PanelTitleSize, fontWeight = FontWeight.Bold, maxLines = 1)
             menu()
             if (chevron) {
                 Box(

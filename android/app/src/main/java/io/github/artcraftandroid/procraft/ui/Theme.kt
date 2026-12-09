@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.procraft.core.InterfacePart
 
 /** Interface colours and sizes. Sizes in dp equal the measured points. */
@@ -107,6 +108,14 @@ object Pc {
     val ArrowHeight = 12.dp
     val ArrowShift = 2.dp
     val PanelTitle: Color get() = pick(0xFFC7C7C7, 0xFF393939)
+    /**
+     * A panel's title size: 24 where the bundled Latin face draws it, 21 in Arabic, whose face
+     * carries a taller line box (ascent 1.375 to the point, measured with the shipped
+     * NotoSansArabic-Bold). At 24 in a 52 header, whose title starts 22.5 down, the word's baseline
+     * falls 3.5 below the header and into the list under it; at 21 it sits 0.6 inside.
+     */
+    val PanelTitleSize: androidx.compose.ui.unit.TextUnit
+        get() = if (io.github.artcraftandroid.procraft.i18n.Lang.arabic) 21.sp else 24.sp
     val PanelGlyph: Color get() = pick(0xFFC8C8C8, 0xFF393939)
     val ChevronDisc: Color get() = pick(0xFF4C4C4C, 0xFFCFCFCF)
     val ChevronGlyph: Color get() = pick(0xFF2E2E2E, 0xFFE6E6E6)

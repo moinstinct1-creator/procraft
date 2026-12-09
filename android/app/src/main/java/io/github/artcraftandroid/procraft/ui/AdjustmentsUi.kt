@@ -120,7 +120,7 @@ fun AdjustmentsPanel(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modif
             }
         } else {
             Box(Modifier.fillMaxWidth().height(52.dp).padding(start = 24.dp, top = 22.5.dp)) {
-                Text(t("Adjustments"), color = Pc.PanelTitle, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(t("Adjustments"), color = Pc.PanelTitle, fontSize = Pc.PanelTitleSize, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
         Column(

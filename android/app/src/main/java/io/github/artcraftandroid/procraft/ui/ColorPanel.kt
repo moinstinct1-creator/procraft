@@ -465,7 +465,7 @@ fun FloatingColors(vm: CanvasViewModel, maxWidth: Dp, maxHeight: Dp) {
             )
             val title = if (vm.colorMode == ColorMode.PALETTES) t("Palettes") else t("Colors")
             Box(Modifier.padding(start = 18.dp, top = 4.dp).height(40.dp), contentAlignment = Alignment.CenterStart) {
-                Text(title, color = Pc.PanelTitle, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text(title, color = Pc.PanelTitle, fontSize = Pc.PanelTitleSize, fontWeight = FontWeight.Bold)
             }
             FloatingClose(Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp)) { vm.closeColours() }
             if (vm.layoutLook.on && vm.layoutLook.fold) {
