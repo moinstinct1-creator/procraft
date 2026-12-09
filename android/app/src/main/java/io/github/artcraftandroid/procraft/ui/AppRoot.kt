@@ -397,7 +397,17 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                 val fromLeft = shown == Panel.ACTIONS || shown == Panel.ADJUSTMENTS
                 // its button where the top bar shows it, at the bar's size
                 val bar = Pc.partScale(io.github.artcraftandroid.procraft.core.InterfacePart.TOP_BAR)
-                val buttonX = if (fromLeft) Pc.actionCentre(button, maxWidth / bar) * bar else maxWidth - Pc.toolCentreFromRight(button, maxWidth / bar) * bar
+                // the bar runs the other way round in Arabic: the tools it counts from its right edge
+                // are on the left then, and the actions it counts from its left edge on the right, so
+                // the panel's arrow must follow the button to the side it is drawn on
+                val flipped = androidx.compose.ui.platform.LocalLayoutDirection.current ==
+                    androidx.compose.ui.unit.LayoutDirection.Rtl
+                val fromStart = fromLeft != flipped
+                val buttonX = if (fromStart) {
+                    Pc.actionCentre(button, maxWidth / bar) * bar
+                } else {
+                    maxWidth - Pc.toolCentreFromRight(button, maxWidth / bar) * bar
+                }
                 // panels keep clear of the side bar, on whichever side it is
                 val clear = if (vm.showSideBar) Pc.sideBarShown + Pc.PopoverGap else Pc.PopoverGap
                 // placed at the size it shows (the panels' size), and laid out at its own
@@ -410,11 +420,11 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                 val place = if (vm.rightHanded) popoverPlace(shownWidth, buttonX, maxWidth, minRight = clear) else popoverPlace(shownWidth, buttonX, maxWidth, clear)
                 // from where Edit layout moved its half of the top bar, if it did: under the button,
                 // over it, or beside it (the core works out where)
-                val half = if (fromLeft) io.github.artcraftandroid.procraft.core.LayoutBar.TOP_LEFT else io.github.artcraftandroid.procraft.core.LayoutBar.TOP_RIGHT
+                val half = if (fromStart) io.github.artcraftandroid.procraft.core.LayoutBar.TOP_LEFT else io.github.artcraftandroid.procraft.core.LayoutBar.TOP_RIGHT
                 val hang = vm.barMoved(half)?.let {
                     val barWidth = maxWidth / bar
                     val fit = Pc.barFit(barWidth)
-                    val along = if (fromLeft) {
+                    val along = if (fromStart) {
                         TopBarHalfEnd + Pc.GalleryWidth + fit.actionGap + fit.button / 2 + (fit.button + fit.actionGap) * button
                     } else {
                         topBarHalfLength(false, barWidth) - TopBarHalfEnd - fit.button / 2 - (fit.button + fit.toolGap) * button
