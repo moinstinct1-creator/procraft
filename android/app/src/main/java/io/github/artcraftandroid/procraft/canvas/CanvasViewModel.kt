@@ -6851,7 +6851,11 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
             // ours are told by the names in the zip; another app's file is read to see that it holds any
             val ours = withContext(Dispatchers.IO) { io.github.artcraftandroid.procraft.core.zipFileKind(file.path) } ==
                 io.github.artcraftandroid.procraft.core.ZipKind.Brushes
-            val any = ours || readBrushesFile(file, name)?.also { it.destroy() } != null
+            // (a brush that came in without its texture is said with the rest, as it is with a canvas open)
+            val reading = io.github.artcraftandroid.procraft.core.BrushFileReading()
+            val any = ours || readBrushesFile(file, name, reading)?.also { it.destroy() } != null
+            val lost = if (ours) null else reading.notice()?.let { t(it) }
+            reading.destroy()
             if (importCancelled) return
             if (!any) {
                 message = t("This file has no brushes in it.")
@@ -6862,7 +6866,12 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
                 val to = File(pendingBrushDir, pendingBrushFileName(System.nanoTime(), name ?: "Imported.$BRUSH_EXTENSION"))
                 file.renameTo(to) || runCatching { file.copyTo(to) }.isSuccess
             }
-            message = if (kept) t("Brushes will be added to the library when a canvas opens.") else NO_ROOM_TO_IMPORT
+            val added = t("Brushes will be added to the library when a canvas opens.")
+            message = when {
+                !kept -> NO_ROOM_TO_IMPORT
+                lost != null -> "$added $lost"
+                else -> added
+            }
             return
         }
         val reading = io.github.artcraftandroid.procraft.core.BrushFileReading()
