@@ -98,6 +98,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
+import io.github.artcraftandroid.procraft.canvas.FAVOURITES_SET
 import io.github.artcraftandroid.procraft.canvas.RECENT_SET
 import io.github.artcraftandroid.procraft.core.BrushHoldMove
 import io.github.artcraftandroid.procraft.core.BrushInfo
@@ -113,6 +114,9 @@ import kotlin.math.roundToLong
 private val LibraryWidth = 440.dp
 private val SetsWidth = 168.dp
 private val BrushHeight = 80.dp
+
+/** The star the Favourites list and each brush's star show: the set icons' own. */
+private val StarIcon by lazy { PcIcons.SetIcons[PcIcons.SetIconNames.indexOf("Star").coerceAtLeast(0)] }
 private val BrushGap = 8.dp
 /** The library's menus: dark glass with a light edge, rows 40 high. */
 private val LibraryMenuWidth = 253.dp
@@ -274,16 +278,21 @@ fun BrushLibrary(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier,
     androidx.compose.runtime.DisposableEffect(vm) { onDispose { vm.libraryClosed() } }
     val sets = vm.brushSets
     val tints = remember(vm.colorRgb(), vm.pluginLooks) { vm.previewTints() }
-    // the Recent set, or one of the library's
+    // the Recent set, the Favourites list, or one of the library's
     val recent = vm.shownSet == RECENT_SET
+    val favourites = vm.shownSet == FAVOURITES_SET
+    // neither is a set of the library: no brushes of its own to add, no dragging about inside it
+    val virtual = recent || favourites
     val shown = sets.getOrNull(vm.shownSet)
     // every library's card, or a library with no sets yet: a panel of their own
-    if (vm.showingLibraries || sets.isEmpty() || (shown == null && !recent)) {
+    if (vm.showingLibraries || sets.isEmpty() || (shown == null && !virtual)) {
         LibrariesPanel(vm, arrowX, modifier, floating)
         return
     }
     // the brushes shown, and whether each is pinned in the Recent set
-    val listed = if (recent) {
+    val listed = if (favourites) {
+        vm.favouriteBrushes.mapNotNull { r -> sets.getOrNull(r.set.toInt())?.brushes?.getOrNull(r.index.toInt())?.let { it to false } }
+    } else if (recent) {
         vm.recentBrushes.mapNotNull { r -> sets.getOrNull(r.set.toInt())?.brushes?.getOrNull(r.index.toInt())?.let { it to r.pinned } }
     } else {
         shown?.brushes.orEmpty().map { it to false }
@@ -347,7 +356,7 @@ fun BrushLibrary(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier,
     // it started in (a newer reference to a local function is equal to the first, so no state
     // takes it), and a set opens under a drag.
     fun dropOver(): io.github.artcraftandroid.procraft.core.BrushDropOver? {
-        val showing = vm.shownSet.takeIf { it != RECENT_SET && it in vm.brushSets.indices }
+        val showing = vm.shownSet.takeIf { it >= 0 && it in vm.brushSets.indices }
         val brushes = showing?.let { vm.brushSets.getOrNull(it) }?.brushes.orEmpty()
         val rows = brushes.mapNotNull { t -> brushBounds["${t.set}-${t.index}"]?.let { t.index.toInt() to it } }
         return brushDropOver(dragAt, setBounds, showing, brushes.size, brushListBounds, rows)
@@ -445,7 +454,7 @@ fun BrushLibrary(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier,
                     // hangs below the plus, their right edges in line
                     LibraryMenu(adding, androidx.compose.ui.graphics.TransformOrigin(1f, 0f), MenuPlace { a, size -> IntOffset(a.right - size.width, a.bottom) }, onDismiss = { adding = false }, overPanel = true) {
                         // the Recent set holds no brushes of its own to add one to
-                        if (!recent) {
+                        if (!virtual) {
                             MenuItem(PcIcons.MenuNewBrush, t("Create new brush")) {
                                 adding = false
                                 vm.newBrush()
@@ -542,7 +551,7 @@ fun BrushLibrary(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier,
             val found = vm.foundBrush
             LaunchedEffect(found) {
                 if (found == null) return@LaunchedEffect
-                val item = vm.shownSet + 1
+                val item = vm.shownSet + 2
                 if (setsState.layoutInfo.visibleItemsInfo.none { it.index == item && it.offset >= 0 && it.offset + it.size <= setsState.layoutInfo.viewportEndOffset }) {
                     setsState.scrollToItem(item)
                 }
@@ -553,6 +562,19 @@ fun BrushLibrary(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier,
                 contentPadding = PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // the brushes he starred, above the Recent set
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(12.dp))
+                            .background(if (favourites) Pc.RowSelected else Pc.SetCell)
+                            .clickable { vm.showSet(FAVOURITES_SET) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val ink = if (favourites) Color.White else Pc.PanelTitle
+                        Icon(StarIcon, contentDescription = null, tint = ink, modifier = Modifier.padding(start = 4.dp).requiredSize(40.dp))
+                        Text(t("Favourites"), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 1.dp, end = 8.dp))
+                    }
+                }
                 // the brushes last painted with, and those pinned there, above the sets
                 item {
                     Box {
@@ -740,8 +762,14 @@ fun BrushLibrary(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier,
                                 // held to its menu, the press is the hold's: a late move is the list's
                                 slides = brushRowSlides(brushMenu == key),
                                 // the current brush counts as picked already
-                                onPick = if (recent || selected) null else ({ vm.togglePickedBrush(b) }),
-                                actions = if (recent) {
+                                onPick = if (virtual || selected) null else ({ vm.togglePickedBrush(b) }),
+                                actions = if (favourites) {
+                                    listOf(
+                                        SwipeAction(PcIcons.SwipeFind, t("Find")) { vm.findBrush(b) },
+                                        SwipeAction(PcIcons.SwipeShare, t("Share")) { share(b) },
+                                        SwipeAction(PcIcons.SwipeClear, t("Remove")) { vm.toggleFavouriteBrush(b) },
+                                    )
+                                } else if (recent) {
                                     listOf(
                                         SwipeAction(PcIcons.SwipeFind, t("Find")) { vm.findBrush(b) },
                                         if (pinned) {
@@ -762,7 +790,7 @@ fun BrushLibrary(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier,
                                 Box(
                                     Modifier.fillMaxWidth().height(BrushHeight).onGloballyPositioned { brushBounds[key] = it.boundsInWindow() }
                                         .alpha(if (draggedWith.any { d -> d.set == b.set && d.index == b.index }) 0.3f else 1f)
-                                        .pointerInput(key, recent) {
+                                        .pointerInput(key, virtual) {
                                             // held still the core's menu time (as measured), its menu shows with the
                                             // finger still down, and stays when it lifts (let go before, it was a
                                             // tap); moved on within the core's drag window after that, the menu goes
@@ -794,7 +822,7 @@ fun BrushLibrary(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier,
                                                     }
                                                     val moved = (change.position - long.position).getDistance()
                                                     val since = (change.uptimeMillis - menuAt) / 1000.0
-                                                    val what = brushHoldMove(moved, viewConfiguration.touchSlop, since, !recent)
+                                                    val what = brushHoldMove(moved, viewConfiguration.touchSlop, since, !virtual)
                                                     if (what == BrushHoldMove.LEAVES) break
                                                     if (what == BrushHoldMove.DRAGS) {
                                                         change.consume()
@@ -856,6 +884,24 @@ fun BrushLibrary(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier,
                                     } else {
                                         BrushName(b.name, selected || picked, vm.shadedNames[key] == true, Modifier.padding(start = 18.dp, top = 11.75.dp))
                                     }
+                                    // the star: starred, it is in the Favourites list; tapped, in or out
+                                    val starred = vm.isFavourite(b)
+                                    Box(
+                                        Modifier.align(Alignment.CenterEnd).padding(end = 2.dp).size(40.dp)
+                                            .clickable { vm.toggleFavouriteBrush(b) },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            StarIcon,
+                                            contentDescription = if (starred) t("Remove from favourites") else t("Add to favourites"),
+                                            tint = when {
+                                                starred -> if (selected || picked) Color.White else Pc.Accent
+                                                selected || picked -> Color.White.copy(alpha = 0.5f)
+                                                else -> Pc.PanelTitle.copy(alpha = 0.4f)
+                                            },
+                                            modifier = Modifier.requiredSize(21.dp),
+                                        )
+                                    }
                                     // a pinned brush's mark, at the cell's top right
                                     if (pinned) {
                                         Icon(
@@ -876,7 +922,10 @@ fun BrushLibrary(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier,
                                     brushMenu = null
                                     action()
                                 }
-                                if (recent) {
+                                if (favourites) {
+                                    MenuItem(PcIcons.SwipeFind, t("Find"), iconSize = 26.dp) { pick { vm.findBrush(b) } }
+                                    MenuItem(PcIcons.SwipeClear, t("Remove from favourites"), iconSize = 26.dp) { pick { vm.toggleFavouriteBrush(b) } }
+                                } else if (recent) {
                                     MenuItem(PcIcons.SwipeFind, t("Find"), iconSize = 26.dp) { pick { vm.findBrush(b) } }
                                     if (pinned) {
                                         MenuItem(PcIcons.SwipeUnpin, t("Unpin"), iconSize = 26.dp) { pick { vm.pinRecentBrush(b, false) } }
@@ -889,11 +938,14 @@ fun BrushLibrary(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier,
                                 }
                                 MenuDivider()
                                 MenuItem(PcIcons.MenuShare, t("Share")) { pick { share(b) } }
-                                MenuDivider()
-                                if (recent) {
-                                    MenuItem(PcIcons.MenuClear, t("Clear")) { pick { vm.clearRecentBrush(b) } }
-                                } else {
-                                    MenuItem(PcIcons.MenuTrash, t("Delete"), Pc.MenuDanger) { pick { deleting = t("Delete this brush?") to { vm.deleteBrush(b) } } }
+                                // (the Favourites list has nothing of his own to delete: the star is its control)
+                                if (recent || !favourites) {
+                                    MenuDivider()
+                                    if (recent) {
+                                        MenuItem(PcIcons.MenuClear, t("Clear")) { pick { vm.clearRecentBrush(b) } }
+                                    } else {
+                                        MenuItem(PcIcons.MenuTrash, t("Delete"), Pc.MenuDanger) { pick { deleting = t("Delete this brush?") to { vm.deleteBrush(b) } } }
+                                    }
                                 }
                             }
                         }

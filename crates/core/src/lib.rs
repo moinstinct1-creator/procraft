@@ -707,6 +707,8 @@ pub(crate) struct State {
     /// last) and those pinned there (in the order they were pinned), by place in the library.
     recent_brushes: Vec<(usize, usize)>,
     pinned_brushes: Vec<(usize, usize)>,
+    /// The brushes he starred, in the order he starred them (a Favourites list of his own).
+    favourite_brushes: Vec<(usize, usize)>,
     /// The brushes QuickMenu buttons are set to, each by a key the button keeps (never 0).
     quick_brushes: Vec<(u64, (usize, usize))>,
     /// Each brush's sliders, per tool.
@@ -2260,6 +2262,7 @@ impl CanvasSession {
             set_choices: Vec::new(),
             recent_brushes: Vec::new(),
             pinned_brushes: Vec::new(),
+            favourite_brushes: Vec::new(),
             quick_brushes: Vec::new(),
             sliders: HashMap::new(),
             strokes: 0,

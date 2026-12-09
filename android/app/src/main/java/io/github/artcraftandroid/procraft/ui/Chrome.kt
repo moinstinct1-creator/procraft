@@ -393,12 +393,82 @@ fun SideBar(
         contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
     ) {
         BrushSlider(vm.size, vm::changeSize, Modifier.absoluteOffset(x(SliderLeft, Pc.SliderWidth), SizeTrackTop).then(track?.let { rememberFrost(Pc.SliderCorner, it) } ?: Modifier), panel(vm, CanvasViewModel.SliderPanel.SIZE), vm.sizeNotches, trackHeight, onDragStart = { vm.showSizePreview(true) }, onDragEnd = { vm.showSizePreview(false) })
+        // the modify button, between the two sliders: held, a canvas touch does what square + Touch
+        // is set to (the eyedropper at first); tapped, Tap square (the eyedropper, open or shut);
+        // dragged out from the bar's edge and then up or down, it moves the bar
+        // (where it is on the window as a touch goes on: the bar may move under the finger)
+        val placed = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+        val dp = with(androidx.compose.ui.platform.LocalDensity.current) { density }
+        Box(
+            Modifier.absoluteOffset(x(5.dp, 40.dp), 191.dp - shorter).size(40.dp, 41.dp).onPlaced { placed[0] = it }.pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    // the window's pixels as the bar's points
+                    fun onWindow(p: Offset): Offset = (placed[0]?.takeIf { it.isAttached }?.localToWindow(p) ?: p) / dp
+                    val first = onWindow(down.position)
+                    val touch = vm.modifyTouch(down.id.value, first.x, first.y, down.uptimeMillis)
+                    var lifted = false
+                    try {
+                        while (!lifted) {
+                            val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: continue
+                            if (!c.pressed) {
+                                // a cancelled touch ends already consumed; a lift doesn't
+                                touch.lifted(c.id.value, cancelled = c.isConsumed)
+                                c.consume()
+                                lifted = true
+                            } else {
+                                val on = c.position.x in 0f..size.width.toFloat() && c.position.y in 0f..size.height.toFloat()
+                                val at = onWindow(c.position)
+                                touch.moved(c.id.value, at.x, at.y, c.uptimeMillis, onButton = on)
+                                c.consume()
+                            }
+                        }
+                    } finally {
+                        // the bar put away mid-touch: let go of it all the same
+                        if (!lifted) touch.lifted(down.id.value, cancelled = true)
+                    }
+                }
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier.size(Pc.ModifySize).drawBehind {
+                    val w = Pc.ModifyStroke.toPx()
+                    drawRoundRect(
+                        if (vm.pickNext) Pc.Accent else Pc.SideGlyph,
+                        topLeft = Offset(w / 2f, w / 2f),
+                        size = Size(size.width - w, size.height - w),
+                        cornerRadius = CornerRadius(Pc.ModifyCorner.toPx() - w / 2f),
+                        style = Stroke(w),
+                    )
+                },
+            )
+        }
+        // held, Undo clears the current layer instead (one undo step, so a stray hold comes back)
+        SideButton(PcIcons.Undo, t("Undo"), vm.canUndo, Modifier.absoluteOffset(x(5.dp, 40.dp), 430.5.dp - shorter * 2), onHold = { vm.clearCurrentLayer() }) { vm.undo() }
+        SideButton(PcIcons.Redo, t("Redo"), vm.canRedo, Modifier.absoluteOffset(x(5.dp, 40.dp), 472.5.dp - shorter * 2)) { vm.redo() }
         BrushSlider(vm.opacity, vm::changeOpacity, Modifier.absoluteOffset(x(SliderLeft, Pc.SliderWidth), opacityTop).then(track?.let { rememberFrost(Pc.SliderCorner, it) } ?: Modifier), panel(vm, CanvasViewModel.SliderPanel.OPACITY), vm.opacityNotches, trackHeight)
         // beside the slider it belongs to, a little above it, outside the bar
         vm.sliderPanel?.let { which ->
             val top = if (which == CanvasViewModel.SliderPanel.SIZE) SizeTrackTop else opacityTop
             SliderPanel(vm, which, Modifier.absoluteOffset(x(SliderLeft + Pc.SliderWidth + SliderPanelGap, SliderPanelSide), top - SliderPanelRise))
         }
+    }
+}
+
+/** A button of the side bar's (Undo and Redo): its glyph, lit while it can be used. */
+@Composable
+private fun SideButton(icon: ImageVector, label: String, enabled: Boolean, modifier: Modifier, onHold: (() -> Unit)? = null, onClick: () -> Unit) {
+    // turning on or off (a stroke kept, the last step undone) fades over 0.15 s either way, linear,
+    // as measured: the lit glyph over the unlit one
+    val lit = androidx.compose.animation.core.animateFloatAsState(if (enabled) 1f else 0f, Motion.highlightOff(), label = "enabled").value
+    // a hold is its own action, so a hold is never also the tap, and a tap never waits for the hold
+    val touch = onHold?.let { hold -> Modifier.tapOrHold({ if (enabled) onClick() }, hold) } ?: Modifier.tap(enabled, onClick)
+    Box(modifier.size(40.dp, 41.dp).then(touch), contentAlignment = Alignment.Center) {
+        // a 50 frame shown 36 across
+        if (lit < 1f) Icon(icon, contentDescription = label.takeIf { lit <= 0f }, tint = Pc.SideGlyphDisabled, modifier = Modifier.requiredSize(36.dp))
+        if (lit > 0f) Icon(icon, contentDescription = label, tint = Pc.SideGlyph.copy(alpha = Pc.SideGlyph.alpha * lit), modifier = Modifier.requiredSize(36.dp))
     }
 }
 

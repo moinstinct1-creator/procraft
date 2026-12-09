@@ -418,6 +418,9 @@ struct SavedChoices {
     recents: Vec<(usize, usize)>,
     #[serde(default)]
     pinned: Vec<(usize, usize)>,
+    /// The brushes he starred, in the order he starred them.
+    #[serde(default)]
+    favourites: Vec<(usize, usize)>,
     /// The brushes QuickMenu buttons are set to, by their keys.
     #[serde(default)]
     quick: Vec<(u64, usize, usize)>,
@@ -763,6 +766,7 @@ impl State {
         self.sliders.clear();
         self.recent_brushes.clear();
         self.pinned_brushes.clear();
+        self.favourite_brushes.clear();
         self.quick_brushes.clear();
         (self.paint_brush, self.erase_brush, self.smudge_brush) = ((0, 0), (0, 0), (0, 0));
     }
@@ -780,6 +784,7 @@ impl State {
             sliders,
             recents: self.recent_brushes.clone(),
             pinned: self.pinned_brushes.clone(),
+            favourites: self.favourite_brushes.clone(),
             quick: self.quick_brushes.iter().map(|&(key, (s, i))| (key, s, i)).collect(),
         };
         serde_json::to_string(&choices).unwrap_or_default()
@@ -1145,7 +1150,7 @@ impl State {
             .filter_map(|((tool, s, i), v)| f((s, i)).map(|(s, i)| ((tool, s, i), v)))
             .collect();
         // the Recent set's brushes follow theirs, those gone leaving it
-        for list in [&mut self.recent_brushes, &mut self.pinned_brushes] {
+        for list in [&mut self.recent_brushes, &mut self.pinned_brushes, &mut self.favourite_brushes] {
             let mut moved: Vec<(usize, usize)> = Vec::new();
             for place in std::mem::take(list).into_iter().filter_map(&f) {
                 if !moved.contains(&place) {
@@ -1158,6 +1163,7 @@ impl State {
         let holds = |&(s, i): &(usize, usize)| library.get(s).is_some_and(|set| i < set.brushes.len());
         self.recent_brushes.retain(holds);
         self.pinned_brushes.retain(holds);
+        self.favourite_brushes.retain(holds);
         // two brushes made one can leave a place in both lists: pinned, it shows once, there
         let pinned = &self.pinned_brushes;
         self.recent_brushes.retain(|place| !pinned.contains(place));
@@ -1230,6 +1236,45 @@ impl CanvasSession {
         st.recent_brushes.retain(|&p| p != place);
         st.pinned_brushes.retain(|&p| p != place);
         st.recent_brushes.len() + st.pinned_brushes.len() < before
+    }
+
+    /// The Favourites list: the brushes he starred, in the order he starred them, named as the
+    /// Recent set names its brushes (its `pinned` left false: a favourite is not a pin).
+    pub fn favourite_brushes(&self) -> Vec<crate::brushes::RecentBrush> {
+        let st = self.shared.lock();
+        st.favourite_brushes
+            .iter()
+            .filter_map(|&(s, i)| {
+                let b = st.library.get(s)?.brushes.get(i)?;
+                Some(crate::brushes::RecentBrush {
+                    set: u32::try_from(s).ok()?,
+                    index: u32::try_from(i).ok()?,
+                    name: b.name.clone(),
+                    pinned: false,
+                })
+            })
+            .collect()
+    }
+
+    /// Stars the brush at `set`, `index`, or unstars it. False if there is no brush there, or if
+    /// it is already as asked.
+    pub fn set_brush_favourite(&self, set: u32, index: u32, on: bool) -> bool {
+        let place = (set as usize, index as usize);
+        let mut st = self.shared.lock();
+        if !st.holds(place) || on == st.favourite_brushes.contains(&place) {
+            return false;
+        }
+        if on {
+            st.favourite_brushes.push(place);
+        } else {
+            st.favourite_brushes.retain(|&p| p != place);
+        }
+        true
+    }
+
+    /// Whether the brush at `set`, `index` is starred.
+    pub fn is_brush_favourite(&self, set: u32, index: u32) -> bool {
+        self.shared.lock().favourite_brushes.contains(&(set as usize, index as usize))
     }
 
     /// The key a QuickMenu button keeps for the brush at `set`, `index` (the same for the same
@@ -2153,6 +2198,7 @@ impl CanvasSession {
         let sliders: Vec<(u8, usize, usize, f32, f32)> = each(&saved, "sliders").into_iter().flatten().collect();
         let recents: Vec<(usize, usize)> = each(&saved, "recents").into_iter().flatten().collect();
         let pinned: Vec<(usize, usize)> = each(&saved, "pinned").into_iter().flatten().collect();
+        let favourites: Vec<(usize, usize)> = each(&saved, "favourites").into_iter().flatten().collect();
         let quick: Vec<(u64, usize, usize)> = each(&saved, "quick").into_iter().flatten().collect();
         let mut guard = self.shared.lock();
         let st = &mut *guard;
@@ -2174,6 +2220,12 @@ impl CanvasSession {
         for place in pinned {
             if st.holds(place) && !st.pinned_brushes.contains(&place) {
                 st.pinned_brushes.push(place);
+            }
+        }
+        st.favourite_brushes.clear();
+        for place in favourites {
+            if st.holds(place) && !st.favourite_brushes.contains(&place) {
+                st.favourite_brushes.push(place);
             }
         }
         st.recent_brushes.clear();

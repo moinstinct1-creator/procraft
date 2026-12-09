@@ -105,6 +105,9 @@ private const val TAG = "ProCraft"
 /** [CanvasViewModel.shownSet] while the library shows the Recent set. */
 const val RECENT_SET = -1
 
+/** The Favourites list: the brushes he starred, shown above the sets as the Recent set is. */
+const val FAVOURITES_SET = -2
+
 /** Where the set at place [set] is once the set at [from] has moved to place [to]. */
 /** How near (dp) a bar moved by Edit layout snaps, at least: to an edge, to turn against it. */
 private const val EDIT_SNAP = 16f
@@ -2086,6 +2089,10 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         private set
     /** The Recent set: the pinned brushes, then those last painted with, the latest first. */
     var recentBrushes by mutableStateOf<List<RecentBrush>>(emptyList())
+        private set
+
+    /** The brushes he starred, in the order he starred them. */
+    var favouriteBrushes by mutableStateOf<List<RecentBrush>>(emptyList())
         private set
     /** A brush found from the Recent set ("set-index"), which its own set scrolls to. */
     var foundBrush by mutableStateOf<String?>(null)
@@ -5321,7 +5328,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     fun showSet(index: Int) {
         shownSet = index
         pickedBrushes.clear()
-        if (index == RECENT_SET) {
+        if (index == RECENT_SET || index == FAVOURITES_SET) {
             readRecentBrushes()
             return
         }
@@ -6468,8 +6475,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         brushSets = s.brushLibrary()
         readLibraries()
         currentBrush = s.currentBrush()
-        if (shownSet != RECENT_SET) shownSet = shownSet.coerceIn(0, (brushSets.size - 1).coerceAtLeast(0))
+        if (shownSet >= 0) shownSet = shownSet.coerceIn(0, (brushSets.size - 1).coerceAtLeast(0))
         recentBrushes = s.recentBrushes()
+        favouriteBrushes = s.favouriteBrushes()
         readSliders()
         letGoOfPreviews()
         keepBrushLibrary(s)
@@ -6552,7 +6560,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     /** A new brush at the top of the shown set, opened in the studio. */
     fun newBrush() {
         val s = session ?: return
-        if (shownSet == RECENT_SET) shownSet = currentBrush?.set?.toInt() ?: 0
+        if (shownSet < 0) shownSet = currentBrush?.set?.toInt() ?: 0
         s.newBrush(shownSet.toUInt()) ?: return
         libraryChanged()
         studioNew = true
@@ -6672,7 +6680,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         // past the end is the last place, as the core takes it
         val at = to.coerceAtMost(brushSets.lastIndex)
         val moved = { set: Int -> placeAfterSetMove(set, from, at) }
-        if (shownSet != RECENT_SET) shownSet = moved(shownSet)
+        if (shownSet >= 0) shownSet = moved(shownSet)
         lastBrush = lastBrush?.let { (set, index) -> moved(set.toInt()).toUInt() to index }
         swipedBrush = null
         // no brush changed: their sample strokes go with their sets, not drawn again
@@ -6927,7 +6935,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     fun addBrushesRead() {
         val s = session ?: return
         if (studioOpen || brushQuestionOpen || brushesRead.isEmpty()) return
-        if (shownSet == RECENT_SET) shownSet = currentBrush?.set?.toInt() ?: 0
+        if (shownSet < 0) shownSet = currentBrush?.set?.toInt() ?: 0
         for (read in brushesRead.toList()) {
             // a library of its own is brought into use off the main thread (its files written)
             if (read.isLibrary()) {
@@ -7001,9 +7009,22 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Reads the Recent set again: painting adds to it. */
+    /** Reads the Recent set again (painting adds to it), and the Favourites list with it. */
     fun readRecentBrushes() {
         recentBrushes = session?.recentBrushes().orEmpty()
+        favouriteBrushes = session?.favouriteBrushes().orEmpty()
+    }
+
+    /** Whether a brush is in the Favourites list. */
+    fun isFavourite(b: BrushInfo): Boolean = favouriteBrushes.any { it.set == b.set && it.index == b.index }
+
+    /** Stars a brush in the Favourites list, or unstars it (kept with the rest of the brush choices). */
+    fun toggleFavouriteBrush(b: BrushInfo) {
+        val s = session ?: return
+        val star = !s.isBrushFavourite(b.set, b.index)
+        if (!s.setBrushFavourite(b.set, b.index, star)) return
+        favouriteBrushes = s.favouriteBrushes()
+        keepChoices(s)
     }
 
     /** Pins a brush of the Recent set there, or unpins it. */
@@ -8309,7 +8330,7 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
      * or on the Recent set if it was shown (read again), not on a set tapped last time that the brush didn't come from.
      */
     private fun libraryOpens() {
-        if (shownSet != RECENT_SET) currentBrush?.let { shownSet = it.set.toInt() }
+        if (shownSet >= 0) currentBrush?.let { shownSet = it.set.toInt() }
         readRecentBrushes()
     }
 
