@@ -72,7 +72,7 @@ pub(crate) fn packed(width: u32, height: u32, rgba: &[u8]) -> Option<Arc<[u8]>> 
     let near = |c: u8, a: u8| c.abs_diff(a) <= WHITE_WITHIN;
     let png = if pixels.iter().all(|&[r, g, b, a]| near(r, a) && near(g, a) && near(b, a)) {
         let coverage: Vec<u8> = pixels.iter().map(|p| p[3]).collect();
-        crate::brush_files::sized_gray_png(width, height, &coverage)
+        crate::brush_files::sized_gray_png(width, height, &coverage)?
     } else {
         crate::project::png_of(width, height, rgba).ok()?
     };

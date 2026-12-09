@@ -235,6 +235,7 @@ mod tests {
         let side = 1500u32;
         let pixels: Vec<u8> = (0..side * side).map(|i| (i % 251) as u8).collect();
         let (shape, grain) = (sized_gray_png(8, 8, &[255; 64]), sized_gray_png(side, side, &pixels));
+        let (shape, grain) = (shape.unwrap_or_default(), grain.unwrap_or_default());
         let thumbnail = crate::project::rgba_png(1, 1, &[0, 0, 0, 0]);
         let pictures = Pictures {
             shape_png: &shape,
@@ -274,6 +275,7 @@ mod tests {
                 side,
                 &(0..side * side).map(|i| (i.wrapping_add(seed) % 251) as u8).collect::<Vec<u8>>(),
             )
+            .unwrap_or_default()
         };
         let (shape, other) = (image(0), image(7));
         let thumbnail = crate::project::rgba_png(1, 1, &[0, 0, 0, 0]);
@@ -645,6 +647,7 @@ mod tests {
         let side = 1500u32;
         let pixels: Vec<u8> = (0..side * side).map(|i| (i % 251) as u8).collect();
         let (shape, grain) = (sized_gray_png(8, 8, &[255; 64]), sized_gray_png(side, side, &pixels));
+        let (shape, grain) = (shape.unwrap_or_default(), grain.unwrap_or_default());
         let thumbnail = crate::project::rgba_png(1, 1, &[0, 0, 0, 0]);
         let plain = |secondary| Pictures {
             shape_png: &shape,

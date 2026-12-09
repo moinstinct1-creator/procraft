@@ -75,7 +75,7 @@ impl CanvasSession {
     }
 
     /// The image of a brush file's shape at its own size, as a PNG of that size, else the brush's own.
-    fn shape_png(&self, brush: &Brush) -> Vec<u8> {
+    fn shape_png(&self, brush: &Brush) -> Option<Vec<u8>> {
         let full = brush.shape_file_now().map(|f| &f.full);
         let pixels = full.and_then(|f| Some((f.side, self.shared.lock().grain_store.pixels(f)?)));
         match pixels {
@@ -90,7 +90,7 @@ impl CanvasSession {
         brush.with_grain_image_width(side)
     }
 
-    fn brush_pictures(&self, brush: &Brush, set: u32, index: u32) -> Made {
+    fn brush_pictures(&self, brush: &Brush, set: u32, index: u32) -> Option<Made> {
         // the preview it came with, else one drawn
         let thumbnail = brush.thumbnail.as_deref().map(<[u8]>::to_vec).unwrap_or_else(|| {
             self.brush_preview_for_file(set, index, THUMBNAIL.0, THUMBNAIL.1)
@@ -98,33 +98,52 @@ impl CanvasSession {
                 .unwrap_or_else(|| crate::project::rgba_png(1, 1, &[0, 0, 0, 0]))
         });
         let author = brush.author.as_ref();
-        Made {
-            shape: self.shape_png(brush),
+        Some(Made {
+            shape: self.shape_png(brush)?,
             grain: match self.full_grain(brush) {
-                Some((side, pixels)) => Some(sized_gray_png(side, side, &pixels)),
-                None => grain_pixels(brush).map(|p| gray_png(&p)),
+                Some((side, pixels)) => Some(sized_gray_png(side, side, &pixels)?),
+                None => match grain_pixels(brush) {
+                    Some(pixels) => Some(gray_png(&pixels)?),
+                    None => None,
+                },
             },
-            metallic: material_pixels(&brush.metallic).map(|p| gray_png(&p)),
-            roughness: material_pixels(&brush.roughness).map(|p| gray_png(&p)),
+            metallic: match material_pixels(&brush.metallic) {
+                Some(pixels) => Some(gray_png(&pixels)?),
+                None => None,
+            },
+            roughness: match material_pixels(&brush.roughness) {
+                Some(pixels) => Some(gray_png(&pixels)?),
+                None => None,
+            },
             thumbnail,
             author: author.and_then(|a| a.picture.clone()),
             signature: author.and_then(|a| a.signature.clone()),
-            secondary: brush.secondary.as_ref().map(|second| {
-                Box::new(Made {
-                    shape: self.shape_png(second),
+            secondary: match brush.secondary.as_ref() {
+                Some(second) => Some(Box::new(Made {
+                    shape: self.shape_png(second)?,
                     grain: match self.full_grain(second) {
-                        Some((side, pixels)) => Some(sized_gray_png(side, side, &pixels)),
-                        None => grain_pixels(second).map(|p| gray_png(&p)),
+                        Some((side, pixels)) => Some(sized_gray_png(side, side, &pixels)?),
+                        None => match grain_pixels(second) {
+                            Some(pixels) => Some(gray_png(&pixels)?),
+                            None => None,
+                        },
                     },
-                    metallic: material_pixels(&second.metallic).map(|p| gray_png(&p)),
-                    roughness: material_pixels(&second.roughness).map(|p| gray_png(&p)),
+                    metallic: match material_pixels(&second.metallic) {
+                        Some(pixels) => Some(gray_png(&pixels)?),
+                        None => None,
+                    },
+                    roughness: match material_pixels(&second.roughness) {
+                        Some(pixels) => Some(gray_png(&pixels)?),
+                        None => None,
+                    },
                     thumbnail: Vec::new(),
                     author: None,
                     signature: None,
                     secondary: None,
-                })
-            }),
-        }
+                })),
+                None => None,
+            },
+        })
     }
 }
 
@@ -802,6 +821,12 @@ fn file_error(why: impl std::fmt::Display) -> MobileError {
 
 /// The file at `path` written whole through a buffer by `write`, or not at all (what was begun is
 /// removed).
+/// A brush's picture could not be written: nothing of the brush, set or library is written then
+/// (see [`CanvasSession::write_brush_set_file`]), rather than a file that fails on loading it.
+fn picture_failed() -> std::io::Error {
+    std::io::Error::other("a brush's picture could not be written")
+}
+
 fn write_file(
     path: &str,
     write: impl FnOnce(std::io::BufWriter<std::fs::File>) -> std::io::Result<std::io::BufWriter<std::fs::File>>,
@@ -827,7 +852,7 @@ impl CanvasSession {
             let st = self.shared.lock();
             st.with_sliders(st.library.get(set as usize)?.brushes.get(index as usize)?, set as usize, index as usize)
         };
-        let made = self.brush_pictures(&brush, set, index);
+        let Some(made) = self.brush_pictures(&brush, set, index) else { return Some(Err(picture_failed())) };
         let brush = self.as_written(brush);
         Some(brushfile::write_to(out, &brush, author_name(&brush), &made.pictures()))
     }
@@ -865,7 +890,9 @@ impl CanvasSession {
             }
             // each brush's settings taken as it is written, its pictures made, written and let go
             let Some(brush) = self.brush_with_sliders(set as usize, i) else { break };
-            let made = self.brush_pictures(&brush, set, i as u32);
+            let Some(made) = self.brush_pictures(&brush, set, i as u32) else {
+                return Some(Err(picture_failed()));
+            };
             let brush = self.as_written(brush);
             file.add(&brush, author_name(&brush), &made.pictures());
             writing.wrote_one();
@@ -905,7 +932,9 @@ impl CanvasSession {
                 }
                 // each brush's settings taken as it is written, its pictures made, written and let go
                 let Some(brush) = self.brush_with_sliders(s, i) else { continue 'sets };
-                let made = self.brush_pictures(&brush, s as u32, i as u32);
+                let Some(made) = self.brush_pictures(&brush, s as u32, i as u32) else {
+                    return Some(Err(picture_failed()));
+                };
                 file.add(s, &brush, author_name(&brush), &made.pictures());
                 writing.wrote_one();
             }
@@ -1373,7 +1402,7 @@ fn csp_paper(b: &mut Brush, t: &procraft_engine::csp::CspTexture) {
     // its thumbnail may be smaller than the picture
     let own = t.width.filter(|w| *w > 0).map_or(1.0, |w| w as f32 / ink.width.max(1) as f32);
     let depth = t.density.unwrap_or(1.0) * if t.emphasized { 2.0 } else { 1.0 };
-    let png = sized_gray_png(ink.width, ink.height, &ink.pixels);
+    let png = sized_gray_png(ink.width, ink.height, &ink.pixels).unwrap_or_default();
     paper(b, &[png], t.reverse, depth.min(1.0), t.scale.unwrap_or(1.0) * own);
     if b.grain.source.is_none() {
         return;
@@ -1648,7 +1677,7 @@ fn abr_paper(b: &mut Brush, t: &procraft_engine::abr::AbrTexture) {
     use procraft_engine::brush::PressureCurve;
     use procraft_engine::document::BlendMode;
     use procraft_engine::geom::Vec2;
-    let png = sized_gray_png(t.width, t.height, &t.pixels);
+    let png = sized_gray_png(t.width, t.height, &t.pixels).unwrap_or_default();
     let depth = t.depth.unwrap_or(1.0);
     paper(b, &[png], t.invert, depth, t.scale.unwrap_or(1.0));
     if b.grain.source.is_none() {
@@ -2035,7 +2064,7 @@ fn krita_paper(b: &mut Brush, t: &procraft_engine::krita::KritaTexture, speckled
             *v = (height.grain(f32::from(*v) / 255.0) * 255.0).round() as u8;
         }
     }
-    paper(b, &[sized_gray_png(w, h, &pixels)], false, t.strength, t.scale);
+    paper(b, &[sized_gray_png(w, h, &pixels).unwrap_or_default()], false, t.strength, t.scale);
     if b.grain.source.is_none() {
         return;
     }
@@ -2872,22 +2901,22 @@ pub(crate) fn material_pixels(m: &MaterialSource) -> Option<Vec<u8>> {
 }
 
 /// A square grey PNG of `pixels`.
-fn gray_png(pixels: &[u8]) -> Vec<u8> {
+fn gray_png(pixels: &[u8]) -> Option<Vec<u8>> {
     let n = TEXTURE_SIZE as u32;
     sized_gray_png(n, n, pixels)
 }
 
-/// A grey PNG of `pixels`, `width` x `height`.
-pub(crate) fn sized_gray_png(width: u32, height: u32, pixels: &[u8]) -> Vec<u8> {
+/// A grey PNG of `pixels`, `width` x `height`; none if it cannot be written, so that what would
+/// hold it is not written either.
+pub(crate) fn sized_gray_png(width: u32, height: u32, pixels: &[u8]) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     let mut encoder = png::Encoder::new(&mut out, width, height);
     encoder.set_color(png::ColorType::Grayscale);
     encoder.set_depth(png::BitDepth::Eight);
-    if let Ok(mut writer) = encoder.write_header() {
-        let _ = writer.write_image_data(pixels);
-        let _ = writer.finish();
-    }
-    out
+    let mut writer = encoder.write_header().ok()?;
+    writer.write_image_data(pixels).ok()?;
+    writer.finish().ok()?;
+    Some(out)
 }
 
 #[cfg(test)]
