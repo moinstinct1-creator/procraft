@@ -388,7 +388,9 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
         }
         // the size handles, unseen, centred 12 in from the window's bottom corners and 15 up
         for (left in listOf(true, false)) {
-            val x = if (left) 0.dp else picture.width + margin * 2 - HandleSide
+            // both sit inside the window: it clips its own children, so a handle that reached
+            // past its edge took no touches in the part that hung outside it
+            val x = if (left) 0.dp else picture.width - HandleSide
             Box(
                 // the left handle stays on the left however the interface is laid out
                 Modifier.absoluteOffset(x = x, y = tall - BottomBarHeight * barsShown - 15.dp - HandleSide / 2).size(HandleSide)
