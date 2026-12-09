@@ -197,7 +197,13 @@ fun GalleryScreen(vm: CanvasViewModel) {
     if (vm.openStack != null && !selecting) BackHandler { vm.showStack(null) }
     // the band kept clear of the status bar and camera in the gallery's own colour
     ClearBandShows(Pc.GalleryBackground)
-    BoxWithConstraints(Modifier.fillMaxSize().background(Pc.GalleryBackground)) {
+    // (its children are placed from the window's left whichever way the interface runs, as the
+    // canvas screen's are: the panels below are put at an absoluteOffset, a distance from the
+    // left, so in Arabic they would otherwise be pushed off the right edge twice over)
+    BoxWithConstraints(
+        contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
+        modifier = Modifier.fillMaxSize().background(Pc.GalleryBackground),
+    ) {
         val (screenWidth, screenHeight) = maxWidth to maxHeight
         vm.windowPx = androidx.compose.ui.unit.IntSize(constraints.maxWidth, constraints.maxHeight)
         // out of focus while an artwork is being renamed
@@ -911,7 +917,7 @@ private fun GalleryHeader(
                 }
             } else {
                 // as wide as there is room beside the capsule, the name on one line in it
-                Box(Modifier.padding(start = 32.dp, top = 11.dp).size(fit.titleRoom.dp, titleHeight), contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.padding(start = 32.dp, end = 32.dp, top = 11.dp).size(fit.titleRoom.dp, titleHeight), contentAlignment = Alignment.CenterStart) {
                     GalleryTitle(
                         "ProCraft",
                         Pc.GalleryTitle,
@@ -995,7 +1001,7 @@ private fun SelectHeader(
 ) {
     val any = count > 0
     Box(Modifier.fillMaxWidth().height(55.dp)) {
-        Box(Modifier.padding(start = 32.dp, top = 11.dp).size(fit.titleRoom.dp, titleHeight), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.padding(start = 32.dp, end = 32.dp, top = 11.dp).size(fit.titleRoom.dp, titleHeight), contentAlignment = Alignment.CenterStart) {
             GalleryTitle(title, Pc.GalleryTitle, fit, Modifier)
         }
         Row(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
