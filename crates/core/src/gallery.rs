@@ -766,8 +766,19 @@ impl ArtworkStore {
         dir.to_string_lossy().into_owned()
     }
 
-    pub fn delete(&self, dir: String) {
-        let _ = fs::remove_dir_all(dir);
+    /// Deletes the artwork or stack in `dir` (a stack's every artwork with it): false where the
+    /// folder is still there (the storage refused, say), which the gallery tells him rather than
+    /// showing it gone when it isn't.
+    pub fn delete(&self, dir: String) -> bool {
+        match fs::remove_dir_all(Path::new(&dir)) {
+            Ok(()) => true,
+            // (already gone: nothing left to delete)
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
+            Err(e) => {
+                log::warn!("deleting {dir}: {e}");
+                false
+            }
+        }
     }
 
     /// A copy of the artwork in `dir`, under the same name, right after it; a stack's copy holds

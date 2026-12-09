@@ -618,6 +618,7 @@ internal object ArStrings {
         into["It goes back to its last reset point, or to how it came. It can't be undone."] = "ستؤوب إلى أصلها، ولا رجعة عنه."
         into["It goes from the plugin's textures."] = "سيُحذف من خامات الإضافة."
         into["It may close again if you open it now. Share the log so the problem can be found."] = "قد يُغلق مرة أخرى إذا فتحته الآن. شارك السجل حتى يُعثر على المشكلة."
+        into["It was not deleted. Try again."] = "لم يُحذف. أعد المحاولة."
         into["Its colours keep their values and look as the new profile shows them, in the time-lapse recording too."] = "تحتفظ ألوانه بقيمها وتظهر كما يعرضها ملف التعريف الجديد، وفي تسجيل التصوير المتتابع أيضًا."
         into["Its sets and brushes go with it."] = "ستُحذف معها مجموعاتها وفرشها."
         into["Its text can't be edited afterwards; you can paint on it."] = "لا يمكن تعديل نصه بعد ذلك؛ ويمكنك الرسم عليه."

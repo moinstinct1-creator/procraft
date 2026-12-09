@@ -2397,14 +2397,19 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     /** [entries] deleted, a stack with every artwork in it (Delete asks first). */
     fun deleteEntries(entries: List<io.github.artcraftandroid.procraft.gallery.GalleryEntry>) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
+            val all = withContext(Dispatchers.IO) {
+                var gone = true
                 for (e in entries) {
-                    when (e) {
+                    val one = when (e) {
                         is Artwork -> store.delete(e)
                         is io.github.artcraftandroid.procraft.gallery.Stack -> store.deleteStack(e)
                     }
+                    if (!one) gone = false
                 }
+                gone
             }
+            // (what the storage kept stays in the gallery, and he is told rather than left to think it went)
+            if (!all) message = t("It was not deleted. Try again.")
             refreshGallery()
         }
     }
@@ -3768,7 +3773,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteArtwork(a: Artwork) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { store.delete(a) }
+            // (the storage may refuse: the artwork is kept, and he is told rather than left to think it went)
+            val gone = withContext(Dispatchers.IO) { store.delete(a) }
+            if (!gone) message = t("It was not deleted. Try again.")
             refreshGallery()
         }
     }
@@ -3783,7 +3790,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     /** Stack [s] deleted, with every artwork in it. */
     fun deleteStack(s: io.github.artcraftandroid.procraft.gallery.Stack) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { store.deleteStack(s) }
+            val gone = withContext(Dispatchers.IO) { store.deleteStack(s) }
+            if (!gone) message = t("It was not deleted. Try again.")
             refreshGallery()
         }
     }
