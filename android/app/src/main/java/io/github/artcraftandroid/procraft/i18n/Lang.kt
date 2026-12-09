@@ -38,7 +38,7 @@ object Lang {
  * [english] in the language the interface speaks: the Arabic [ArStrings] has for it, or [english]
  * itself where the workbook has no line for it (a brand's name, a number, a file's).
  */
-fun t(english: String): String = if (Lang.arabic) ArStrings.strings[english] ?: english else english
+fun t(english: String): String = if (Lang.arabic) ArStrings.strings[english] ?: ArPhrases.handKept(english) ?: english else english
 
 /**
  * The tracking to draw text with, [latin] em, in the language the interface speaks: none in

@@ -612,7 +612,7 @@ private fun BlendModeList(modes: List<io.github.artcraftandroid.procraft.core.Bl
                         .padding(start = 12.dp, end = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(m.name, color = if (picked) Color.White else ModeListInk, fontSize = 17.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                    Text(t(m.name), color = if (picked) Color.White else ModeListInk, fontSize = 17.sp, maxLines = 1, modifier = Modifier.weight(1f))
                     // its 26 frame centred 31 in from the right
                     PcIcons.BlendGlyphs[m.name]?.let { Icon(it, contentDescription = null, tint = if (picked) Color.White else ModeListGlyph, modifier = Modifier.size(26.dp)) }
                 }

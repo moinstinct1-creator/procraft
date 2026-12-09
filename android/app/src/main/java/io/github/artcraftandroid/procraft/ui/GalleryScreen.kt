@@ -971,9 +971,9 @@ private fun GalleryTitle(text: String, ink: Color, fit: io.github.artcraftandroi
 @Composable
 private fun CapsuleLabel(b: io.github.artcraftandroid.procraft.core.GalleryButton, fit: io.github.artcraftandroid.procraft.core.GalleryHeaderFit, ink: Color) {
     if (b.action == GalleryAction.MORE && fit.buttons.size == 1) {
-        Icon(PcIcons.More, contentDescription = b.label, tint = ink, modifier = Modifier.size(24.dp))
+        Icon(PcIcons.More, contentDescription = t(b.label), tint = ink, modifier = Modifier.size(24.dp))
     } else {
-        Text(b.label, color = ink, fontSize = 16.sp)
+        Text(t(b.label), color = ink, fontSize = 16.sp)
     }
 }
 
@@ -2044,27 +2044,51 @@ private fun AboutApp(onRecover: () -> Unit, onShareLog: () -> Unit, onClose: () 
             t("Version %s Build %s").format(info.versionName, androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info))
         }.getOrDefault("")
     }
-    Box(Modifier.fillMaxSize().background(AboutVeil).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } }) {
-        Column(Modifier.fillMaxWidth().padding(top = 95.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        Modifier.fillMaxSize().background(AboutVeil).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } },
+    ) {
+        // the card is laid out for a window as tall as it needs (760: the button's 615 and the room
+        // under it); a shorter one, his phone on its side, takes every part of it down together so
+        // that the word and the button keep their places, and the word is fitted to its width too
+        val cardScale = (maxHeight / 760.dp).coerceIn(0.45f, 1f)
+        val mark = 300.dp * cardScale
+        val wordStyle = androidx.compose.ui.text.TextStyle(fontSize = 64.sp, fontWeight = FontWeight.Bold)
+        val wordMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val wordRoom = (maxWidth - 48.dp).coerceAtLeast(1.dp)
+        val wordWidth = with(androidx.compose.ui.platform.LocalDensity.current) {
+            wordMeasurer.measure("ProCraft", wordStyle, softWrap = false, maxLines = 1).size.width.toDp()
+        }
+        val wordScale = if (wordWidth > 0.dp) (wordRoom / wordWidth).coerceIn(0.35f, 1f) else 1f
+        Column(Modifier.fillMaxWidth().padding(top = 95.dp * cardScale), horizontalAlignment = Alignment.CenterHorizontally) {
             // the launcher icon: its field, and its picture drawn at the adaptive icon's full size
-            Box(Modifier.size(300.dp).clip(RoundedCornerShape(67.dp)).background(AboutIconField), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(mark).clip(RoundedCornerShape(67.dp)).background(AboutIconField), contentAlignment = Alignment.Center) {
                 androidx.compose.foundation.Image(
                     androidx.compose.ui.res.painterResource(io.github.artcraftandroid.procraft.R.drawable.procraft_mark),
                     contentDescription = null,
-                    modifier = Modifier.requiredSize(450.dp),
+                    modifier = Modifier.requiredSize(mark * 1.5f),
                 )
             }
-            Text("ProCraft", color = Color.White, fontSize = 64.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(top = 12.dp))
+            Text(
+                "ProCraft",
+                color = Color.White,
+                fontSize = 64.sp * wordScale * cardScale,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = wordRoom).padding(top = 12.dp),
+            )
             Text(
                 version,
                 color = AboutInk,
                 fontSize = 13.sp,
                 maxLines = 1,
-                modifier = Modifier.padding(top = 14.dp).pointerInput(Unit) { detectTapGestures(onLongPress = { onShareLog() }) },
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = wordRoom).padding(top = 14.dp).pointerInput(Unit) { detectTapGestures(onLongPress = { onShareLog() }) },
             )
         }
         Box(
-            Modifier.align(Alignment.TopCenter).padding(top = AboutButtonTop).size(220.dp, 38.dp).clip(RoundedCornerShape(8.dp))
+            Modifier.align(Alignment.TopCenter).padding(top = AboutButtonTop * cardScale).size(220.dp, 38.dp).clip(RoundedCornerShape(8.dp))
                 .background(AboutButtonFill).clickable(onClick = onRecover),
             contentAlignment = Alignment.Center,
         ) {

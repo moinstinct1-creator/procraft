@@ -100,4 +100,48 @@ internal object ArPhrases {
      */
     fun settingNotice(name: String, on: Boolean): String =
         if (Lang.arabic) "$name ${if (on) "تشغيل" else "إيقاف"}" else "$name ${if (on) "on" else "off"}"
+
+    /**
+     * The Arabic of names the core hands the screen in English: the blend modes the workbook has no
+     * line for yet. Kept here so the generated tables stay as they are generated; a wording he
+     * changes goes into the workbook and the line comes out of here.
+     */
+    private val names = mapOf(
+        "Multiply" to "ضرب",
+        "Color Burn" to "حرق اللون",
+        "Linear Burn" to "حرق خطي",
+        "Darker Color" to "لون أغمق",
+        "Color Dodge" to "تفتيح لوني",
+        "Lighter Color" to "لون أفتح",
+        "Overlay" to "تراكب",
+        "Soft Light" to "ضوء ناعم",
+        "Hard Light" to "ضوء قوي",
+        "Vivid Light" to "ضوء ساطع",
+        "Linear Light" to "ضوء خطي",
+        "Pin Light" to "ضوء نقطي",
+        "Hard Mix" to "مزج قوي",
+        "Difference" to "فرق",
+        "Exclusion" to "استبعاد",
+        "Luminosity" to "الإضاءة",
+    )
+
+    /** [english]'s Arabic from the names kept here, if one is. */
+    fun handKept(english: String): String? = names[english]
+
+    /** A layer's name as the panel shows it: the core's "Layer 3" is «طبقة 3», and his own names stay his. */
+    fun layerName(name: String): String {
+        if (!Lang.arabic) return name
+        val counted = Regex("^(Layer|Group|Frame|Page|Texture Set) ([0-9]+)$").find(name)
+        if (counted != null) {
+            val word = when (counted.groupValues[1]) {
+                "Layer" -> "طبقة"
+                "Group" -> "مجموعة"
+                "Frame" -> "إطار"
+                "Page" -> "صفحة"
+                else -> "مجموعة خامات"
+            }
+            return "$word ${counted.groupValues[2]}"
+        }
+        return t(name)
+    }
 }
