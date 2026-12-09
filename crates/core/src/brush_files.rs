@@ -454,6 +454,9 @@ pub struct BrushFileReading {
     /// What to say once an engine has had the file (a title, if it is to be asked to be read, and
     /// the text): what came in, or what went wrong.
     notice: std::sync::Mutex<Option<(Option<String>, String)>>,
+    /// Brushes of the file that came in without a picture of their own (a grain the encoder
+    /// refused): said with what came in, rather than the brush being left out for it.
+    lost_pictures: std::sync::atomic::AtomicUsize,
 }
 
 #[uniffi::export]
@@ -493,7 +496,16 @@ impl BrushFileReading {
     /// the file was too big for it and its brushes came in with the built-in reader); none if no
     /// engine read it.
     pub fn notice(&self) -> Option<String> {
-        Some(self.notice.lock().ok()?.as_ref()?.1.clone())
+        let told = self.notice.lock().ok()?.as_ref().map(|(_, text)| text.clone());
+        let texture = match self.lost_pictures.load(std::sync::atomic::Ordering::Relaxed) {
+            0 => None,
+            1 => Some("A brush came in without its texture.".to_owned()),
+            _ => Some("Some brushes came in without their texture.".to_owned()),
+        };
+        match (told, texture) {
+            (Some(told), Some(texture)) => Some(format!("{told} {texture}")),
+            (told, texture) => told.or(texture),
+        }
     }
 
     /// The title of the notice, when it says what went wrong: shown with an OK, as it is too long
@@ -529,6 +541,13 @@ impl BrushFileReading {
 
     fn engine_ends(&self) {
         self.engine_size.store(0, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Brushes of the file that came in without a picture (see [`Self::notice`]).
+    fn pictures_lost(&self, lost: usize) {
+        if lost > 0 {
+            self.lost_pictures.fetch_add(lost, std::sync::atomic::Ordering::Relaxed);
+        }
     }
 
     fn told(&self, notice: Option<(Option<String>, String)>) {
@@ -615,7 +634,11 @@ pub fn read_brushes_from(
     // another app's, or one of ours from before (its text): read whole; what a plugin's brush
     // engine makes of it is read from the file again as it is handed over, so it isn't held twice
     let bytes = std::fs::read(path).ok()?;
-    let read = read_any_brushes(&bytes, file_name)?;
+    // (a brush whose picture could not be written still comes in: the reading says so)
+    lost_pictures_starts();
+    let read = read_any_brushes(&bytes, file_name);
+    reading.pictures_lost(lost_pictures_taken());
+    let read = read?;
     drop(bytes);
     Some(match read {
         ReadBrushes::Set { name, brushes, file: Some((file_name, _)) } => {
@@ -2906,6 +2929,28 @@ fn gray_png(pixels: &[u8]) -> Option<Vec<u8>> {
     sized_gray_png(n, n, pixels)
 }
 
+thread_local! {
+    /// Pictures that could not be written while a brush file is read (a grain the encoder refused),
+    /// counted so that the import can say the brush came in without its texture.
+    static LOST_PICTURES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Forgets the pictures that could not be written up to here.
+fn lost_pictures_starts() {
+    LOST_PICTURES.with(|lost| lost.set(0));
+}
+
+/// How many pictures could not be written since [`lost_pictures_starts`].
+fn lost_pictures_taken() -> usize {
+    LOST_PICTURES.with(std::cell::Cell::take)
+}
+
+/// None, having counted a picture that could not be written.
+fn lost_picture() -> Option<Vec<u8>> {
+    LOST_PICTURES.with(|lost| lost.set(lost.get() + 1));
+    None
+}
+
 /// A grey PNG of `pixels`, `width` x `height`; none if it cannot be written, so that what would
 /// hold it is not written either.
 pub(crate) fn sized_gray_png(width: u32, height: u32, pixels: &[u8]) -> Option<Vec<u8>> {
@@ -2913,9 +2958,10 @@ pub(crate) fn sized_gray_png(width: u32, height: u32, pixels: &[u8]) -> Option<V
     let mut encoder = png::Encoder::new(&mut out, width, height);
     encoder.set_color(png::ColorType::Grayscale);
     encoder.set_depth(png::BitDepth::Eight);
-    let mut writer = encoder.write_header().ok()?;
-    writer.write_image_data(pixels).ok()?;
-    writer.finish().ok()?;
+    let Ok(mut writer) = encoder.write_header() else { return lost_picture() };
+    if writer.write_image_data(pixels).is_err() || writer.finish().is_err() {
+        return lost_picture();
+    }
     Some(out)
 }
 

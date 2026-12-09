@@ -44,6 +44,8 @@ fn table() -> &'static HashMap<&'static str, &'static str> {
         strings.insert("3D painting with a finger", "الرسم ثلاثي الأبعاد بالإصبع");
         strings.insert("3D stroke", "خط ثلاثي الأبعاد");
         strings.insert("3D view", "عرض ثلاثي الأبعاد");
+        strings.insert("A brush came in without its texture.", "جاءت فرشاة بدون حبيباتها.");
+        strings.insert("Some brushes came in without their texture.", "جاءت بعض الفرش بدون حبيباتها.");
         strings.insert("A combined brush can't take another one. Uncombine it first.", "لا يمكن ضم فرشاة مدمجة إلى أخرى. فُكّ دمجها أولًا.");
         strings.insert("A finger kept still on the canvas clears the layer", "ثبّت إصبعك على اللوحة لإزالة الطبقة");
         strings.insert("A finger kept still on the canvas opens the copy and paste menu", "ثبّت إصبعك على اللوحة لفتح قائمة النسخ واللصق");
