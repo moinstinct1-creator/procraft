@@ -28,16 +28,16 @@
 </p>
 
 <p align="center">
-  <sub>من صفحة <a href="https://github.com/bearcraft-studios/procraft/releases">الإصدارات</a>: تأخذ الأجهزة اللوحية العاملة بأندرويد ملف <code>arm64.apk</code> (وملف <code>legacy-armeabi-v7a.apk</code> للأجهزة اللوحية القديمة ذات المعالج 32 بت فقط)، أو Obtainium للتحديثات؛ وويندوز يأخذ مثبّت <code>windows-x64</code> بصيغة <code>.msi</code> أو النسخة المحمولة <code>.zip</code> (وملفات <code>windows-arm64</code> للحواسيب المحمولة العاملة بمعالجات ARM فقط، مثل Snapdragon: وأي حاسوب آخر يعرض رسالة «This app can't run on your PC»)؛ ولينكس يأخذ <code>.AppImage</code> أو <code>.deb</code> أو <code>.tar.gz</code> (وتستخدم مقاطع الفيديو وملفات PDF هناك أداتَي النظام <code>ffmpeg</code> و<code>poppler-utils</code>)؛ والآيباد يأخذ <code>ipados-unsigned.ipa</code> مع أداة تثبيت جانبي (<a href="#installing-on-an-ipad">الطريقة</a>).</sub>
+  <sub>من صفحة <a href="https://github.com/bearcraft-studios/procraft/releases">الإصدارات</a>: تأخذ الأجهزة اللوحية العاملة بأندرويد ملف <code>arm64.apk</code> (وملف <code>legacy-armeabi-v7a.apk</code> للأجهزة اللوحية القديمة ذات المعالج 32 بت فقط)، أو Obtainium للتحديثات؛ وويندوز يأخذ مثبّت <code>windows-x64</code> بصيغة <code>.msi</code> أو النسخة المحمولة <code>.zip</code> (وملفات <code>windows-arm64</code> للحواسيب المحمولة العاملة بمعالجات ARM فقط، مثل Snapdragon: وأي حاسوب آخر يعرض رسالة «This app can't run on your PC»)؛ ولينكس يأخذ <code>.AppImage</code> أو <code>.deb</code> أو <code>.tar.gz</code> (وتستخدم مقاطع الفيديو وملفات PDF هناك أداتَي النظام <code>ffmpeg</code> و<code>poppler-utils</code>)؛ والآيباد يأخذ <code>ipados-unsigned.ipa</code> مع أداة تثبيت جانبي (<a href="#التركيب-على-الآيباد">الطريقة</a>).</sub>
 </p>
 
 <p align="center">
-  <a href="#painting">الرسم</a> ·
-  <a href="#layers-and-colour">الطبقات والألوان</a> ·
-  <a href="#adjustments-and-transform">التعديلات والتحويل</a> ·
-  <a href="#actions">الإجراءات</a> ·
-  <a href="#planned-features">الميزات المخططة</a> ·
-  <a href="#building-instructions">البناء</a>
+  <a href="#الرسم">الرسم</a> ·
+  <a href="#الطبقات-والألوان">الطبقات والألوان</a> ·
+  <a href="#التعديلات-والتحويل">التعديلات والتحويل</a> ·
+  <a href="#الإجراءات">الإجراءات</a> ·
+  <a href="#الميزات-المخططة">الميزات المخططة</a> ·
+  <a href="#تعليمات-البناء">البناء</a>
 </p>
 
 <br>
@@ -57,7 +57,6 @@
 </p>
 
 <br>
-<a id="painting"></a>
 ## الرسم
 
 <table>
@@ -85,7 +84,6 @@
 
 <br>
 
-<a id="layers-and-colour"></a>
 ## الطبقات والألوان
 
 <table>
@@ -97,7 +95,6 @@
 
 <br>
 
-<a id="adjustments-and-transform"></a>
 ## التعديلات والتحويل
 
 <table>
@@ -109,7 +106,6 @@
 
 <br>
 
-<a id="actions"></a>
 ## الإجراءات
 
 <p align="center">
@@ -119,7 +115,6 @@
 </p>
 
 <br>
-<a id="planned-features"></a>
 ## الميزات المخططة
 
 المرسم (ProCraft) في نسخة بيتا، على الأجهزة اللوحية العاملة بأندرويد، وعلى سطح المكتب (ويندوز ولينكس)، وعلى الآيباد.
@@ -146,7 +141,6 @@
 <sub>✅ يعمل اليوم · 🚧 قيد العمل · ⬜ لم يبدأ · 🚫 غير مخطط له</sub>
 
 <br>
-<a id="installing-on-an-ipad"></a>
 ## التركيب على الآيباد
 
 لا تُثبَّت التطبيقات على الآيباد مباشرة من الشبكة، لذلك يُثبَّت تطبيق الآيباد (`procraft-<version>-ipados-unsigned.ipa` من صفحة [الإصدارات](https://github.com/bearcraft-studios/procraft/releases)) بأداة تثبيت جانبي توقّعه بمعرّف Apple الخاص بك:
@@ -159,7 +153,6 @@
 
 <br>
 
-<a id="building-instructions"></a>
 ## تعليمات البناء
 *أمر Gradle واحد يبني التطبيق كله: يترجم محرّك Rust بـ [cargo-ndk](https://github.com/bbqsrc/cargo-ndk) ويولّد ارتباطات Kotlin.*
 
