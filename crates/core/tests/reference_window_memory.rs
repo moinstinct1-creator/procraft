@@ -60,8 +60,8 @@ fn shown(shows: ReferenceShows) -> ReferenceWindowState {
         placed: false,
         x: 0.0,
         y: 0.0,
-        canvas_view: ReferenceView { zoom: 1.0, x: 0.0, y: 0.0 },
-        image_view: ReferenceView { zoom: 1.0, x: 0.0, y: 0.0 },
+        canvas_view: ReferenceView { zoom: 1.0, x: 0.0, y: 0.0, turn: 0.0 },
+        image_view: ReferenceView { zoom: 1.0, x: 0.0, y: 0.0, turn: 0.0 },
     }
 }
 
