@@ -4280,6 +4280,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         if (!brushesLoaded) loadBrushes(s)
         s.useColourHistory(colourHistory)
         session = s
+        // a gesture mode is this artwork's, not the next one's: a freshly opened canvas that will
+        // not draw (a finger dragging it moves it instead) reads as broken
+        companionMode = CompanionMode.NONE
         val model = s.modelInfo()
         modelOpen = model != null
         textureSets = model?.textureSets ?: emptyList()
