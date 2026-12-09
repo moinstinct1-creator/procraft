@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -71,6 +72,10 @@ private val Muted get() = if (Pc.light) Color(0xFF3B3B3B) else Color(0xFFAAAAAA)
 // the bars over the picture: as thin as their buttons allow, so the picture has the room
 private val TopBarHeight = 30.dp
 private val BottomBarHeight = 45.dp
+
+/// The bar's room kept clear at its end for the resize grip: the grip itself, its 4dp off the edge,
+/// and 4dp of air, so the mode row never runs under it however narrow the window is made.
+private val ModeRowClear = 44.dp
 private val ReferenceCorner = 24.dp
 /** The room the size handles' touches have, around the window's bottom corners. */
 private val HandleSide = 76.dp
@@ -362,8 +367,11 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
                 Modifier.align(Alignment.BottomStart).offset { IntOffset(0, bottomSlide.roundToInt()) }.fillMaxWidth().height(BottomBarHeight).clipToBounds().overPicture(bottomTop).ownTouches(),
                 contentAlignment = Alignment.Center,
             ) {
+                // the mode row keeps clear of the grip at every width: it is centred in what is left
+                // of the bar beside the grip, and narrows rather than running under it
+                Box(Modifier.fillMaxSize().padding(end = ModeRowClear), contentAlignment = Alignment.Center) {
                 Row(
-                    Modifier.width(270.dp).height(35.dp).clip(CircleShape).background(SegmentTrack).padding(2.dp),
+                    Modifier.widthIn(max = 270.dp).fillMaxWidth().height(35.dp).clip(CircleShape).background(SegmentTrack).padding(2.dp),
                     horizontalArrangement = Arrangement.spacedBy(11.dp),
                 ) {
                     // on a model the third is the model itself; no Face without face tracking
@@ -379,6 +387,7 @@ private fun ReferenceWindowContent(vm: CanvasViewModel, w: CanvasViewModel.Refer
                             Text(label, color = if (on) Color.White else TitleInk, fontSize = 15.sp, maxLines = 1)
                         }
                     }
+                }
                 }
                 // an added way to size the window: a grip in the bar, a drag out or down making it
                 // bigger and in or up smaller. The corner handles stay as they are.
