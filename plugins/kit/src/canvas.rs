@@ -48,8 +48,8 @@ impl DrawList {
 
     /// A path that is a guide: drawn on the screen, and left out of a picture or an SVG the artwork
     /// is exported to. A lattice a writer works over is a guide; the work itself is not.
-    pub fn guide(&mut self, stroke: u32, width: f32) -> &mut Self {
-        self.0.extend([1, 0, stroke, width.to_bits(), GUIDE]);
+    pub fn guide(&mut self, fill: u32, stroke: u32, width: f32) -> &mut Self {
+        self.0.extend([1, fill, stroke, width.to_bits(), GUIDE]);
         self
     }
 
