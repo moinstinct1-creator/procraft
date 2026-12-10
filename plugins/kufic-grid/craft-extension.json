@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "id": "io.github.moinstinct1.kufic-grid",
+  "name": "الكوفي",
+  "version": "0.1.0",
+  "holds": [
+    "hooks"
+  ],
+  "publisher": {
+    "name": "ProCraft"
+  },
+  "description": "الكوفي الهندسي خلية خلية: قلم عرضه بعدد الخلايا تختاره، وشبكة تختفي قبل المشاركة.",
+  "compat": {
+    "procraft": {
+      "interface": 2
+    }
+  },
+  "permissions": [],
+  "hooks": [],
+  "kinds": [
+    {
+      "key": "kufic",
+      "label": "الكوفي"
+    }
+  ],
+  "controls": [
+    {
+      "key": "cell",
+      "type": "slider",
+      "label": "حجم الخلية بالبكسل",
+      "least": 6,
+      "most": 120,
+      "step": 1,
+      "starts": 24
+    },
+    {
+      "key": "pen",
+      "type": "slider",
+      "label": "عرض القلم بالخلايا",
+      "least": 1,
+      "most": 12,
+      "step": 1,
+      "starts": 3,
+      "place": "canvas"
+    },
+    {
+      "key": "grid",
+      "type": "switch",
+      "label": "إظهار الشبكة",
+      "starts": true,
+      "place": "canvas"
+    },
+    {
+      "key": "dash",
+      "type": "switch",
+      "label": "شبكة متقطعة",
+      "starts": false
+    }
+  ]
+}

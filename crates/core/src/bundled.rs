@@ -37,8 +37,9 @@ mod tests {
     const REPACK: &str = "re-pack them: python tools/pack_plugin.py --bundle";
 
     /// The folders under `plugins/` the app doesn't come with: plugins for the other apps (the
-    /// brush engine reads files ProCraft reads itself).
-    const NOT_BUNDLED: &[&str] = &["brush-engine"];
+    /// brush engine reads files ProCraft reads itself), and ones handed out as a file to import
+    /// rather than shipped inside the app.
+    const NOT_BUNDLED: &[&str] = &["brush-engine", "kufic-grid"];
 
     fn plugins_folder() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins")
