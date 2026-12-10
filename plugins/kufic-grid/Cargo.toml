@@ -1,10 +1,10 @@
 [package]
 name = "kufic-grid"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 publish = false
 license = "MIT OR Apache-2.0"
-description = "A plugin for ProCraft: square Kufic drawn a cell at a time"
+description = "A plugin for ProCraft: square Kufic drawn a module at a time"
 
 [lib]
 crate-type = ["cdylib"]
