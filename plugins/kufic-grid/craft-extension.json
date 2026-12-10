@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "io.github.moinstinct1.kufic-grid",
   "name": "الكوفي",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "holds": [
     "hooks"
   ],
@@ -66,6 +66,14 @@
         "ذهبي",
         "تركوازي"
       ],
+      "place": "canvas",
+      "artwork": true
+    },
+    {
+      "key": "counts",
+      "type": "switch",
+      "label": "أرقام الأبعاد",
+      "starts": true,
       "place": "canvas",
       "artwork": true
     }

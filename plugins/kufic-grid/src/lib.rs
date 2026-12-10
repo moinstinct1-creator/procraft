@@ -20,7 +20,8 @@
 //! sharing, they are in neither the picture nor the SVG.
 //!
 //! The lines' colour is the `ink` setting: grey, black, white or one of five colours that stand
-//! apart from the work, kept with each artwork.
+//! apart from the work, kept with each artwork. The counts are the `counts` switch's: on until he
+//! turns them off, which hides them from the screen alone, as they never reach a file.
 
 use std::collections::BTreeMap;
 
@@ -29,7 +30,7 @@ use kit::canvas::{Artwork, Brush, DrawList, Phase, Tool};
 /// The plugin's controls, by their place in `craft-extension.json`: whether the grid shows, whether
 /// the small squares where two rectangles cross take colour, and how many small squares a big square
 /// counts.
-static CONTROLS: kit::Controls<4> = kit::Controls::new([1.0, 0.0, 3.0, 0.0]);
+static CONTROLS: kit::Controls<5> = kit::Controls::new([1.0, 0.0, 3.0, 0.0, 1.0]);
 
 kit::controls!(CONTROLS);
 
@@ -37,6 +38,7 @@ const GRID: usize = 0;
 const CROSSINGS: usize = 1;
 const WIDTH: usize = 2;
 const INK: usize = 3;
+const COUNTS: usize = 4;
 
 /// One module, a big square and the band after it, in canvas pixels at every setting: the block keeps
 /// its size on screen, so changing the setting changes how thick the band is, not how big the square
@@ -482,8 +484,9 @@ impl Artwork for KuficGrid {
             boxed(list, ink, x0, y0, x1.min(width), y1.min(height));
             drawn += 1;
         }
-        // the counts stay on top: a chip a stroke has covered says nothing
-        if grid {
+        // the counts stay on top: a chip a stroke has covered says nothing, and they are the
+        // reader's to hide when they crowd the work
+        if grid && CONTROLS.on(COUNTS) {
             self.counts(list);
         }
     }
