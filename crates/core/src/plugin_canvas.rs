@@ -54,6 +54,10 @@ pub(crate) enum Part {
 
 /// The paths `bytes` hold as a draw list, if it holds up: whole words, each path started before
 /// its parts, every number a number. None for one that doesn't.
+/// The draw list's flag for a path a plugin marks as a guide: it shows on the screen and stays out of
+/// what is exported, so a lattice a writer works over is in neither the picture nor the SVG.
+pub(crate) const GUIDE: u32 = 4;
+
 pub(crate) fn read_draw_list(bytes: &[u8]) -> Option<Vec<DrawPath>> {
     if !bytes.len().is_multiple_of(4) || bytes.len() / 4 > MOST_WORDS {
         return None;
@@ -584,6 +588,25 @@ impl PluginCanvas {
         picture.to_vec()
     }
 
+    /// What it draws now for a file: the same picture with the paths it marks as guides left out, so
+    /// a lattice drawn for the screen is in neither the PNG nor the SVG. The picture kept for the
+    /// screen is not touched.
+    pub fn export_picture(&self) -> Vec<u8> {
+        let clear = || vec![0; self.width as usize * self.height as usize * 4];
+        if self.stop().is_some() {
+            return clear();
+        }
+        let Some(list) = self.kept(self.running().canvas_draw()) else { return clear() };
+        let Some(paths) = read_draw_list(&list) else {
+            self.kept::<()>(Err(Stop::Nonsense));
+            return clear();
+        };
+        let Some(mut pixmap) = tiny_skia::Pixmap::new(self.width, self.height) else { return clear() };
+        let work: Vec<DrawPath> = paths.into_iter().filter(|path| path.flags & GUIDE == 0).collect();
+        draw_paths(&mut pixmap, &work);
+        pixmap.data().to_vec()
+    }
+
     /// What it draws now as an SVG picture, its shapes kept as they are; none once it stopped or if
     /// what it drew doesn't hold up.
     pub fn svg(&self) -> Option<String> {
@@ -591,7 +614,10 @@ impl PluginCanvas {
             return None;
         }
         let list = self.kept(self.running().canvas_draw())?;
-        Some(svg(&read_draw_list(&list)?, self.width, self.height))
+        let mut paths = read_draw_list(&list)?;
+        // a guide is for the screen: an exported picture keeps the work and nothing drawn over it
+        paths.retain(|path| path.flags & GUIDE == 0);
+        Some(svg(&paths, self.width, self.height))
     }
 
     /// Its artwork as its own data, to keep (a step undo goes back to, or the file); none once it

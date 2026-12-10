@@ -1878,8 +1878,8 @@ private fun Thumbnail(a: Artwork, version: Int, chosen: Boolean? = null, wash: B
 
 /**
  * The new-canvas list: the screen's size first, then the presets, each with its colour profile and
- * size; a preset row swiped left shows Edit and Delete. Under them, a row for each kind of artwork a
- * plugin on makes, the screen's size.
+ * size; a preset row swiped left shows Edit and Delete. Under them, a size to start a plugin's kind
+ * at (the screen's, until he picks a preset), then a row for each kind of artwork a plugin on makes.
  */
 @Composable
 private fun NewCanvasPanel(
@@ -1899,6 +1899,10 @@ private fun NewCanvasPanel(
     val (sw, sh) = root.width.coerceAtLeast(1) to root.height.coerceAtLeast(1)
     // the row swiped open, if one is
     var opened by remember { mutableStateOf<Int?>(null) }
+    // the size a plugin's kind starts at, and whether its list of sizes is open: the screen's, until
+    // he picks a preset of his own
+    var kindSize by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var sizeMenu by remember { mutableStateOf(false) }
     Popover(NewCanvasWidth, arrowX, modifier, fill = Pc.LightPanel, corner = 32.dp) {
         Box(Modifier.fillMaxWidth()) {
             Text(
@@ -1948,13 +1952,38 @@ private fun NewCanvasPanel(
                 }
             }
         }
-        // the plugins' kinds of artwork, each the screen's size
-        kinds.forEachIndexed { k, kind ->
-            val bottom = if (k == kinds.lastIndex) 30.dp else 0.dp
+        // the plugins' kinds of artwork, at the size he picked above them: the screen's until he picks
+        // another, so a board can be bigger than the screen he writes on
+        if (kinds.isNotEmpty()) {
+            val size = kindSize ?: (sw to sh)
             PresetRow(
-                kind.label, "$sw × $sh " + t("px"), CanvasPreset.P3,
-                Modifier.padding(start = 9.dp, end = 9.dp, top = 9.5.dp, bottom = bottom).height(38.dp).clip(CircleShape).background(Pc.LightRowStrong),
-            ) { onKind(kind, sw, sh) }
+                t("Size"), "${size.first} × ${size.second} " + t("px"), CanvasPreset.P3,
+                Modifier.padding(start = 9.dp, end = 9.dp, top = 9.5.dp).height(38.dp).clip(CircleShape).background(Pc.LightRowStrong),
+            ) { sizeMenu = !sizeMenu }
+            if (sizeMenu) {
+                Column(
+                    Modifier.padding(start = 9.dp, end = 9.dp, top = 4.dp).heightIn(max = 176.dp).clip(RoundedCornerShape(20.dp)).background(Pc.LightRow)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    PresetRow("$sw × $sh " + t("px"), t("Screen Size"), CanvasPreset.P3, Modifier.padding(horizontal = 9.dp).height(38.dp)) {
+                        kindSize = null
+                        sizeMenu = false
+                    }
+                    presets.forEach { p ->
+                        PresetRow(p.name, p.label, p.profile, Modifier.padding(horizontal = 9.dp).height(38.dp)) {
+                            kindSize = p.width to p.height
+                            sizeMenu = false
+                        }
+                    }
+                }
+            }
+            kinds.forEachIndexed { k, kind ->
+                val bottom = if (k == kinds.lastIndex) 30.dp else 0.dp
+                PresetRow(
+                    kind.label, "${size.first} × ${size.second} " + t("px"), CanvasPreset.P3,
+                    Modifier.padding(start = 9.dp, end = 9.dp, top = 9.5.dp, bottom = bottom).height(38.dp).clip(CircleShape).background(Pc.LightRowStrong),
+                ) { onKind(kind, size.first, size.second) }
+            }
         }
     }
 }

@@ -2721,8 +2721,17 @@ impl CanvasSession {
             let (Some(canvas), Some(gpu)) = (st.canvas.as_mut(), st.gpu.as_ref()) else {
                 return Err(file_error("reading the picture", "the canvas is not shown yet"));
             };
+            // a plugin's guides are for the screen: its layer goes into the picture without them, and
+            // comes back as it was once the picture is read
+            let plugin = st.plugin_artwork.as_ref().map(|a| (a.layer, a.canvas.export_picture(), a.canvas.picture()));
+            if let Some((layer, without_guides, _)) = plugin.as_ref() {
+                canvas.put_layer(*layer, without_guides.clone());
+            }
             canvas.render_finished(gpu, &mut st.doc);
             let rgba = canvas.read_composite(gpu).map_err(|e| file_error("reading the picture", e))?;
+            if let Some((layer, _, on_screen)) = plugin {
+                canvas.put_layer(layer, on_screen);
+            }
             (w, h, rgba, (icc, proof))
         };
         let (icc, proof) = icc;

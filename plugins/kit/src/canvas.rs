@@ -34,11 +34,22 @@ impl Phase {
 #[derive(Default)]
 pub struct DrawList(Vec<u32>);
 
+/// The draw list's flag for a path that is a guide: on the screen, and out of what is exported. The
+/// app keeps it out of a picture and an SVG; a plugin that marks nothing draws as it always did.
+pub const GUIDE: u32 = 4;
+
 impl DrawList {
     /// A path starts: filled with `fill` and stroked with `stroke` (0xRRGGBBAA, straight; alpha 0
     /// for none) `width` wide, its ends and corners round if `round`.
     pub fn path(&mut self, fill: u32, stroke: u32, width: f32, round: bool) -> &mut Self {
         self.0.extend([1, fill, stroke, width.to_bits(), u32::from(round)]);
+        self
+    }
+
+    /// A path that is a guide: drawn on the screen, and left out of a picture or an SVG the artwork
+    /// is exported to. A lattice a writer works over is a guide; the work itself is not.
+    pub fn guide(&mut self, stroke: u32, width: f32) -> &mut Self {
+        self.0.extend([1, 0, stroke, width.to_bits(), GUIDE]);
         self
     }
 
