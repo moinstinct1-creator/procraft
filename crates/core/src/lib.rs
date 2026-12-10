@@ -1022,7 +1022,9 @@ impl State {
             spacing: GRID_SPACING_PT * s,
             origin: [x + by.x, y + by.y],
             top: GRID_TOP_PT * self.interface_scale() + by.y,
-            width: GRID_WIDTH_PT * s,
+            // a plugin's artwork brings the only grid its canvas shows: the surround's lines would
+            // show through a transparent canvas and cut across the work
+            width: if self.plugin_artwork.is_some() { 0.0 } else { GRID_WIDTH_PT * s },
             color: if self.light { GRID_LINE_LIGHT } else { GRID_LINE },
             // a plugin's picture covering the window in place of the lines
             picture: self.surround_picture.as_ref().map(|p| surround::cover(self.window_size, (p.width, p.height), by)),
