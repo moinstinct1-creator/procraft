@@ -2,14 +2,14 @@
   "schema": 1,
   "id": "io.github.moinstinct1.kufic-grid",
   "name": "الكوفي",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "holds": [
     "hooks"
   ],
   "publisher": {
     "name": "ProCraft"
   },
-  "description": "الكوفي الهندسي مربّعًا مربّعًا: مربع بحجم ثابت وبين كل مربعين شريط، والمسّة تملأ المربع أو الشريط كاملًا، وشبكة تختفي قبل المشاركة.",
+  "description": "الكوفي الهندسي بثلاثة أشكال: مربع كبير ٣×٣، ومستطيل ٣×١ بين كل مربعين، ومربع صغير ١×١ حيث يتقاطع مستطيلان. المسّة تملأ الشكل كاملًا، والمربعات الصغيرة لا تتلوّن إلا إذا أردت.",
   "compat": {
     "procraft": {
       "interface": 2
@@ -25,30 +25,17 @@
   ],
   "controls": [
     {
-      "key": "square",
-      "type": "slider",
-      "label": "ضلع المربع بالخلايا",
-      "least": 1,
-      "most": 12,
-      "step": 1,
-      "starts": 3,
-      "place": "canvas"
-    },
-    {
-      "key": "band",
-      "type": "slider",
-      "label": "عرض الشريط بالخلايا",
-      "least": 1,
-      "most": 6,
-      "step": 1,
-      "starts": 1,
-      "place": "canvas"
-    },
-    {
       "key": "grid",
       "type": "switch",
       "label": "إظهار الشبكة",
       "starts": true,
+      "place": "canvas"
+    },
+    {
+      "key": "crossings",
+      "type": "switch",
+      "label": "تعبئة المربعات الصغيرة",
+      "starts": false,
       "place": "canvas"
     }
   ]
