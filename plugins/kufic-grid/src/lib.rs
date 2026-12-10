@@ -18,6 +18,9 @@
 //! and a bigger canvas is more room to write in, not bigger shapes. The grid and the counts along
 //! its edges are in the artwork's own draw list, so they go with the grid's switch: hidden before
 //! sharing, they are in neither the picture nor the SVG.
+//!
+//! The lines' colour is the `ink` setting: grey, black, white or one of five colours that stand
+//! apart from the work, kept with each artwork.
 
 use std::collections::BTreeMap;
 
@@ -26,13 +29,14 @@ use kit::canvas::{Artwork, Brush, DrawList, Phase, Tool};
 /// The plugin's controls, by their place in `craft-extension.json`: whether the grid shows, whether
 /// the small squares where two rectangles cross take colour, and how many small squares a big square
 /// counts.
-static CONTROLS: kit::Controls<3> = kit::Controls::new([1.0, 0.0, 3.0]);
+static CONTROLS: kit::Controls<4> = kit::Controls::new([1.0, 0.0, 3.0, 0.0]);
 
 kit::controls!(CONTROLS);
 
 const GRID: usize = 0;
 const CROSSINGS: usize = 1;
 const WIDTH: usize = 2;
+const INK: usize = 3;
 
 /// One module, a big square and the band after it, in canvas pixels at every setting: the block keeps
 /// its size on screen, so changing the setting changes how thick the band is, not how big the square
@@ -55,6 +59,28 @@ fn units() -> i32 {
 
 /// The grid's lines: grey, light enough to work over.
 const GRID_INK: u32 = 0x40404066;
+/// The colours the grid's lines can be, in the order the `ink` setting names them: the grey he
+/// works in now first, then a dark and a light for paper and for ink, and five that stand apart
+/// from both. Each is a little see-through, so the lines read as a guide over the work.
+const INKS: [u32; 8] = [
+    0x40404066, // grey, as it was
+    0x000000B3, // black
+    0xFFFFFFB3, // white
+    0xC62828B3, // red
+    0x1565C0B3, // blue
+    0x2E7D32B3, // green
+    0xB8860BB3, // gold
+    0x00838FB3, // teal
+];
+
+/// The grid's colour: the `ink` setting, kept whole and in range, grey until he picks another.
+fn grid_ink() -> u32 {
+    let told = CONTROLS.get(INK);
+    if !told.is_finite() {
+        return GRID_INK;
+    }
+    INKS[(told.round() as i32).clamp(0, INKS.len() as i32 - 1) as usize]
+}
 /// The grid's line as a share of a big square: a twelfth, the weight his own lattice carries. The
 /// line is what makes the rhythm read - a big square, the narrow rectangle between it and the next,
 /// another big square - so it is one weight everywhere, and thick enough to stay one unbroken run
@@ -232,9 +258,10 @@ impl KuficGrid {
         let (width, height) = (self.width as f32, self.height as f32);
         let units = units();
         let line = self.grid_width(cell).max(1.0);
+        let ink = grid_ink();
         // bars, not strokes: whole canvas pixels, so a line is one solid run at any zoom rather than
         // a stroke whose ends and joins leave it looking dashed when the canvas is shown small
-        list.guide(GRID_INK, 0, 0.0);
+        list.guide(ink, 0, 0.0);
         for edge in shape_edges(self.columns(), units) {
             let x = edge as f32 * cell;
             if x > width {
@@ -243,7 +270,7 @@ impl KuficGrid {
             let (x0, x1) = bar(x, line, width);
             list.move_to(x0, 0.0).line_to(x1, 0.0).line_to(x1, height).line_to(x0, height).close();
         }
-        list.guide(GRID_INK, 0, 0.0);
+        list.guide(ink, 0, 0.0);
         for edge in shape_edges(self.rows(), units) {
             let y = edge as f32 * cell;
             if y > height {

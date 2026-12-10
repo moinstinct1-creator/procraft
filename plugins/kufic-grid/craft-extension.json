@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "io.github.moinstinct1.kufic-grid",
   "name": "الكوفي",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "holds": [
     "hooks"
   ],
@@ -47,6 +47,27 @@
       "step": 1,
       "starts": 3,
       "place": "canvas"
+    },
+    {
+      "key": "ink",
+      "type": "slider",
+      "label": "لون حدود الشبكة",
+      "least": 0,
+      "most": 7,
+      "step": 1,
+      "starts": 0,
+      "names": [
+        "رمادي",
+        "أسود",
+        "أبيض",
+        "أحمر",
+        "أزرق",
+        "أخضر",
+        "ذهبي",
+        "تركوازي"
+      ],
+      "place": "canvas",
+      "artwork": true
     }
   ]
 }
