@@ -11,6 +11,9 @@
 //! one does nothing and a drag passes over it. `crossings` turns them into shapes that take colour
 //! too, off by default, for a version of the lattice where the crossings are part of the drawing.
 //!
+//! The lattice and the counts are drawn as guides: they show on the screen and the app leaves them
+//! out of a picture or an SVG the artwork is exported to, so a file he shares is his work alone.
+//!
 //! The module never changes: it is [`MODULE`] canvas pixels, so the block keeps its size on screen
 //! and a bigger canvas is more room to write in, not bigger shapes. The grid and the counts along
 //! its edges are in the artwork's own draw list, so they go with the grid's switch: hidden before
@@ -52,10 +55,11 @@ fn units() -> i32 {
 
 /// The grid's lines: grey, light enough to work over.
 const GRID_INK: u32 = 0x40404066;
-/// The grid's line as a share of a big square: a fifteenth, the weight his own lattice carries. The
+/// The grid's line as a share of a big square: a twelfth, the weight his own lattice carries. The
 /// line is what makes the rhythm read - a big square, the narrow rectangle between it and the next,
-/// another big square - so it is one weight everywhere.
-const GRID_SHARE: f32 = 1.0 / 15.0;
+/// another big square - so it is one weight everywhere, and thick enough to stay one unbroken run
+/// when the canvas is shown smaller than its pixels.
+const GRID_SHARE: f32 = 1.0 / 12.0;
 /// The most of a band the line may take: a little under a third. Without it the line would swallow
 /// the band at the tight settings, where the band is a ninth of the square.
 const GRID_IN_BAND: f32 = 1.0 / 3.2;
@@ -227,22 +231,26 @@ impl KuficGrid {
     fn grid(&self, list: &mut DrawList, cell: f32) {
         let (width, height) = (self.width as f32, self.height as f32);
         let units = units();
-        let line = self.grid_width(cell);
-        list.path(0, GRID_INK, line, false);
+        let line = self.grid_width(cell).max(1.0);
+        // bars, not strokes: whole canvas pixels, so a line is one solid run at any zoom rather than
+        // a stroke whose ends and joins leave it looking dashed when the canvas is shown small
+        list.guide(GRID_INK, 0, 0.0);
         for edge in shape_edges(self.columns(), units) {
             let x = edge as f32 * cell;
             if x > width {
                 break;
             }
-            list.move_to(x, 0.0).line_to(x, height);
+            let (x0, x1) = bar(x, line, width);
+            list.move_to(x0, 0.0).line_to(x1, 0.0).line_to(x1, height).line_to(x0, height).close();
         }
-        list.path(0, GRID_INK, line, false);
+        list.guide(GRID_INK, 0, 0.0);
         for edge in shape_edges(self.rows(), units) {
             let y = edge as f32 * cell;
             if y > height {
                 break;
             }
-            list.move_to(0.0, y).line_to(width, y);
+            let (y0, y1) = bar(y, line, height);
+            list.move_to(0.0, y0).line_to(width, y0).line_to(width, y1).line_to(0.0, y1).close();
         }
     }
 
@@ -312,7 +320,23 @@ fn boxed(list: &mut DrawList, ink: u32, x0: f32, y0: f32, x1: f32, y1: f32) {
 
 /// A box from (`x0`, `y0`) to (`x1`, `y1`) behind a count.
 fn chip(list: &mut DrawList, x0: f32, y0: f32, x1: f32, y1: f32) {
-    boxed(list, CHIP_INK, x0, y0, x1, y1);
+    guide_boxed(list, CHIP_INK, x0, y0, x1, y1);
+}
+
+/// The bar a line of `width` centred on `at` takes, in whole canvas pixels and at least one of them,
+/// inside `least`..`most`: the lattice is drawn in pixels the canvas really has, so it never thins to
+/// a smudge when the canvas is shown smaller than it is.
+fn bar(at: f32, width: f32, most: f32) -> (f32, f32) {
+    let half = (width / 2.0).max(0.5);
+    let start = (at - half).round().max(0.0).min(most);
+    let end = (at + half).round().max(start + 1.0).min(most);
+    (start, end)
+}
+
+/// A box from (`x0`, `y0`) to (`x1`, `y1`) filled with `ink`, marked as a guide: the counts along the
+/// edges are for the screen, and are in neither the picture nor the SVG the artwork is exported to.
+fn guide_boxed(list: &mut DrawList, ink: u32, x0: f32, y0: f32, x1: f32, y1: f32) {
+    list.guide(ink, 0, 0.0).move_to(x0, y0).line_to(x1, y0).line_to(x1, y1).line_to(x0, y1).close();
 }
 
 /// `count`'s digits, most significant first.
@@ -349,7 +373,7 @@ fn number(list: &mut DrawList, digits: &[u8], x: f32, y: f32, unit: f32) {
                 }
                 let (x0, x1) = (left + col as f32 * unit, left + (end + 1) as f32 * unit);
                 let (y0, y1) = (y + row as f32 * unit, y + (row + 1) as f32 * unit);
-                boxed(list, COUNT_INK, x0, y0, x1, y1);
+                guide_boxed(list, COUNT_INK, x0, y0, x1, y1);
                 col = end + 1;
             }
         }
