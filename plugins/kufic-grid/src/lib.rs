@@ -1,46 +1,64 @@
 //! الكوفي: square Kufic in the three shapes of its lattice.
 //!
-//! The canvas is a lattice of shapes, and the shape is the unit: a big square three units on its
-//! side, a rectangle three units long and one unit thick between two neighbours in each direction,
-//! and a small square one unit across where two rectangles cross. A touch fills the whole shape
-//! under it and a drag fills every shape the finger's path crosses, in order.
+//! The canvas is a lattice of shapes, and the shape is the unit: a big square ؏ units on its side, a
+//! rectangle ؏ units long and one unit thick between two neighbours in each direction, and a small
+//! square one unit across where two rectangles cross. ؏ is the `width` setting, the small squares a
+//! big square counts: three unless the writer says otherwise, so the lattice is 3:1 to begin with,
+//! and at one every shape is a single unit and the whole even grid takes colour. A touch fills the
+//! whole shape under it and a drag fills every shape the finger's path crosses, in order.
 //!
 //! The small squares are not coloured by default: they are the crossing of two gaps, so a touch on
 //! one does nothing and a drag passes over it. `crossings` turns them into shapes that take colour
 //! too, off by default, for a version of the lattice where the crossings are part of the drawing.
 //!
-//! The unit never changes: it is [`UNIT`] canvas pixels, so a bigger canvas is more room to write
-//! in, not bigger shapes. The grid and the counts along its edges are in the artwork's own draw
-//! list, so they go with the grid's switch: hidden before sharing, they are in neither the picture
-//! nor the SVG.
+//! The module never changes: it is [`MODULE`] canvas pixels, so the block keeps its size on screen
+//! and a bigger canvas is more room to write in, not bigger shapes. The grid and the counts along
+//! its edges are in the artwork's own draw list, so they go with the grid's switch: hidden before
+//! sharing, they are in neither the picture nor the SVG.
 
 use std::collections::BTreeMap;
 
 use kit::canvas::{Artwork, Brush, DrawList, Phase, Tool};
 
-/// The plugin's controls, by their place in `craft-extension.json`: whether the grid shows, and
-/// whether the small squares where two rectangles cross take colour.
-static CONTROLS: kit::Controls<2> = kit::Controls::new([1.0, 0.0]);
+/// The plugin's controls, by their place in `craft-extension.json`: whether the grid shows, whether
+/// the small squares where two rectangles cross take colour, and how many small squares a big square
+/// counts.
+static CONTROLS: kit::Controls<3> = kit::Controls::new([1.0, 0.0, 3.0]);
 
 kit::controls!(CONTROLS);
 
 const GRID: usize = 0;
 const CROSSINGS: usize = 1;
+const WIDTH: usize = 2;
 
-/// The unit: the small square's side on screen, canvas pixels. The big square is three of these and
-/// a rectangle is three by one, so a big square is 120 pixels and a rectangle 120 by 40.
-const UNIT: f32 = 40.0;
-/// The big square's side in units, and the rectangle's thickness.
-const SQUARE_UNITS: i32 = 3;
-const BAND_UNITS: i32 = 1;
+/// One module, a big square and the band after it, in canvas pixels at every setting: the block keeps
+/// its size on screen, so changing the setting changes how thick the band is, not how big the square
+/// is. A module is [`WIDTH`] + 1 units, so at three the unit is forty pixels and a big square a
+/// hundred and twenty, as it was before the setting existed.
+const MODULE: f32 = 160.0;
+/// The setting's range: one, where every shape is a single unit and the lattice is an even 1:1 grid,
+/// to nine, where the band is a ninth of the square.
+const LEAST_UNITS: i32 = 1;
+const MOST_UNITS: i32 = 9;
+
+/// How many small squares a big square counts: the `width` setting, kept whole and in range.
+fn units() -> i32 {
+    let told = CONTROLS.get(WIDTH);
+    if !told.is_finite() {
+        return 3;
+    }
+    (told.round() as i32).clamp(LEAST_UNITS, MOST_UNITS)
+}
 
 /// The grid's lines: grey, light enough to work over.
 const GRID_INK: u32 = 0x40404066;
-/// The grid's line width, canvas pixels: eight, a fifteenth of a big square, which is the weight his
-/// own lattice carries. The line is what makes the rhythm read - a big square, the narrow rectangle
-/// between it and the next, another big square - so it is drawn at one weight everywhere, and it
-/// takes the rectangle down to the tightness his pictures have.
-const GRID_WIDTH: f32 = 8.0;
+/// The grid's line as a share of a big square: a fifteenth, the weight his own lattice carries. The
+/// line is what makes the rhythm read - a big square, the narrow rectangle between it and the next,
+/// another big square - so it is one weight everywhere.
+const GRID_SHARE: f32 = 1.0 / 15.0;
+/// The most of a band the line may take: a little under a third. Without it the line would swallow
+/// the band at the tight settings, where the band is a ninth of the square.
+const GRID_IN_BAND: f32 = 1.0 / 3.2;
 const COUNT_INK: u32 = 0x3C3C3CE6;
 /// The chip a count sits on, so it reads over ink as well as over paper.
 const CHIP_INK: u32 = 0xFFFFFFC7;
@@ -67,38 +85,39 @@ const DIGITS: [[u8; 5]; 10] = [
     [0b111, 0b101, 0b111, 0b001, 0b111],
 ];
 
-/// The cell's side, canvas pixels: the unit itself.
+/// The cell's side, canvas pixels: a module shared out among its units.
 fn cell_pixels() -> f32 {
-    UNIT
+    MODULE / (units() + 1) as f32
 }
 
 /// Where shape `index` starts along one axis, in units, and how many units it takes. The shapes take
 /// turns: the big square, the rectangle after it, the next big square, and so on.
-fn shape_span(index: i32) -> (i32, i32) {
-    let period = SQUARE_UNITS + BAND_UNITS;
+fn shape_span(index: i32, units: i32) -> (i32, i32) {
+    let period = units + 1;
     let turn = index.div_euclid(2);
     let is_band = index.rem_euclid(2) == 1;
-    (turn * period + if is_band { SQUARE_UNITS } else { 0 }, if is_band { BAND_UNITS } else { SQUARE_UNITS })
+    (turn * period + if is_band { units } else { 0 }, if is_band { 1 } else { units })
 }
 
 /// The shape the unit `at` falls in, along one axis.
-fn shape_at(at: i32) -> i32 {
-    let period = SQUARE_UNITS + BAND_UNITS;
-    2 * at.div_euclid(period) + i32::from(at.rem_euclid(period) >= SQUARE_UNITS)
+fn shape_at(at: i32, units: i32) -> i32 {
+    let period = units + 1;
+    2 * at.div_euclid(period) + i32::from(at.rem_euclid(period) >= units)
 }
 
 /// Whether the shape at (`tx`, `ty`) is a small square: a rectangle along both axes at once.
-fn is_crossing(tx: i32, ty: i32) -> bool {
-    tx.rem_euclid(2) == 1 && ty.rem_euclid(2) == 1
+fn is_crossing(tx: i32, ty: i32, units: i32) -> bool {
+    // at one every shape is a single unit, so there is no crossing to leave open
+    units > 1 && tx.rem_euclid(2) == 1 && ty.rem_euclid(2) == 1
 }
 
 /// The units along one axis that a shape's edge falls on: where a big square meets a rectangle, and
 /// where a rectangle meets the next big square.
-fn shape_edges(along: i32) -> Vec<i32> {
+fn shape_edges(along: i32, units: i32) -> Vec<i32> {
     let mut edges = Vec::new();
     let mut index = 0;
     while index < 100_000 {
-        let (start, _) = shape_span(index);
+        let (start, _) = shape_span(index, units);
         if start > along {
             break;
         }
@@ -109,8 +128,8 @@ fn shape_edges(along: i32) -> Vec<i32> {
 }
 
 /// How many big squares the lattice has along an axis of `along` units: one to every period.
-fn squares(along: i32) -> i32 {
-    let period = SQUARE_UNITS + BAND_UNITS;
+fn squares(along: i32, units: i32) -> i32 {
+    let period = units + 1;
     if along <= 0 || period <= 0 {
         return 0;
     }
@@ -159,7 +178,8 @@ impl KuficGrid {
 
     /// The shape the unit (`col`, `row`) falls in.
     fn shape_of(&self, col: i32, row: i32) -> (i32, i32) {
-        (shape_at(col), shape_at(row))
+        let units = units();
+        (shape_at(col, units), shape_at(row, units))
     }
 
     /// Fills (or clears) the shape `at` whole. A small square takes no colour unless the crossings
@@ -169,11 +189,12 @@ impl KuficGrid {
             return;
         }
         let (tx, ty) = at;
-        if is_crossing(tx, ty) && !CONTROLS.on(CROSSINGS) {
+        let units = units();
+        if is_crossing(tx, ty, units) && !CONTROLS.on(CROSSINGS) {
             return;
         }
-        let (start, wide) = shape_span(tx);
-        let (top, high) = shape_span(ty);
+        let (start, wide) = shape_span(tx, units);
+        let (top, high) = shape_span(ty, units);
         if start >= self.columns() || top >= self.rows() || wide <= 0 || high <= 0 {
             return;
         }
@@ -189,8 +210,9 @@ impl KuficGrid {
     /// The shape `at` in canvas pixels: its left, top, right and bottom.
     fn rect(&self, at: (i32, i32)) -> (f32, f32, f32, f32) {
         let cell = self.cell();
-        let (left, wide) = shape_span(at.0);
-        let (top, high) = shape_span(at.1);
+        let units = units();
+        let (left, wide) = shape_span(at.0, units);
+        let (top, high) = shape_span(at.1, units);
         (
             left as f32 * cell,
             top as f32 * cell,
@@ -204,16 +226,18 @@ impl KuficGrid {
     /// read as two shapes rather than as one even grid.
     fn grid(&self, list: &mut DrawList, cell: f32) {
         let (width, height) = (self.width as f32, self.height as f32);
-        list.path(0, GRID_INK, GRID_WIDTH, false);
-        for edge in shape_edges(self.columns()) {
+        let units = units();
+        let line = self.grid_width(cell);
+        list.path(0, GRID_INK, line, false);
+        for edge in shape_edges(self.columns(), units) {
             let x = edge as f32 * cell;
             if x > width {
                 break;
             }
             list.move_to(x, 0.0).line_to(x, height);
         }
-        list.path(0, GRID_INK, GRID_WIDTH, false);
-        for edge in shape_edges(self.rows()) {
+        list.path(0, GRID_INK, line, false);
+        for edge in shape_edges(self.rows(), units) {
             let y = edge as f32 * cell;
             if y > height {
                 break;
@@ -222,12 +246,22 @@ impl KuficGrid {
         }
     }
 
+    /// The grid's line width, canvas pixels: a fifteenth of a big square, but never more than a
+    /// little under a third of the band it runs beside, so it stays a line at every setting.
+    fn grid_width(&self, cell: f32) -> f32 {
+        let block = cell * units() as f32;
+        (block * GRID_SHARE).min(cell * GRID_IN_BAND).max(0.5)
+    }
+
     /// How many big squares the canvas holds across and down, along its top edge and its left one,
     /// each on a chip of its own so a stroke under it does not swallow it.
-    fn counts(&self, list: &mut DrawList, cell: f32) {
-        let across = digits(squares(self.columns()));
-        let down = digits(squares(self.rows()));
-        let unit = (cell / 5.0).max(1.0);
+    fn counts(&self, list: &mut DrawList) {
+        let units = units();
+        let across = digits(squares(self.columns(), units));
+        let down = digits(squares(self.rows(), units));
+        // a digit's unit is a twentieth of a module, the same at every setting: counted off the cell
+        // they would shrink to nothing at nine, where the cell is a ninth of a square
+        let unit = (MODULE / 20.0).max(1.0);
         let wide = across.len() as f32 * 4.0 * unit - unit;
         let high = 5.0 * unit;
         let pad = (unit * 0.5).max(1.0);
@@ -399,7 +433,7 @@ impl Artwork for KuficGrid {
         }
         // the counts stay on top: a chip a stroke has covered says nothing
         if grid {
-            self.counts(list, cell);
+            self.counts(list);
         }
     }
 
