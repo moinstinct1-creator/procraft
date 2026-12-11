@@ -4364,7 +4364,7 @@ mod tests {
         assert_eq!(inv.pixels[n / 2 * n + 10], 0);
         assert!(gray_texture(b"not an image", false).is_none());
         // our own textures go out and come back the same
-        let back = gray_texture(&gray_png(&textures::grains()[3].pixels), false).unwrap();
+        let back = gray_texture(&gray_png(&textures::grains()[3].pixels).unwrap(), false).unwrap();
         assert_eq!(*back.pixels, textures::grains()[3].pixels);
     }
 
@@ -4394,7 +4394,7 @@ mod tests {
     fn a_brush_file_s_shape_keeps_as_much_of_its_image_as_is_worth_keeping() {
         let source = Source::new(vec![0; TEXTURE_SIZE * TEXTURE_SIZE]).unwrap();
         let file = |n: usize| {
-            let bytes = sized_gray_png(n as u32, n as u32, &vec![128; n * n]);
+            let bytes = sized_gray_png(n as u32, n as u32, &vec![128; n * n]).unwrap();
             shape_file_for(&Texture::Image { bytes, inverted: false }, Some(&source))
         };
         // no more than the brush's own image holds, none kept apart
@@ -4412,7 +4412,7 @@ mod tests {
     fn a_brush_file_s_grain_keeps_its_width_and_as_much_of_its_image_as_is_worth_keeping() {
         let source = Source::new(vec![0; TEXTURE_SIZE * TEXTURE_SIZE]).unwrap();
         let file = |n: usize| {
-            let bytes = sized_gray_png(n as u32, n as u32, &vec![128; n * n]);
+            let bytes = sized_gray_png(n as u32, n as u32, &vec![128; n * n]).unwrap();
             grain_file_for(&Texture::Image { bytes, inverted: false }, Some(&source)).unwrap()
         };
         // no more than the brush's own image holds, none kept apart
