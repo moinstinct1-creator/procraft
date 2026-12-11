@@ -148,9 +148,14 @@ struct ArtworkFile {
         skip_serializing_if = "Option::is_none"
     )]
     turns: Option<u8>,
-    /// The view it was left with, as versions before `turns` kept it instead: read only for the
-    /// quarter turn it gives a file without `turns`, never written.
-    #[serde(default, deserialize_with = "procraft_engine::document::or_default", skip_serializing)]
+    /// The view it was left at: the canvas point its middle sat on, its zoom and its turn. Read
+    /// for the quarter turn a file without `turns` gives, and put back when the artwork opens (see
+    /// `State::place_view`); a version before this one reads only its turn.
+    #[serde(
+        default,
+        deserialize_with = "procraft_engine::document::or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
     view: Option<LeftView>,
     /// The model painted on, if it is one (its current texture set is `document`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -203,15 +208,21 @@ pub(crate) fn changes_in(dir: &Path) -> Option<u64> {
 /// A plugin's artwork's data in its folder.
 pub(crate) const PLUGIN_DATA: &str = "plugin-data.bin";
 
-/// The view an artwork was left with, as earlier versions kept it: of it only its turn counts now
-/// (`rotation`, radians clockwise on screen), less what of that was the view turning with the
-/// device (`followed`); where on the canvas it was and its zoom are not kept.
-#[derive(Clone, Copy, Debug, Default, serde::Deserialize)]
+/// The view an artwork was left at: the canvas point at the screen's middle, its zoom, and its
+/// turn (`rotation`, radians clockwise on screen) less what of that was the view turning with the
+/// device (`followed`, which the quarter turn it is kept at is read from).
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct LeftView {
     #[serde(default)]
     rotation: f32,
     #[serde(default)]
     followed: f32,
+    /// The canvas point (canvas pixels) at the middle of the screen when it was left.
+    #[serde(default)]
+    centre: [f32; 2],
+    /// How many screen pixels a canvas pixel took; 0 for a file that kept none.
+    #[serde(default)]
+    zoom: f32,
 }
 
 impl ArtworkFile {
@@ -538,7 +549,19 @@ impl crate::State {
             document: self.doc.clone(),
             info: self.info.clone(),
             turns: Some(self.turns).filter(|&t| t != 0),
-            view: None,
+            view: self.view.and_then(|v| {
+                let middle = procraft_engine::geom::Vec2::new(
+                    self.window_size.0.max(1) as f32 / 2.0,
+                    self.window_size.1.max(1) as f32 / 2.0,
+                );
+                let centre = v.screen_to_canvas(middle)?;
+                Some(LeftView {
+                    rotation: v.rotation(),
+                    followed: self.screen_follow,
+                    centre: [centre.x, centre.y],
+                    zoom: v.zoom(),
+                })
+            }),
             model: model.as_ref().map(|m| m.saved.clone()),
             reference: Some(self.reference_window.clone()).filter(|w| !w.is_unused()),
             references: self.more_references.iter().map(|m| m.window.clone()).collect(),
@@ -1606,6 +1629,11 @@ impl CanvasSession {
             st.layer_data_unread.extend(data_unread);
             st.info = file.info;
             st.turns = turns;
+            // where it was left, for the canvas to show there again (see `State::place_view`)
+            st.kept_view = file
+                .view
+                .filter(|v| v.zoom > 0.0 && v.zoom.is_finite())
+                .map(|v| (procraft_engine::geom::Vec2::new(v.centre[0], v.centre[1]), v.zoom, v.rotation));
             st.scene = scene.map(Box::new);
             st.reference_window = file.reference.unwrap_or_default();
             st.reference_picture = reference_picture.map(Arc::new);

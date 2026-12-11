@@ -6,8 +6,45 @@ use procraft_engine::crop::{crop, resample};
 use procraft_engine::view::View;
 use procraft_gpu::{Canvas, Gpu};
 
+use procraft_engine::crop::Crop;
+use procraft_engine::geom::Vec2;
+
 use crate::layers::CANVAS_LAYERS;
 use crate::{CanvasSession, State};
+
+/// Whether `view` shows any of the canvas `size` in `window`: a canvas out of the window's reach
+/// opens onto nothing, which no kept view should do.
+pub(crate) fn shows_canvas(view: &View, size: (u32, u32), window: (u32, u32)) -> bool {
+    let m = view.to_screen();
+    let (w, h) = (size.0 as f32, size.1 as f32);
+    let corners = [Vec2::new(0.0, 0.0), Vec2::new(w, 0.0), Vec2::new(0.0, h), Vec2::new(w, h)];
+    let (mut min, mut max) = (Vec2::new(f32::MAX, f32::MAX), Vec2::new(f32::MIN, f32::MIN));
+    for c in corners {
+        let p = m.apply(c);
+        min = Vec2::new(min.x.min(p.x), min.y.min(p.y));
+        max = Vec2::new(max.x.max(p.x), max.y.max(p.y));
+    }
+    max.x > 0.0 && min.x < window.0.max(1) as f32 && max.y > 0.0 && min.y < window.1.max(1) as f32
+}
+
+/// The view `view` carried across `crop`, onto the canvas the crop makes, or (`back`) back onto the
+/// one it came from: the canvas point at the screen's middle mapped with the crop, the zoom scaled
+/// by how much the crop scaled the picture, turned as it was. None where that can't be made, or
+/// where it would leave the canvas out of the window's reach (the whole canvas is fitted then).
+fn carried_view(view: &View, crop: &Crop, back: bool, window: (u32, u32), canvas: (u32, u32)) -> Option<View> {
+    let scale = crop.to_old.scale_factor();
+    let (map, zoom, size) = if back {
+        (crop.to_old, view.zoom() / scale, canvas)
+    } else {
+        (crop.to_old.inverse()?, view.zoom() * scale, (crop.width, crop.height))
+    };
+    if !(zoom.is_finite() && zoom > 0.0) {
+        return None;
+    }
+    let middle = Vec2::new(window.0.max(1) as f32 / 2.0, window.1.max(1) as f32 / 2.0);
+    let carried = View::centred(map.apply(view.screen_to_canvas(middle)?), zoom, view.rotation(), window)?;
+    shows_canvas(&carried, size, window).then_some(carried)
+}
 
 /// How long the canvas takes to shrink into place as crop begins.
 const CROP_SHRINK_SECONDS: f32 = 0.3;
@@ -82,7 +119,7 @@ impl State {
     /// Whether redoing would put an undone crop back: only while nothing new was done since.
     pub(crate) fn crop_redo_ready(&self) -> bool {
         match (&self.crop_redo, &self.canvas) {
-            (Some((_, _, steps)), Some(c)) => !c.can_redo() && c.steps_made() == *steps,
+            (Some((_, _, steps, _)), Some(c)) => !c.can_redo() && c.steps_made() == *steps,
             _ => false,
         }
     }
@@ -185,13 +222,17 @@ impl CanvasSession {
             old_canvas.forget_redo();
             // (kept only for the next stroke, as big as a layer four times over)
             old_canvas.let_go_of_carried();
-            st.crop_undo = Some((old_canvas, old_doc));
+            st.crop_undo = Some((old_canvas, old_doc, c));
         }
         st.crop_redo = None;
         st.selection = None;
         // the version last saved kept by the next save: the crop's undo lasts only the run
         self.shared.previous_due.store(crate::previous::DUE_CROP, std::sync::atomic::Ordering::Relaxed);
-        st.view = Some(st.fitted_view());
+        // the canvas stays where it was on the screen: the same point at the screen's middle, at
+        // the zoom the new canvas's pixels need (the whole canvas fitted where that can't be)
+        let carried =
+            st.view.and_then(|v| carried_view(&v, &c, false, st.window_size, (st.doc.width(), st.doc.height())));
+        st.view = Some(carried.unwrap_or_else(|| st.fitted_view()));
         st.reconfigure = true;
         st.revision += 1;
         self.shared.frame(st);
@@ -328,26 +369,33 @@ impl CanvasSession {
         // queued work becomes steps first, so the counts are current
         st.settle();
         st.flush();
+        // the crop this swap goes across, so the view can be carried with it
+        let back;
         if undo {
             if st.canvas.as_deref().is_none_or(Canvas::can_undo) {
                 return false;
             }
-            let Some((canvas, doc)) = st.crop_undo.take() else { return false };
+            let Some((canvas, doc, crop)) = st.crop_undo.take() else { return false };
+            back = crop;
             let cropped = st.canvas.replace(canvas);
             let cropped_doc = std::mem::replace(&mut st.doc, doc);
             let steps = st.canvas.as_deref().map_or(0, Canvas::steps_made);
-            st.crop_redo = cropped.map(|c| (c, cropped_doc, steps));
+            st.crop_redo = cropped.map(|c| (c, cropped_doc, steps, back));
         } else {
             if !st.crop_redo_ready() {
                 return false;
             }
-            let Some((canvas, doc, _)) = st.crop_redo.take() else { return false };
+            let Some((canvas, doc, _, crop)) = st.crop_redo.take() else { return false };
+            back = crop;
             let before = st.canvas.replace(canvas);
             let before_doc = std::mem::replace(&mut st.doc, doc);
-            st.crop_undo = before.map(|c| (c, before_doc));
+            st.crop_undo = before.map(|c| (c, before_doc, back));
         }
         st.selection = None;
-        st.view = Some(st.fitted_view());
+        // the canvas stays where it was on the screen, across the crop undone or redone
+        let carried =
+            st.view.and_then(|v| carried_view(&v, &back, undo, st.window_size, (st.doc.width(), st.doc.height())));
+        st.view = Some(carried.unwrap_or_else(|| st.fitted_view()));
         st.reconfigure = true;
         // the files saved are the other canvas's, at its size: every layer is saved again
         let ids: Vec<_> = st.doc.pixel_layer_ids().collect();

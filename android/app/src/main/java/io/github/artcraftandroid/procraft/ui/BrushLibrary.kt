@@ -140,11 +140,20 @@ private fun pluginFilter(tint: Color?): androidx.compose.ui.graphics.ColorFilter
     tint?.let { androidx.compose.ui.graphics.ColorFilter.tint(it, androidx.compose.ui.graphics.BlendMode.Modulate) }
 
 /**
- * A sample stroke on a cell, the brush in use's if [selected]: in the colour a plugin gives in [tints] (each brush's, then
- * the brush in use's), else dark on the light interface's cells.
+ * A preview on a cell, the brush in use's if [selected]: in the colour a plugin gives in [tints] (each brush's, then
+ * the brush in use's), else in the ink the interface draws its cells in: white on the accent and on the dark
+ * interface, black on the light one.
+ *
+ * A brush that came from a file with its own preview in it draws that picture, in whatever ink its maker drew it
+ * (dark, as a brush's preview usually is), so the ink is laid over it rather than multiplied by it: multiplying a
+ * dark picture by white leaves it dark, and dark on the dark interface's cells is no preview at all.
  */
-private fun previewFilter(tints: Pair<Color?, Color?>, selected: Boolean): androidx.compose.ui.graphics.ColorFilter? =
-    pluginFilter((if (selected) tints.second else tints.first) ?: Color.Black.takeIf { Pc.light && !selected })
+private fun previewFilter(tints: Pair<Color?, Color?>, selected: Boolean): androidx.compose.ui.graphics.ColorFilter {
+    val given = if (selected) tints.second else tints.first
+    pluginFilter(given)?.let { return it }
+    val ink = if (selected || !Pc.light) Color.White else Color.Black
+    return androidx.compose.ui.graphics.ColorFilter.tint(ink, androidx.compose.ui.graphics.BlendMode.SrcIn)
+}
 
 /** A brush's name on its cell: on a dark pill where its sample stroke runs under it. */
 @Composable
@@ -259,8 +268,7 @@ private fun SearchResults(vm: CanvasViewModel, query: String, onPick: (BrushInfo
                     .clickable { onPick(b) },
             ) {
                 preview?.let {
-                    val tint = pluginFilter(if (selected) tints.second else tints.first)
-                    Image(it, contentDescription = null, contentScale = ContentScale.Crop, colorFilter = tint, modifier = Modifier.fillMaxSize())
+                    Image(it, contentDescription = null, contentScale = ContentScale.Crop, colorFilter = previewFilter(tints, selected), modifier = Modifier.fillMaxSize())
                 }
                 BrushName(b.name, selected, vm.shadedNames[key] == true, Modifier.padding(start = 14.dp, top = 11.dp, end = 10.dp))
             }
@@ -969,7 +977,7 @@ fun BrushLibrary(vm: CanvasViewModel, arrowX: Dp, modifier: Modifier = Modifier,
                 ) {
                     Box(Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)).background(Pc.RowSelected.copy(alpha = 0.9f))) {
                         vm.previews["${d.set}-${d.index}"]?.let {
-                            Image(it, contentDescription = null, contentScale = ContentScale.Crop, colorFilter = pluginFilter(tints.second), modifier = Modifier.fillMaxSize())
+                            Image(it, contentDescription = null, contentScale = ContentScale.Crop, colorFilter = previewFilter(tints, true), modifier = Modifier.fillMaxSize())
                         }
                         Text(d.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 18.dp, top = 11.dp))
                         // several going together: how many
@@ -1665,7 +1673,7 @@ private fun LibraryCard(vm: CanvasViewModel, i: Int, library: io.github.artcraft
                     val stroke = vm.cardPreviews[key]
                     LaunchedEffect(key, stroke == null) { if (stroke == null) vm.loadCardPreview(i, b.set.toInt(), b.index.toInt()) }
                     Box(Modifier.fillMaxWidth().height(CardBrushHeight)) {
-                        stroke?.let { androidx.compose.foundation.Image(it, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.FillBounds, colorFilter = pluginFilter(tints.first), modifier = Modifier.fillMaxSize()) }
+                        stroke?.let { androidx.compose.foundation.Image(it, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.FillBounds, colorFilter = previewFilter(tints, false), modifier = Modifier.fillMaxSize()) }
                         Text(b.name, color = Pc.PanelTitle, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 3.dp, top = 1.dp))
                     }
                 }

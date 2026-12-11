@@ -763,8 +763,11 @@ pub(crate) struct State {
     pub(crate) sound_hover: Option<(procraft_engine::geom::Vec2, std::time::Instant)>,
     /// Crops kept for undo: the canvas and document from before; and one undone, for redo, with
     /// the steps the canvas then put back had made (redo only while that hasn't changed).
-    crop_undo: Option<(Box<Canvas>, Document)>,
-    crop_redo: Option<(Box<Canvas>, Document, u64)>,
+    crop_undo: Option<(Box<Canvas>, Document, procraft_engine::crop::Crop)>,
+    crop_redo: Option<(Box<Canvas>, Document, u64, procraft_engine::crop::Crop)>,
+    /// The view the artwork was left at, as its file kept it: the canvas point its middle sat on,
+    /// its zoom and its turn, put back when the canvas shows (see [`State::place_view`]).
+    pub(crate) kept_view: Option<(procraft_engine::geom::Vec2, f32, f32)>,
     /// The text layer being edited, the document as the edit began, and the width changes made
     /// inside it.
     text_edit: Option<text::TextEdit>,
@@ -1264,8 +1267,18 @@ impl State {
     pub(crate) fn place_view(&mut self) {
         if self.view.is_none() {
             self.screen_follow = 0.0;
-            self.view = Some(self.fitted_view());
+            // where the artwork was left, if it says and that still shows it; else fitted
+            self.view = Some(self.kept_view_in_window().unwrap_or_else(|| self.fitted_view()));
         }
+    }
+
+    /// The view the artwork was left at, in the window as it is now: the canvas point its middle
+    /// sat on, at its zoom and turn. None where none was kept, where the window can't make it, or
+    /// where it would show nothing of the canvas (the whole canvas is fitted instead).
+    pub(crate) fn kept_view_in_window(&self) -> Option<View> {
+        let (centre, zoom, rotation) = self.kept_view?;
+        let view = View::centred(centre, zoom, rotation, self.window_size)?;
+        crate::crop::shows_canvas(&view, (self.doc.width(), self.doc.height()), self.window_size).then_some(view)
     }
 
     /// The quarter turns clockwise the gallery shows the artwork turned by, as it would be kept
@@ -3051,6 +3064,7 @@ impl CanvasSession {
             reduce_motion: false,
             recolor: None,
             crop_undo: None,
+            kept_view: None,
             selection_visibility: 0.25,
             brush_on_screen: false,
             hooks: None,
