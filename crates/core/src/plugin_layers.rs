@@ -1778,7 +1778,7 @@ impl State {
         // those of steps no canvas can undo or redo any more go, and the data they held with them
         let canvases = [
             self.canvas.as_ref(),
-            self.crop_undo.as_ref().map(|(canvas, _)| canvas),
+            self.crop_undo.as_ref().map(|(canvas, ..)| canvas),
             self.crop_redo.as_ref().map(|(canvas, ..)| canvas),
         ];
         self.layer_steps.retain(|s| canvases.iter().flatten().any(|canvas| canvas.keeps_step(s.made)));
