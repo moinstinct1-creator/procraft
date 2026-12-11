@@ -5567,6 +5567,13 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     fun resetCrop() = beginCrop()
 
+    /** A quarter turn clockwise of what is kept, kept within the rotation bar's -180 to 180 degrees. */
+    fun turnCropQuarter() {
+        var next = cropAngle + (Math.PI / 2).toFloat()
+        if (next > Math.PI.toFloat()) next -= (2.0 * Math.PI).toFloat()
+        changeCropAngle(next)
+    }
+
     /** A press on the frame at window point [at]: near a corner or a side's middle it takes that, else the whole frame. */
     fun cropPress(at: Offset) {
         session?.cropPress(at.x, at.y)
