@@ -52,7 +52,7 @@ pub(crate) enum Phase {
 impl State {
     /// What the plugin draws, put in its layer (no step of the canvas's: the plugin's data is the
     /// step).
-    fn show_plugin_picture(&mut self) {
+    pub(crate) fn show_plugin_picture(&mut self) {
         let Some(artwork) = self.plugin_artwork.as_ref() else { return };
         let picture = artwork.canvas.picture();
         // a plugin that stopped drawing it leaves the layer as it last was

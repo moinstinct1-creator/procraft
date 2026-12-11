@@ -3031,6 +3031,7 @@ pub(crate) mod tests {
                 source: None,
                 mode: GrainMode::Texturized,
                 scale,
+                scale_y: 0.0,
                 depth: 1.0,
             });
             let mut brush = Brush {

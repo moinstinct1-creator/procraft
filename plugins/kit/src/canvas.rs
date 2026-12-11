@@ -109,6 +109,15 @@ pub trait Artwork: Sized + Send {
     fn save(&self) -> Vec<u8>;
     /// The one `data` (what it saved) holds; none if it doesn't hold up.
     fn load(width: u32, height: u32, data: &[u8]) -> Option<Self>;
+    /// The canvas changed shape under what this draws: `from` and `to` are its size before and
+    /// after, and `to_old` maps a pixel of the new canvas to the one it came from, as `(a, b, c,
+    /// d, e, f)`: `x' = a·x + c·y + e`, `y' = b·x + d·y + f`. A crop moves and may scale what is
+    /// drawn, a quarter turn turns it. Whether the artwork took the change in: what it draws from
+    /// then on is of the new canvas. A plugin that can't re-anchor what it keeps says no, and the
+    /// app leaves it as it was.
+    fn reshape(&mut self, _from: (u32, u32), _to: (u32, u32), _to_old: [f32; 6]) -> bool {
+        false
+    }
 }
 
 /// The artwork open (one plugin is one module, so one at a time), its size, and what the app reads
@@ -136,6 +145,39 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl<A: Artwork> Held<A> {
+    /// The canvas changed shape under the artwork: whether it took it in (0) or not (1).
+    pub fn reshape(
+        &self,
+        from_width: i32,
+        from_height: i32,
+        to_width: i32,
+        to_height: i32,
+        a: f32,
+        b: f32,
+        c: f32,
+        d: f32,
+        e: f32,
+        f: f32,
+    ) -> i32 {
+        let (Ok(fw), Ok(fh), Ok(tw), Ok(th)) =
+            (u32::try_from(from_width), u32::try_from(from_height), u32::try_from(to_width), u32::try_from(to_height))
+        else {
+            return 1;
+        };
+        let mut held = lock(&self.artwork);
+        let Some((artwork, width, height)) = held.as_mut() else { return 1 };
+        if (*width, *height) != (fw, fh) {
+            return 1;
+        }
+        if artwork.reshape((fw, fh), (tw, th), [a, b, c, d, e, f]) {
+            *width = tw;
+            *height = th;
+            0
+        } else {
+            1
+        }
+    }
+
     pub fn new_artwork(&self, width: i32, height: i32) -> i32 {
         let (Ok(w), Ok(h)) = (u32::try_from(width), u32::try_from(height)) else { return 1 };
         *lock(&self.artwork) = Some((A::new(w, h), w, h));
@@ -247,6 +289,22 @@ macro_rules! canvas {
         #[unsafe(no_mangle)]
         pub extern "C" fn procraft_canvas_load() -> i32 {
             HELD.load()
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn procraft_canvas_reshape(
+            from_width: i32,
+            from_height: i32,
+            to_width: i32,
+            to_height: i32,
+            a: f32,
+            b: f32,
+            c: f32,
+            d: f32,
+            e: f32,
+            f: f32,
+        ) -> i32 {
+            HELD.reshape(from_width, from_height, to_width, to_height, a, b, c, d, e, f)
         }
     };
 }

@@ -5567,6 +5567,25 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     fun resetCrop() = beginCrop()
 
+    /**
+     * A quarter turn of the canvas itself: its picture, every layer with it, and its sides swapped,
+     * as one undo step. The crop frame's sides are the canvas's, so it is made again for the canvas
+     * this leaves, and sizes as it did before.
+     */
+    fun rotateCanvasQuarter() {
+        val s = session ?: return
+        // a turn the GPU couldn't make: the canvas is as it was, and says so
+        if (!s.rotateCanvas(true)) {
+            s.takeFailure()?.let { showNotice(it, warning = true) }
+            return
+        }
+        thumbnails.clear()
+        thumbnailVersions.clear()
+        refresh()
+        if (layersShown) refreshThumbnails()
+        beginCrop()
+    }
+
     /** A press on the frame at window point [at]: near a corner or a side's middle it takes that, else the whole frame. */
     fun cropPress(at: Offset) {
         session?.cropPress(at.x, at.y)
