@@ -174,6 +174,9 @@ struct ArtworkFile {
     /// The layer a plugin's artwork's picture is in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     plugin_layer: Option<u64>,
+    /// The canvas the plugin's data is of, if it has any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    plugin_size: Option<[u32; 2]>,
     /// The values of plugins' controls kept with the artwork (`artwork` in their manifests), by
     /// their keys (`<id>.<key>`), a switch 1 or 0.
     #[serde(
@@ -519,6 +522,11 @@ impl crate::State {
                 .as_ref()
                 .map(|a| a.layer.0)
                 .or_else(|| self.plugin_opened.as_ref().and_then(|o| o.layer)),
+            plugin_size: self
+                .plugin_artwork
+                .as_ref()
+                .map(|a| [a.canvas.width(), a.canvas.height()])
+                .or_else(|| self.plugin_opened.as_ref().and_then(|o| o.size).map(|(w, h)| [w, h])),
             plugin_values: self.plugin_values.clone(),
         };
         let mut layers = Vec::new();
@@ -1438,6 +1446,7 @@ impl CanvasSession {
                 kind,
                 data: fs::read(dir.join(PLUGIN_DATA)).ok(),
                 layer: file.plugin_layer,
+                size: file.plugin_size.map(|[w, h]| (w, h)).filter(|(w, h)| *w > 0 && *h > 0),
             });
         }
         Ok(session)

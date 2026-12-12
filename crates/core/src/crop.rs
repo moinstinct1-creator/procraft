@@ -322,23 +322,50 @@ impl CanvasSession {
             let from = (sw, sh);
             let to = (st.doc.width(), st.doc.height());
             let m = [c.to_old.a, c.to_old.b, c.to_old.c, c.to_old.d, c.to_old.e, c.to_old.f];
-            if let Some(artwork) = st.plugin_artwork.as_mut()
-                && artwork.canvas.reshape(from, to, m)
-                && let Some(data) = artwork.canvas.save()
-            {
-                artwork.kept = data;
-                // the steps it kept were of the canvas it no longer draws on: undo of one of them
-                // would load a drawing of the old size over this one
-                artwork.undo.clear();
-                artwork.redo.clear();
+            let mut refused = false;
+            if let Some(artwork) = st.plugin_artwork.as_mut() {
+                let took = artwork.canvas.reshape(from, to, m);
+                // what it saves now is what the file gets, whether it took the new canvas or not:
+                // cells of the canvas before written as this one's would draw a lattice that isn't
+                // there, and a save that says so is worse still
+                if let Some(data) = artwork.canvas.save() {
+                    artwork.kept = data;
+                }
+                if took {
+                    // the steps it kept were of the canvas it no longer draws on: undo of one of
+                    // them would load a drawing of the old size over this one
+                    artwork.undo.clear();
+                    artwork.redo.clear();
+                }
+                refused = !took;
+            }
+            if refused {
+                // a plugin that can't take the new canvas keeps its own, of the canvas before: it
+                // stays the artwork's, its data kept and written with it, and what it draws is left
+                // out of the layer until it can draw on this canvas (see `show_plugin_picture`)
+                log::warn!("a plugin's artwork couldn't be carried across the canvas's new size");
+            }
+            // what the ink is drawn over is the pixels the crop kept, less the ink the reshaped
+            // cells draw — and only where those two make the pixels again, so the lattice is drawn
+            // once over the drawing and not over itself
+            let shown = st.plugin_artwork.as_ref().map(|a| a.layer).and_then(|id| st.layer_pixels(id));
+            let ink = st.plugin_artwork.as_ref().map(|a| a.canvas.picture());
+            if let Some(artwork) = st.plugin_artwork.as_mut() {
+                let (base, paints) = match (shown, ink) {
+                    (Some(shown), Some(ink)) => crate::plugin_artwork::base_under(&shown, &ink),
+                    _ => (None, false),
+                };
+                artwork.base = base;
+                artwork.paints = paints;
             }
         }
         // (its picture is the one the crop carried: a re-anchored lattice draws the same pixels, so
         // nothing is put over the layer again — that would be an undo step of its own, and one undo
         // would take the whole drawing with it)
-        // a plugin's artwork opened with the plugin off keeps its data for when it is on: a crop
-        // leaves that data describing the canvas it no longer is, so it goes with the canvas it was
-        st.plugin_opened = None;
+        // a plugin's artwork opened with the plugin off keeps its data for when it is on, and a
+        // crop leaves it describing the canvas it was: the file records the size that data is of
+        // (see `ArtworkFile::plugin_size`) and opening it asks the plugin to take this canvas, so
+        // nothing here is dropped — a save that emptied it would lose the artwork's own drawing
         // the canvas stays where it was on the screen: the same point at the screen's middle, at
         // the zoom the new canvas's pixels need (the whole canvas fitted where that can't be)
         let carried =
