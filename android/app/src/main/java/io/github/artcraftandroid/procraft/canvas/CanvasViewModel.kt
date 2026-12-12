@@ -197,6 +197,10 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     // (read on the fill's thread too)
     @Volatile
     var session: CanvasSession? = null
+
+    /** A quarter turn of the canvas being made on a thread of its own: the screen shows it working
+     *  rather than standing still, and nothing else turns the canvas meanwhile. */
+    var turning by mutableStateOf(false)
         private set
 
     /** Frosted panels open over the canvas, for the engine to blur what is behind them. */
@@ -5628,17 +5632,13 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
      * this leaves, and sizes as it did before.
      */
     fun rotateCanvasQuarter() {
-        val s = session ?: return
-        // a turn the GPU couldn't make: the canvas is as it was, and says so
-        if (!s.rotateCanvas(true)) {
-            s.takeFailure()?.let { showNotice(it, warning = true) }
-            return
+        turnCanvas { s ->
+            thumbnails.clear()
+            thumbnailVersions.clear()
+            refresh()
+            if (layersShown) refreshThumbnails()
+            beginCrop()
         }
-        thumbnails.clear()
-        thumbnailVersions.clear()
-        refresh()
-        if (layersShown) refreshThumbnails()
-        beginCrop()
     }
 
     /** A press on the frame at window point [at]: near a corner or a side's middle it takes that, else the whole frame. */
@@ -5704,17 +5704,35 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     /** A quarter turn of the canvas from a lattice's own row, without the crop screen: its picture
      *  and every layer with it, as one undo step, and the lattice carried across with them. */
     fun rotateCanvasFromPanel() {
-        val s = session ?: return
-        // a turn the GPU couldn't make: the canvas is as it was, and says so
-        if (!s.rotateCanvas(true)) {
-            s.takeFailure()?.let { showNotice(it, warning = true) }
-            return
+        turnCanvas { _ ->
+            thumbnails.clear()
+            thumbnailVersions.clear()
+            refresh()
+            if (layersShown) refreshThumbnails()
+            syncPluginLattice()
         }
-        thumbnails.clear()
-        thumbnailVersions.clear()
-        refresh()
-        if (layersShown) refreshThumbnails()
-        syncPluginLattice()
+    }
+
+    /**
+     * A quarter turn of the canvas made off the interface's thread: a turn makes a new canvas and
+     * carries every layer's pixels across it, which takes as long as the canvas is big, and the
+     * screen waits on none of it — it shows [turning] meanwhile, and the canvas is drawn once when
+     * the turn lands (in the core, as the new canvas is put in place). A turn the GPU couldn't make
+     * leaves the canvas as it was and says so.
+     */
+    private fun turnCanvas(then: (CanvasSession) -> Unit) {
+        val s = session ?: return
+        if (turning) return
+        turning = true
+        viewModelScope.launch {
+            val made = withContext(Dispatchers.Default) { s.rotateCanvas(true) }
+            turning = false
+            if (!made) {
+                s.takeFailure()?.let { showNotice(it, warning = true) }
+                return@launch
+            }
+            then(s)
+        }
     }
 
     /** The counts the canvas holds now: a canvas an edge was dragged on shows the cells it holds,

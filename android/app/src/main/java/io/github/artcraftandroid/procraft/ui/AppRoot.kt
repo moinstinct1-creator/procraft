@@ -352,6 +352,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                 CanvasPluginLauncher(vm, Modifier.align(Alignment.BottomEnd).padding(12.dp))
             }
             NoticeBand(vm)
+            TurningBand(vm)
             DropBandUi(vm)
             // a full-screen page covers the timeline, as it covers the canvas; the panels open over it
             val pageOver = vm.canvasInfoOpen || vm.gestureControlsOpen || vm.cropRect != null || vm.timeLapseReplaying ||
@@ -830,6 +831,45 @@ private fun NoticeBand(vm: CanvasViewModel) {
             contentAlignment = Alignment.Center,
         ) {
             Text(text, color = NoticeInk, fontSize = 13.sp, maxLines = 1)
+        }
+    }
+}
+
+/**
+ * A quarter turn of the canvas being made: a band across the screen under the top bar, as a notice
+ * is, with a turning mark and the word for what it is doing. The canvas is drawn again when the turn
+ * lands, so the band goes when it does.
+ */
+@Composable
+private fun TurningBand(vm: CanvasViewModel) {
+    if (!vm.turning) return
+    val turn = androidx.compose.animation.core.rememberInfiniteTransition(label = "turning")
+    val angle by turn.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing),
+        ),
+        label = "turn",
+    )
+    Box(Modifier.offset(y = Pc.barShown).fillMaxWidth().height(24.dp).clipToBounds()) {
+        Box(
+            Modifier.fillMaxSize().then(rememberFrost(0.dp)).background(NoticeFill),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.Canvas(Modifier.size(12.dp).graphicsLayer { rotationZ = angle }) {
+                    drawArc(
+                        color = NoticeInk,
+                        startAngle = 0f,
+                        sweepAngle = 270f,
+                        useCenter = false,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f),
+                    )
+                }
+                androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+                Text(t("Turning the canvas…"), color = NoticeInk, fontSize = 13.sp, maxLines = 1)
+            }
         }
     }
 }

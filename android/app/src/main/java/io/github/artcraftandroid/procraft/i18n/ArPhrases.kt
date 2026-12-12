@@ -127,6 +127,7 @@ internal object ArPhrases {
             "ما تحذفه من المعرض يبقى هنا حتى تُفرّغه.",
         "It was not put back. Try again." to "لم يُرجَع. أعد المحاولة.",
         "You can get it back from the trash." to "يمكن إرجاعه من «المحذوفات».",
+        "Turning the canvas…" to "جارٍ تدوير اللوحة…",
         "Multiply" to "ضرب",
         "Color Burn" to "حرق اللون",
         "Linear Burn" to "حرق خطي",

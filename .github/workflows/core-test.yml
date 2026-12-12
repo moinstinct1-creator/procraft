@@ -42,3 +42,7 @@ jobs:
       - name: Run the gallery tests for the bin (delete, restore, empty)
         if: always()
         run: cargo test -p procraft-core --lib gallery::tests -- --test-threads=1 --nocapture
+
+      - name: Run the crop tests (a quarter turn and a crop)
+        if: always()
+        run: cargo test -p procraft-core --lib crop::tests -- --test-threads=1 --nocapture

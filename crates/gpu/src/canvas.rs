@@ -6945,6 +6945,14 @@ impl Canvas {
         open
     }
 
+    /// Gives every layer the document holds its texture, without drawing a frame: what a crop or a
+    /// quarter turn reads the layers' pixels from. A turn that comes when the screen is up to date
+    /// needs this and not a frame — the picture on the screen is not what it reads, and drawing it
+    /// would be a frame nobody sees.
+    pub fn sync_layers_for_read(&mut self, gpu: &Gpu, doc: &Document) {
+        self.sync_layers(gpu, doc);
+    }
+
     /// Creates textures for layers that have none yet: the document's and those queued work
     /// refers to (a layer can be added, painted and merged away before a frame is drawn).
     fn sync_layers(&mut self, gpu: &Gpu, doc: &Document) {

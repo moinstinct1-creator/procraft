@@ -275,7 +275,14 @@ impl CanvasSession {
         // the canvas as it is, drawn up to date first and outside what is checked below: a fault
         // in drawing it (one a weak GPU's limits make, logged and lived with as ever) isn't the
         // crop's to fail on
-        old.render(gpu, &mut st.doc, None);
+        // a frame is drawn here only when the screen is behind: the turn reads the layers' pixels,
+        // not the picture on the screen, so a canvas already up to date has its layers synced and
+        // no frame drawn — the one frame this makes is the one the new canvas is shown in
+        if old.busy() || st.needs_frame {
+            old.render(gpu, &mut st.doc, None);
+        } else {
+            old.sync_layers_for_read(gpu, &st.doc);
+        }
         #[cfg(test)]
         tests::fault_drawing(gpu);
         // the old canvas stays for undo, so this is all more: refused while there is still room,
@@ -944,6 +951,30 @@ mod tests {
         assert_eq!(s.shared.lock().doc.guide, before);
         s.redo();
         assert_eq!(s.shared.lock().doc.guide, after);
+    }
+
+    /// A quarter turn of a canvas up to date draws one frame — the one the new canvas shows in —
+    /// and makes no second pass over the old canvas. Printed, so the numbers are in the log.
+    #[test]
+    fn a_quarter_turn_draws_the_one_frame_the_new_canvas_shows_in() {
+        let Some(s) = painted(400) else { return };
+        // the canvas as the screen has it: a frame drawn and nothing left wanting one
+        {
+            let mut st = s.shared.lock();
+            st.needs_frame = false;
+        }
+        let before = s.activity();
+        let started = std::time::Instant::now();
+        assert!(s.rotate_canvas(true));
+        let took = started.elapsed();
+        let done = s.activity().since(&before);
+        println!("a quarter turn of 400 square: {} frames, {} ms", done.frames, took.as_millis());
+        let (width, height) = {
+            let st = s.shared.lock();
+            (st.doc.width(), st.doc.height())
+        };
+        assert_eq!((width, height), (400, 400), "a square stays a square");
+        assert!(done.frames <= 1, "{} frames for one turn", done.frames);
     }
 
     #[test]
