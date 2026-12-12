@@ -11,7 +11,10 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Whether the interface speaks Arabic, as the settings last said.
-static ARABIC: AtomicBool = AtomicBool::new(true);
+///
+/// A test build starts in English: the tests say what the code says, and a test that wants the
+/// Arabic sets it. The app itself starts in Arabic, which is what he asked the app for.
+static ARABIC: AtomicBool = AtomicBool::new(!cfg!(test));
 
 /// Whether the interface speaks Arabic.
 pub fn arabic() -> bool {
