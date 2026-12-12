@@ -3073,6 +3073,7 @@ pub(crate) mod tests {
         let kind = plugins.kinds().into_iter().find(|k| k.key == kind).expect("listed").key;
         let canvas = plugins.open_canvas(kind.clone(), 200, 200, None).unwrap();
         assert!(s.attach_plugin_canvas(kind.clone(), canvas));
+        let art_layer = s.shared.lock().plugin_artwork.as_ref().map(|a| a.layer).expect("attached");
         shown(&s, (200, 200));
         s.set_color(0.0, 0.0, 1.0);
         s.set_brush_size(0.5);
@@ -3105,7 +3106,16 @@ pub(crate) mod tests {
         assert_eq!(back.len(), drawn.len(), "the layer of their own is not the size it was saved");
         let apart = back.iter().zip(&drawn).filter(|(was, now)| was != now).count();
         assert_eq!(apart, 0, "{apart} bytes of what was drawn freely are not what was saved");
-        assert!(!opened.free_drawing(), "it opened drawing freely");
+        // it opens on the layer that was drawn on last, which is the writer's own: and back on the
+        // lattice is a choice away, the lattice being what it was
+        assert!(opened.free_drawing(), "it did not open on the layer that was drawn on last");
+        assert!(opened.set_free_drawing(false), "the lattice was not there to draw on");
+        assert!(!opened.free_drawing());
+        assert_eq!(
+            opened.shared.lock().plugin_artwork.as_ref().map(|a| a.layer),
+            Some(art_layer),
+            "the lattice is not on the layer it was saved on"
+        );
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::remove_dir_all(&folder);
     }
@@ -3133,8 +3143,12 @@ pub(crate) mod tests {
         assert!(s.set_free_drawing(true));
         let fresh = s.shared.lock().doc.current();
         assert_ne!(fresh, mine, "it took a layer of the writer's own for its own");
-        // and one of the name it makes is used, not made again
-        assert!(s.rename_layer(fresh.0, crate::plugin_artwork::DRAWING_LAYER.to_owned()));
+        // and the layer it makes carries the name it looks for, so it is used and not made again
+        assert_eq!(
+            s.layers().iter().find(|l| l.id == fresh.0).map(|l| l.name.clone()),
+            Some(crate::plugin_artwork::DRAWING_LAYER.to_owned()),
+            "the layer it made is not named for it"
+        );
         assert!(s.set_free_drawing(false));
         assert!(s.set_free_drawing(true));
         assert_eq!(s.shared.lock().doc.current(), fresh, "it made another layer of the same name");
@@ -3375,7 +3389,8 @@ pub(crate) mod tests {
         assert_eq!(s.layers().len(), before + 1);
         s.undo();
         assert_eq!(s.layers().len(), before, "the layer added undone");
-        // a layer added keeps the plugin's picture where it was, through a save
+        // a layer added is the one drawn on, and the artwork keeps its picture where it was: the
+        // artwork takes a stroke only on its own layer, which the writer picks to draw on the lattice
         let added = s.add_layer();
         s.set_color(0.0, 0.0, 1.0);
         s.set_brush_size(0.5);
@@ -3386,8 +3401,14 @@ pub(crate) mod tests {
             let mut st = s.shared.lock();
             st.layer_pixels(procraft_engine::document::LayerId(layer)).unwrap()[(100 * 200 + 100) * 4 + 3]
         };
-        assert_eq!(alpha_on(&s, art_layer), 255, "drawn on the plugin's layer");
-        assert_eq!(alpha_on(&s, added), 0, "not on the layer added");
+        assert_eq!(alpha_on(&s, added), 255, "drawn on the layer added, the one drawn on");
+        assert_eq!(alpha_on(&s, art_layer), 0, "not on the plugin's layer, which is not the one drawn on");
+        // and chosen again, the artwork takes the stroke as it did
+        assert!(s.select_layer(art_layer));
+        s.stroke_begin(PointerKind::Stylus, vec![sample(40.0, 100.0, 0.0)]);
+        s.stroke_add((1..30).map(|i| sample(40.0 + i as f32 * 4.0, 100.0, f64::from(i) * 8.0)).collect());
+        s.stroke_end(vec![sample(160.0, 100.0, 248.0)]);
+        assert_eq!(alpha_on(&s, art_layer), 255, "the artwork took no stroke on its own layer");
         let folder = store("plugin-artwork-honest-saved");
         s.save(folder.clone()).unwrap();
         let opened = CanvasSession::open(folder.clone()).unwrap();
