@@ -1,0 +1,40 @@
+# Runs the core crate's unit tests on a machine with enough memory to compile them. The source is
+# not touched; this workflow file is the only addition on this throwaway branch.
+name: Core test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['core-test']
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUST_VERSION: "1.99.0"
+
+jobs:
+  core-test:
+    name: Core test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: core-test
+
+      - name: Install a software Vulkan driver (lavapipe)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 vulkan-tools
+          vulkaninfo --summary | head -40 || true
+
+      - name: Run the hooks tests
+        run: cargo test -p procraft-core --lib hooks::tests -- --test-threads=1 --nocapture
