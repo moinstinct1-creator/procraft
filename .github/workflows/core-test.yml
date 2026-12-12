@@ -38,3 +38,6 @@ jobs:
 
       - name: Run the hooks tests
         run: cargo test -p procraft-core --lib hooks::tests -- --test-threads=1 --nocapture
+
+      - name: Run the gallery tests (the bin: delete, restore, empty)
+        run: cargo test -p procraft-core --lib gallery::tests -- --test-threads=1 --nocapture
