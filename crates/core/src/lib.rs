@@ -638,6 +638,9 @@ pub(crate) struct State {
     pub(crate) hooks: Option<Arc<hooks::Hooks>>,
     /// A plugin's own artwork shown here, if this session shows one: its strokes go to it.
     pub(crate) plugin_artwork: Option<plugin_artwork::PluginArtwork>,
+    /// The squares a lattice's canvas was last made to hold, across and down: a setting that asks
+    /// for others makes the canvas again, and one that asks for these leaves it as it is.
+    pub(crate) plugin_counts: Option<(u32, u32)>,
     /// Opened from a folder holding a plugin's artwork: its kind and its data, until the app opens
     /// it with its plugin.
     pub(crate) plugin_opened: Option<plugin_artwork::PluginOpened>,
@@ -2268,6 +2271,7 @@ impl CanvasSession {
             hooks: None,
             picker_program: None,
             plugin_artwork: None,
+            plugin_counts: None,
             plugin_opened: None,
             sound_heard: None,
             sound_hover: None,

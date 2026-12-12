@@ -890,12 +890,17 @@ private fun PluginCanvasRows(vm: CanvasViewModel) {
     val actions = remember(list) { vm.plugins.actionsIn(io.github.artcraftandroid.procraft.core.PluginPlace.CANVAS) }
     // Edit Layout, while a plugin lets the bars move
     val edits = vm.layoutLook.edit
-    if (controls.isEmpty() && actions.isEmpty() && !edits) return
+    if (controls.isEmpty() && actions.isEmpty() && !edits && vm.pluginLattice == null) return
     Spacer(Modifier.height(20.dp))
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pc.ActionsGroup)) {
         controls.forEachIndexed { i, control ->
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Pc.ActionsSeparator))
             PluginControlRow(control, vm)
+        }
+        // a lattice's own row, beside the counts it sizes itself by: the canvas turned a quarter turn
+        if (vm.pluginLattice != null) {
+            if (controls.isNotEmpty()) Box(Modifier.fillMaxWidth().height(1.dp).background(Pc.ActionsSeparator))
+            ActionRowView(Act(t("Rotate a quarter turn")) { vm.rotateCanvasFromPanel() })
         }
         actions.forEachIndexed { i, action ->
             if (i > 0 || controls.isNotEmpty()) Box(Modifier.fillMaxWidth().height(1.dp).background(Pc.ActionsSeparator))

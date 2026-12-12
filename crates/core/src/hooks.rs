@@ -6,6 +6,8 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use procraft_engine::geom::Affine;
+
 use crate::plugin_file;
 use crate::plugin_run::{Hook, Running, Stop};
 use crate::plugins::Plugins;
@@ -1229,6 +1231,47 @@ impl Hooks {
 }
 
 impl CanvasSession {
+    /// The counts a lattice's setting asks for, put into the canvas where they changed: a canvas
+    /// that doesn't hold them at the lattice's own squares is made to, about its middle and on
+    /// whole squares, so the setting adds or takes away squares and never the size of one. Nothing
+    /// where they are the counts it was last made to hold, so a canvas the app has already sized
+    /// (as it opened, or as an edge was dragged) is left alone.
+    pub(crate) fn lattice_follows_counts(&self) {
+        let (counts, module, canvas, last) = {
+            let mut st = self.shared.lock();
+            // the crop screen has the canvas in hand: it sizes it as it is done
+            if st.crop_edit.editing() {
+                return;
+            }
+            let Some((across, down, module)) = st.plugin_artwork.as_mut().and_then(|a| a.canvas.lattice()) else {
+                st.plugin_counts = None;
+                return;
+            };
+            let (counts, last) = ((across, down), st.plugin_counts);
+            st.plugin_counts = Some(counts);
+            (counts, module, (st.doc.width(), st.doc.height()), last)
+        };
+        // the counts it opened with are the canvas's own: nothing to make
+        if last.is_none() || last == Some(counts) || !(module > 0.0) {
+            return;
+        }
+        let (width, height) = (
+            ((counts.0 as f32) * module).round().max(1.0) as u32,
+            ((counts.1 as f32) * module).round().max(1.0) as u32,
+        );
+        if (width, height) == canvas || width == 0 || height == 0 {
+            return;
+        }
+        // the canvas grows and shrinks from its top left corner: a square added is one square at
+        // the right (or at the bottom), never half of one at each side of the middle, and the
+        // lattice stays on the pixels it was drawn on
+        let to_old = Affine::IDENTITY;
+        if !self.resize_canvas_to(width, height, to_old) {
+            // the canvas is as it was, and the counts with it: the next change tries again
+            self.shared.lock().plugin_counts = None;
+        }
+    }
+
     /// The values of plugins' controls this artwork keeps, by their keys.
     pub(crate) fn plugin_values(&self) -> std::collections::BTreeMap<String, f32> {
         self.shared.lock().plugin_values.clone()
@@ -1249,6 +1292,8 @@ impl CanvasSession {
 impl CanvasSession {
     /// Strokes go through the plugins on in `plugins`, as they come and go, from here on.
     pub fn use_plugins(&self, plugins: Arc<Plugins>) {
+        // a lattice's counts changed: the canvas holds them, at the squares it already has
+        self.lattice_follows_counts();
         // the controls kept with this artwork, as it keeps them, the first time it comes
         if let Some(me) = self.me.upgrade() {
             plugins.take_up_artwork(&me);
@@ -1394,7 +1439,7 @@ pub(crate) mod tests {
     use crate::plugin_file::tests::{coded, pack};
     use crate::plugin_run::tests::{ACTS, FILL_AT, OFFSET, TAKES_MOST, fill_module, position_module};
     use crate::plugin_run::{MODULE, Running};
-    use crate::{PenSample, PointerKind};
+    use crate::{PenSample, PointerKind, ToolKind};
 
     const ID: &str = "org.example.offset";
     /// Turns a row to its brightness, as the app used to.
@@ -2721,6 +2766,20 @@ pub(crate) mod tests {
         (dir, plugins, format!("{ID}.marks"))
     }
 
+    /// [`marking`]'s, its artworks taking the canvas's new size (`procraft_canvas_reshape`): the
+    /// plugin a crop carries, so the artwork stays the plugin's and takes strokes after it.
+    fn marking_that_takes_a_new_canvas(name: &str) -> (String, Arc<Plugins>, String) {
+        let dir = store(name);
+        let plugins = Plugins::with_store(dir.clone());
+        let file = crate::plugin_file::tests::marks_that_take_a_new_canvas_file(
+            ID,
+            json!([{ "key": "marks", "label": "Marks" }]),
+        );
+        assert_eq!(plugins.install(file), None);
+        assert!(plugins.set_on(ID.to_owned(), true));
+        (dir, plugins, format!("{ID}.marks"))
+    }
+
     #[test]
     fn a_plugin_s_artwork_draws_strokes_in_the_brush_colour_over_what_it_drew_and_undoes_them() {
         let Some(s) = session() else { return };
@@ -2759,6 +2818,212 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// The app's own way of changing the canvas's size — Crop, a size typed, the check — then a
+    /// touch on the grid, a save and an open: how much ink the plugin's layer holds before the
+    /// resize, before the save, and after the open.
+    fn resized_by_the_app(
+        name: &str,
+        size: (Option<u32>, Option<u32>),
+        resample: bool,
+    ) -> Option<(usize, usize, usize, bool)> {
+        let s = session()?;
+        let (dir, plugins, kind) = marking_that_takes_a_new_canvas(&format!("{name}-plugin"));
+        let kind = plugins.kinds().into_iter().find(|k| k.key == kind).expect("listed").key;
+        let canvas = plugins.open_canvas(kind.clone(), 200, 200, None).unwrap();
+        assert!(s.attach_plugin_canvas(kind.clone(), canvas));
+        let art_layer = s.shared.lock().plugin_artwork.as_ref().map(|a| a.layer.0).expect("attached");
+        let ink_on = |s: &CanvasSession| {
+            let mut st = s.shared.lock();
+            st.layer_pixels(procraft_engine::document::LayerId(art_layer))
+                .map(|p| p.chunks_exact(4).filter(|q| q[3] > 0).count())
+                .unwrap_or(0)
+        };
+        let stroke = |s: &CanvasSession, x: f32, y: f32| {
+            s.stroke_begin(PointerKind::Stylus, vec![sample(x, y, 0.0)]);
+            s.stroke_add((1..30).map(|i| sample(x + i as f32 * 3.0, y, f64::from(i) * 8.0)).collect());
+            s.stroke_end(vec![sample(x + 90.0, y, 248.0)]);
+        };
+        s.set_color(0.0, 0.0, 1.0);
+        s.set_brush_size(0.5);
+        stroke(&s, 30.0, 40.0);
+        let before = ink_on(&s);
+        // as the crop screen does it
+        s.crop_begin();
+        s.crop_set_size(size.0, size.1);
+        if resample {
+            s.crop_set_resample(true);
+        }
+        assert!(s.crop_end(true), "the size changed");
+        // and a touch on the grid where the canvas is now
+        stroke(&s, 20.0, 70.0);
+        let on_canvas = ink_on(&s);
+        let folder = store(&format!("{name}-saved"));
+        s.save(folder.clone()).unwrap();
+        let opened = CanvasSession::open(folder.clone()).unwrap();
+        assert!(opened.open_plugin_artwork(Arc::clone(&plugins)), "the plugin opens it again");
+        let info = opened.info();
+        let (w, h) = (info.width, info.height);
+        let gpu = Gpu::headless().expect("a device");
+        let (after, only_the_picture) = {
+            let mut st = opened.shared.lock();
+            st.window_size = (w, h);
+            st.view = Some(View::fit((w, h), (w, h)));
+            st.gpu = Some(gpu);
+            st.ensure_canvas();
+            let layer = st.layer_pixels(procraft_engine::document::LayerId(art_layer)).unwrap_or_default();
+            let ink = st.plugin_artwork.as_ref().map(|a| a.canvas.picture()).unwrap_or_default();
+            let drawn = layer.chunks_exact(4).filter(|q| q[3] > 0).count();
+            (drawn, layer == ink)
+        };
+        let _ = std::fs::remove_dir_all(&dir);
+        Some((before, on_canvas, after, only_the_picture))
+    }
+
+    /// What came back after the open is what the layer held before the save: the plugin's own
+    /// picture, once — neither missing, nor drawn again over itself.
+    fn assert_grid_came_back(name: &str, before: usize, on_canvas: usize, after: usize, exact: bool) {
+        assert!(before > 100, "{name}: drawn before the resize: {before}");
+        assert!(on_canvas > 100, "{name}: drawn on the canvas as it is now: {on_canvas}");
+        assert!(after > 100, "{name}: its layer came back with {after} pixels of ink");
+        assert!(
+            exact,
+            "{name}: the layer that came back is not the plugin's picture alone: {after} of the {on_canvas} the layer held before the save"
+        );
+    }
+
+    #[test]
+    fn a_size_typed_in_the_crop_screen_keeps_the_grid_and_what_is_drawn_after_it() {
+        let Some((before, on_canvas, after, exact)) = resized_by_the_app("uipath-size", (Some(150), None), false)
+        else {
+            return;
+        };
+        assert_grid_came_back("a size typed", before, on_canvas, after, exact);
+    }
+
+    #[test]
+    fn a_size_typed_with_resampling_keeps_the_grid_and_what_is_drawn_after_it() {
+        let Some((before, on_canvas, after, exact)) = resized_by_the_app("uipath-resample", (Some(150), None), true)
+        else {
+            return;
+        };
+        assert_grid_came_back("a size typed with resampling", before, on_canvas, after, exact);
+    }
+
+    #[test]
+    fn a_rectangle_inside_the_canvas_keeps_the_grid_and_what_is_drawn_after_it() {
+        let Some((before, on_canvas, after, exact)) = resized_by_the_app("uipath-rect", (Some(120), Some(100)), false)
+        else {
+            return;
+        };
+        assert_grid_came_back("a rectangle inside the canvas", before, on_canvas, after, exact);
+    }
+
+    /// [`marking_that_takes_a_new_canvas`]'s, and a lattice of forty-pixel squares whose counts its
+    /// controls give: what a canvas resized to hold more squares is told.
+    fn marking_with_a_lattice(name: &str) -> (String, Arc<Plugins>, String) {
+        let dir = store(name);
+        let plugins = Plugins::with_store(dir.clone());
+        let file = crate::plugin_file::tests::lattice_file(ID, json!([{ "key": "marks", "label": "Marks" }]));
+        assert_eq!(plugins.install(file), None);
+        assert!(plugins.set_on(ID.to_owned(), true));
+        (dir, plugins, format!("{ID}.marks"))
+    }
+
+    #[test]
+    fn a_square_added_is_one_square_at_the_side_he_pulled() {
+        let Some(s) = session() else { return };
+        let (dir, plugins, kind) = marking_with_a_lattice("lattice-counts");
+        let kind = plugins.kinds().into_iter().find(|k| k.key == kind).expect("listed").key;
+        // eight squares of forty pixels: a canvas 320 square
+        assert!(s.crop_canvas(0.0, 0.0, 200.0, 200.0, 0.0, true, 320, 320), "320 square");
+        let canvas = plugins.open_canvas(kind.clone(), 320, 320, None).unwrap();
+        assert!(s.attach_plugin_canvas(kind.clone(), canvas));
+        let art_layer = s.shared.lock().plugin_artwork.as_ref().map(|a| a.layer.0).expect("attached");
+        // the canvas on the screen as it is, a window pixel for a canvas pixel
+        {
+            let mut st = s.shared.lock();
+            st.window_size = (320, 320);
+            st.view = Some(View::fit((320, 320), (320, 320)));
+            st.ensure_canvas();
+        }
+        s.set_color(0.0, 0.0, 1.0);
+        s.set_brush_size(0.5);
+        s.stroke_begin(PointerKind::Stylus, vec![sample(20.0, 20.0, 0.0)]);
+        s.stroke_end(vec![sample(20.0, 20.0, 8.0)]);
+        let ink_at = |s: &CanvasSession, x: usize, y: usize| {
+            let mut st = s.shared.lock();
+            let width = st.doc.width() as usize;
+            let pixels = st.layer_pixels(procraft_engine::document::LayerId(art_layer)).unwrap_or_default();
+            pixels.get((y * width + x) * 4 + 3).copied().unwrap_or(0)
+        };
+        assert!(ink_at(&s, 20, 20) > 0, "drawn at the canvas's corner");
+        // one more square across: the canvas grows at its right edge alone
+        if let Some(artwork) = s.shared.lock().plugin_artwork.as_ref() {
+            artwork.canvas.control(0, 9.0);
+        }
+        s.use_plugins(Arc::clone(&plugins));
+        let info = s.info();
+        assert_eq!((info.width, info.height), (360, 320), "one square across, and none down");
+        // and the lattice stayed on the pixels it was drawn on: one square at the right, no shift
+        assert!(ink_at(&s, 20, 20) > 0, "the mark is where it was");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn what_is_drawn_before_a_square_is_added_is_there_when_it_opens_again() {
+        let Some(s) = session() else { return };
+        let (dir, plugins, kind) = marking_with_a_lattice("lattice-counts-saved");
+        let kind = plugins.kinds().into_iter().find(|k| k.key == kind).expect("listed").key;
+        assert!(s.crop_canvas(0.0, 0.0, 200.0, 200.0, 0.0, true, 320, 320), "320 square");
+        let canvas = plugins.open_canvas(kind.clone(), 320, 320, None).unwrap();
+        assert!(s.attach_plugin_canvas(kind.clone(), canvas));
+        let art_layer = s.shared.lock().plugin_artwork.as_ref().map(|a| a.layer.0).expect("attached");
+        // the canvas on the screen as it is, a window pixel for a canvas pixel
+        let shown = |s: &CanvasSession, size: (u32, u32)| {
+            let mut st = s.shared.lock();
+            st.window_size = size;
+            st.view = Some(View::fit(size, size));
+            if st.gpu.is_none() {
+                st.gpu = Some(Gpu::headless().expect("a device"));
+            }
+            st.ensure_canvas();
+        };
+        let ink_at = |s: &CanvasSession, x: usize, y: usize| {
+            let mut st = s.shared.lock();
+            let width = st.doc.width() as usize;
+            let pixels = st.layer_pixels(procraft_engine::document::LayerId(art_layer)).unwrap_or_default();
+            pixels.get((y * width + x) * 4 + 3).copied().unwrap_or(0)
+        };
+        shown(&s, (320, 320));
+        s.set_color(0.0, 0.0, 1.0);
+        s.set_brush_size(0.5);
+        let stroke = |s: &CanvasSession, x: f32, y: f32| {
+            s.stroke_begin(PointerKind::Stylus, vec![sample(x, y, 0.0)]);
+            s.stroke_end(vec![sample(x, y, 8.0)]);
+        };
+        stroke(&s, 20.0, 20.0);
+        stroke(&s, 300.0, 300.0);
+        assert!(ink_at(&s, 20, 20) > 0 && ink_at(&s, 300, 300) > 0, "drawn at both corners");
+        // one more square across, and it is saved as it is
+        if let Some(artwork) = s.shared.lock().plugin_artwork.as_ref() {
+            artwork.canvas.control(0, 9.0);
+        }
+        s.use_plugins(Arc::clone(&plugins));
+        assert_eq!((s.info().width, s.info().height), (360, 320), "one square across");
+        let folder = store("lattice-counts-saved-dir");
+        s.save(folder.clone()).unwrap();
+
+        // opened again: the canvas is the size it was saved, and both marks are where they were
+        let opened = CanvasSession::open(folder.clone()).unwrap();
+        assert!(opened.open_plugin_artwork(Arc::clone(&plugins)), "the plugin opens it again");
+        assert_eq!((opened.info().width, opened.info().height), (360, 320), "the canvas is the size it was saved");
+        shown(&opened, (360, 320));
+        assert!(ink_at(&opened, 20, 20) > 0, "the mark at the corner is there");
+        assert!(ink_at(&opened, 300, 300) > 0, "and the one at the far corner");
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
     #[test]
     fn what_is_drawn_after_the_canvas_is_resized_is_there_when_it_opens_again() {
         let Some(s) = session() else { return };
@@ -2779,6 +3044,15 @@ pub(crate) mod tests {
         assert!(s.crop_canvas(0.0, 0.0, 200.0, 200.0, 0.0, true, 150, 150), "resized");
         // and what is drawn on it after that shows
         stroke(&s, 30.0, 60.0);
+        // what the layer holds now: the grid as it was carried across the resize and what was
+        // added after it
+        let ink_before = {
+            let mut st = s.shared.lock();
+            st.layer_pixels(procraft_engine::document::LayerId(art_layer))
+                .map(|p| p.chunks_exact(4).filter(|q| q[3] > 0).count())
+                .unwrap_or(0)
+        };
+        assert!(ink_before > 100, "drawn: {ink_before} pixels of ink");
         let folder = store("plugin-artwork-resize-saved");
         s.save(folder.clone()).unwrap();
 
@@ -2796,6 +3070,93 @@ pub(crate) mod tests {
             pixels.chunks_exact(4).filter(|p| p[3] > 0).count()
         };
         assert!(ink > 100, "its layer came back with {ink} pixels of ink");
+        let (least, most) = (ink_before * 95 / 100, ink_before * 105 / 100);
+        assert!(
+            (least..=most).contains(&ink),
+            "the whole grid came back, once: {ink} of the {ink_before} the layer held before the save"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_grid_that_came_back_after_the_canvas_size_changed_can_be_erased() {
+        let Some(s) = session() else { return };
+        let (dir, plugins, kind) = marking_that_takes_a_new_canvas("uipath-erase-plugin");
+        let kind = plugins.kinds().into_iter().find(|k| k.key == kind).expect("listed").key;
+        let canvas = plugins.open_canvas(kind.clone(), 200, 200, None).unwrap();
+        assert!(s.attach_plugin_canvas(kind.clone(), canvas));
+        let art_layer = s.shared.lock().plugin_artwork.as_ref().map(|a| a.layer.0).expect("attached");
+        let stroke = |s: &CanvasSession, x: f32, y: f32| {
+            s.stroke_begin(PointerKind::Stylus, vec![sample(x, y, 0.0)]);
+            s.stroke_add((1..30).map(|i| sample(x + i as f32 * 3.0, y, f64::from(i) * 8.0)).collect());
+            s.stroke_end(vec![sample(x + 90.0, y, 248.0)]);
+        };
+        s.set_color(0.0, 0.0, 1.0);
+        s.set_brush_size(0.5);
+        stroke(&s, 30.0, 40.0);
+        // the canvas's size changed, as the crop screen does it, and it is saved
+        s.crop_begin();
+        s.crop_set_size(Some(150), None);
+        assert!(s.crop_end(true), "the size changed");
+        let folder = store("uipath-erase-saved");
+        s.save(folder.clone()).unwrap();
+
+        // opened again, and a line of the grid that came back erased
+        let opened = CanvasSession::open(folder.clone()).unwrap();
+        assert!(opened.open_plugin_artwork(Arc::clone(&plugins)), "the plugin opens it again");
+        let ink_on = |s: &CanvasSession| {
+            let mut st = s.shared.lock();
+            let (w, h) = (st.doc.width(), st.doc.height());
+            st.window_size = (w, h);
+            if st.view.is_none() {
+                st.view = Some(View::fit((w, h), (w, h)));
+            }
+            if st.gpu.is_none() {
+                st.gpu = Some(Gpu::headless().expect("a device"));
+            }
+            st.ensure_canvas();
+            st.layer_pixels(procraft_engine::document::LayerId(art_layer))
+                .map(|p| p.chunks_exact(4).filter(|q| q[3] > 0).count())
+                .unwrap_or(0)
+        };
+        let before = ink_on(&opened);
+        assert!(before > 100, "the grid came back: {before}");
+        // the layer the grid is in, so the erase goes to it
+        assert!(opened.select_layer(art_layer));
+        opened.set_tool(ToolKind::Erase);
+        opened.set_brush_size(0.8);
+        stroke(&opened, 20.0, 40.0);
+        let after = ink_on(&opened);
+        assert!(after + 50 < before, "the grid that came back erased: {after} of {before}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_stroke_undone_and_a_shape_erased_go_off_the_screen_at_once() {
+        let Some(s) = session() else { return };
+        let (dir, plugins, kind) = marking("plugin-artwork-undo-at-once");
+        let kind = plugins.kinds().into_iter().find(|k| k.key == kind).expect("listed").key;
+        assert!(s.attach_plugin_canvas(kind.clone(), plugins.open_canvas(kind, 200, 200, None).unwrap()));
+        s.set_color(0.0, 0.0, 1.0);
+        s.set_brush_size(0.5);
+        // a drag across the canvas, a mark at every sample
+        s.stroke_begin(PointerKind::Stylus, vec![sample(40.0, 100.0, 0.0)]);
+        s.stroke_add((1..30).map(|i| sample(40.0 + i as f32 * 4.0, 100.0, f64::from(i) * 8.0)).collect());
+        s.stroke_end(vec![sample(160.0, 100.0, 248.0)]);
+        let drawn = |s: &CanvasSession, x: usize| picture(s)[(100 * 200 + x) * 4 + 3];
+        assert_eq!((drawn(&s, 45), drawn(&s, 100), drawn(&s, 155)), (255, 255, 255), "drawn across");
+        // the eraser on the mark at its start, with nothing else done since the drag
+        s.set_tool(ToolKind::Erase);
+        s.stroke_begin(PointerKind::Stylus, vec![sample(45.0, 100.0, 0.0)]);
+        s.stroke_end(vec![sample(45.0, 100.0, 8.0)]);
+        assert_eq!(drawn(&s, 45), 0, "the mark the eraser passed over is gone at once");
+        assert_eq!(drawn(&s, 100), 255, "and the rest of the drag stays");
+        // the eraser undone: its mark is back
+        s.undo();
+        assert_eq!(drawn(&s, 45), 255, "the mark the eraser took comes back at once");
+        // and the drag undone: all of it goes at once, not the part the last sample touched
+        s.undo();
+        assert_eq!((drawn(&s, 45), drawn(&s, 100), drawn(&s, 155)), (0, 0, 0), "all of it gone at once");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2838,7 +3199,9 @@ pub(crate) mod tests {
         let off = CanvasSession::open(folder.clone()).unwrap();
         assert!(!off.open_plugin_artwork(Arc::clone(&plugins)), "the plugin is off");
         shown(&off);
-        assert_eq!(on_layer(&off, art_layer, 100, 100), [0, 0, 255, 255], "it still shows its mark");
+        // the layer's file keeps what the layer holds under the ink, never the ink: with the plugin
+        // off there is no ink to show, and the artwork's data is kept for when it is on
+        assert_eq!(on_layer(&off, art_layer, 100, 100), [0, 0, 0, 0], "the ink is the plugin's, not the layer's");
         off.set_color(1.0, 0.0, 0.0);
         off.set_brush_size(0.5);
         off.stroke_begin(PointerKind::Stylus, vec![sample(100.0, 40.0, 0.0)]);
@@ -2856,13 +3219,14 @@ pub(crate) mod tests {
         assert_eq!(on_layer(&on, art_layer, 100, 60), [255, 0, 0, 255], "the drawing, still there");
         on.save(folder.clone()).unwrap();
 
-        // and off again: what it drew stays, the ink with it
+        // and off again: what was drawn on the layer stays, and the ink is drawn only while the
+        // plugin is on
         assert!(plugins.set_on(ID.to_owned(), false));
         let bare = CanvasSession::open(folder.clone()).unwrap();
         assert!(!bare.open_plugin_artwork(Arc::clone(&plugins)));
         shown(&bare);
         assert_eq!(on_layer(&bare, art_layer, 100, 60), [255, 0, 0, 255], "the drawing stays");
-        assert_eq!(on_layer(&bare, art_layer, 60, 100), [0, 0, 255, 255], "and the ink it was drawn over");
+        assert_eq!(on_layer(&bare, art_layer, 60, 100), [0, 0, 0, 0], "and the ink is the plugin's alone");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
