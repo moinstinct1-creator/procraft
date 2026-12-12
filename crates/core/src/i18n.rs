@@ -520,9 +520,9 @@ pub fn too_big(what: impl std::fmt::Display, label: impl std::fmt::Display) -> S
     }
 }
 
-/// `Delete {n} items?`
-pub fn delete_items(n: impl std::fmt::Display) -> String {
-    if arabic() { format!("حذف {n} عنصر؟") } else { format!("Delete {n} items?") }
+/// `Delete {n} items?`: artworks and stacks together, counted as the artworks do.
+pub fn delete_items(n: usize) -> String {
+    if arabic() { format!("حذف {}؟", artworks_count(n)) } else { format!("Delete {n} items?") }
 }
 
 /// `Delete {n} stacks?`

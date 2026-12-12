@@ -838,7 +838,10 @@ impl ArtworkStore {
             log::warn!("deleting {}: the trash can't be made", dir.display());
             return false;
         }
-        let entry = trash.join(fresh_name());
+        // it keeps its own name in the trash, so it comes back to it: a name the trash already holds
+        // (a second delete of a folder named the same) takes a fresh one instead
+        let name = name_of(&dir);
+        let entry = if trash.join(&name).exists() { trash.join(fresh_name()) } else { trash.join(&name) };
         match fs::rename(&dir, &entry) {
             Ok(()) => {
                 let note = TrashNote {
@@ -847,6 +850,15 @@ impl ArtworkStore {
                     deleted_ms: millis(SystemTime::now()),
                 };
                 write_trash_note(&entry, &note);
+                // a stack its last artwork left is a stack no more: the emptied folder goes, and its
+                // name with it out of the gallery's order
+                if parent != self.root && folders(&parent).is_empty() {
+                    let _ = fs::remove_file(parent.join(STACK_FILE));
+                    let _ = fs::remove_dir_all(&parent);
+                    let order = self.order(&self.root);
+                    let gone = name_of(&parent);
+                    write_order(&self.root, &order.into_iter().filter(|n| *n != gone).collect::<Vec<_>>());
+                }
                 true
             }
             // (already gone: nothing left to delete)
