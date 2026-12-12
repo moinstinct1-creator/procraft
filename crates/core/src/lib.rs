@@ -641,6 +641,9 @@ pub(crate) struct State {
     /// Opened from a folder holding a plugin's artwork: its kind and its data, until the app opens
     /// it with its plugin.
     pub(crate) plugin_opened: Option<plugin_artwork::PluginOpened>,
+    /// What a plugin's artwork's layer held under its ink, as its folder kept it, until it is
+    /// attached again (see `plugin_artwork::PluginArtwork::base`).
+    pub(crate) plugin_base: Option<Vec<u8>>,
     /// The picker plugin's picture, compiled for this session's GPU: whose it is, its code and the
     /// keys it reads its controls by.
     pub(crate) picker_program: Option<PickerProgram>,
@@ -2269,6 +2272,7 @@ impl CanvasSession {
             picker_program: None,
             plugin_artwork: None,
             plugin_opened: None,
+            plugin_base: None,
             sound_heard: None,
             sound_hover: None,
             input: procraft_engine::stroke::InputSettings::default(),

@@ -174,6 +174,9 @@ struct ArtworkFile {
     /// The layer a plugin's artwork's picture is in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     plugin_layer: Option<u64>,
+    /// The canvas the plugin's data is of, if it has any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    plugin_size: Option<[u32; 2]>,
     /// The values of plugins' controls kept with the artwork (`artwork` in their manifests), by
     /// their keys (`<id>.<key>`), a switch 1 or 0.
     #[serde(
@@ -186,6 +189,9 @@ struct ArtworkFile {
 
 /// A plugin's artwork's data in its folder.
 pub(crate) const PLUGIN_DATA: &str = "plugin-data.bin";
+/// What a plugin's artwork's layer held under its ink when it was worked out, so opening it again
+/// draws the ink over it rather than in its place.
+pub(crate) const PLUGIN_BASE: &str = "plugin-base.bin";
 
 /// The view an artwork was left at: the canvas point at the screen's middle, its zoom, and its
 /// turn (`rotation`, radians clockwise on screen) less what of that was the view turning with the
@@ -279,6 +285,8 @@ pub(crate) struct SaveSnapshot {
     more_pictures: Vec<Option<Arc<Vec<u8>>>>,
     /// A plugin's artwork's data, if it is one.
     plugin_data: Option<Vec<u8>>,
+    /// What its layer held under its ink, if anything.
+    plugin_base: Option<Vec<u8>>,
     /// The data of each plugin's layer (empty while it has none yet), for its file beside the
     /// layer's pixels; those whose data couldn't be read left out.
     layer_data: Vec<(LayerId, Arc<Vec<u8>>)>,
@@ -519,6 +527,11 @@ impl crate::State {
                 .as_ref()
                 .map(|a| a.layer.0)
                 .or_else(|| self.plugin_opened.as_ref().and_then(|o| o.layer)),
+            plugin_size: self
+                .plugin_artwork
+                .as_ref()
+                .map(|a| [a.canvas.width(), a.canvas.height()])
+                .or_else(|| self.plugin_opened.as_ref().and_then(|o| o.size).map(|(w, h)| [w, h])),
             plugin_values: self.plugin_values.clone(),
         };
         let mut layers = Vec::new();
@@ -678,6 +691,11 @@ impl crate::State {
             .as_ref()
             .map(|a| a.kept.clone())
             .or_else(|| self.plugin_opened.as_ref().and_then(|o| o.data.clone()));
+        // (written for every artwork a plugin draws, of nothing where it drew on nothing)
+        let plugin_base = self
+            .plugin_artwork
+            .as_ref()
+            .and_then(|a| crate::plugin_artwork::base_png(a.base.as_deref(), self.doc.width(), self.doc.height()));
         let layer_data = self
             .doc
             .layers()
@@ -698,6 +716,7 @@ impl crate::State {
             reference_picture,
             more_pictures,
             plugin_data,
+            plugin_base,
             layer_data,
             stores,
             stores_kept,
@@ -1039,6 +1058,7 @@ fn write_artwork(saved: &mut Saved, dir: &Path, snapshot: SaveSnapshot) -> Resul
         reference_picture,
         more_pictures,
         plugin_data,
+        plugin_base,
         layer_data,
         stores,
         stores_kept,
@@ -1199,6 +1219,18 @@ fn write_artwork(saved: &mut Saved, dir: &Path, snapshot: SaveSnapshot) -> Resul
                 crate::storage::write(p, data).map_err(|e| file_error("writing the plugin's artwork", e))
             });
             stage(written, path, &mut staged)?;
+        }
+        // what it draws over, beside its data: the two go together (written only as it changes: a
+        // canvas's worth of it would otherwise be written at every save)
+        if let Some(base) = plugin_base.as_deref() {
+            let path = dir.join(PLUGIN_BASE);
+            let there = fs::read(&path).ok().is_some_and(|there| pixels_hash(&there) == pixels_hash(base));
+            if !there {
+                let written = stage_beside(&path, |p| {
+                    crate::storage::write(p, base).map_err(|e| file_error("writing what a plugin draws over", e))
+                });
+                stage(written, path, &mut staged)?;
+            }
         }
         let json = serde_json::to_string(&file).map_err(|e| file_error("writing the artwork", e))?;
         let doc = dir.join("artwork.json");
@@ -1438,7 +1470,13 @@ impl CanvasSession {
                 kind,
                 data: fs::read(dir.join(PLUGIN_DATA)).ok(),
                 layer: file.plugin_layer,
+                size: file.plugin_size.map(|[w, h]| (w, h)).filter(|(w, h)| *w > 0 && *h > 0),
             });
+            // what its layer held under its ink, for when its plugin opens it again
+            st.plugin_base = fs::read(dir.join(PLUGIN_BASE))
+                .ok()
+                .and_then(|png| Opened::Png(png).pixels(st.doc.width(), st.doc.height()).ok())
+                .filter(|b| b.len() == st.doc.width() as usize * st.doc.height() as usize * 4);
         }
         Ok(session)
     }
