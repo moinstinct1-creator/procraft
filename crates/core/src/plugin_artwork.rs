@@ -75,28 +75,23 @@ fn over(base: &[u8], ink: &[u8]) -> Vec<u8> {
     out
 }
 
-/// What the layer held under the plugin's picture `ink` before it was drawn there, `shown`: the
-/// inverse of [`over`], premultiplied RGBA rows. Where the ink is clear the layer is as it was;
-/// where it is opaque what it covered can't be known and comes back clear (the ink hides it
-/// anyway, and an erase there shows nothing rather than the ink again).
-fn unover(shown: &[u8], ink: &[u8]) -> Vec<u8> {
-    let mut out = shown.to_vec();
-    for (under, (from, was)) in out.chunks_exact_mut(4).zip(ink.chunks_exact(4).zip(shown.chunks_exact(4))) {
-        let a = u32::from(from[3]);
-        if a == 0 {
-            continue;
-        }
-        if a == 255 {
-            under.copy_from_slice(&[0, 0, 0, 0]);
-            continue;
-        }
-        let clear = 255 - a;
-        for k in 0..4 {
-            let kept = u32::from(was[k]).saturating_sub(u32::from(from[k]));
-            under[k] = ((kept * 255 + clear / 2) / clear).min(255) as u8;
-        }
+/// What a plugin's artwork's layer holds under its ink, `base`, as a PNG for its folder: one of
+/// nothing where the ink was drawn on a layer that held nothing, so a save records that too (an
+/// artwork that kept none would have its own ink taken for what is under it).
+pub(crate) fn base_png(base: Option<&[u8]>, width: u32, height: u32) -> Option<Vec<u8>> {
+    let pixels = match base {
+        Some(base) if base.len() == width as usize * height as usize * 4 => base.to_vec(),
+        _ => vec![0; width as usize * height as usize * 4],
+    };
+    let mut out = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut out, width, height);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header().ok()?;
+        writer.write_image_data(&pixels).ok()?;
     }
-    out
+    Some(out)
 }
 
 impl State {
@@ -320,20 +315,22 @@ impl CanvasSession {
         }
         let Some(kept) = canvas.save() else { return false };
         let layer = layer.unwrap_or_else(|| st.doc.current());
-        // what the layer holds under the ink, for the ink to go over: the pixels the layer has now,
-        // less the ink it was last drawn with (see `unover`) — nothing for a new artwork, a drawing
-        // for one the plugin was off on. The pixels stored are the reference every time: a canvas
-        // that changed shape since has none of its old base left to be stale.
         let size = canvas.width() as usize * canvas.height() as usize * 4;
-        let base = {
-            let held = st.layer_pixels(layer).or_else(|| {
+        // what the layer holds under the ink: what the artwork's folder kept for it, as long as
+        // that still explains the layer — the base and the ink it draws make exactly what is there.
+        // Where they don't (a drawing added since, a file from another save), the layer's own pixels
+        // are the base: nothing is ever taken away from them, and an old file mends itself.
+        let held = st
+            .layer_pixels(layer)
+            .or_else(|| {
                 let waiting = st.pending_pixels.iter().find(|(id, _)| *id == layer).map(|(_, p)| p.clone())?;
                 waiting.pixels(canvas.width(), canvas.height()).ok()
-            });
-            held.filter(|p| p.len() == size && p.chunks_exact(4).any(|c| c[3] != 0)).map(|held| {
-                let ink = canvas.picture();
-                if ink.len() == held.len() { unover(&held, &ink) } else { held }
             })
+            .filter(|p| p.len() == size && p.chunks_exact(4).any(|c| c[3] != 0));
+        let base = match (st.plugin_base.take().filter(|b| b.len() == size), held) {
+            (Some(base), Some(held)) => Some(if over(&base, &canvas.picture()) == held { base } else { held }),
+            (Some(base), None) => Some(base),
+            (None, held) => held,
         };
         st.plugin_artwork = Some(PluginArtwork {
             kind,

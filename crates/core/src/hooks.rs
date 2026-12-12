@@ -2759,6 +2759,85 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// The app's own way of changing the canvas's size — Crop, a size typed, the check — then a
+    /// touch on the grid, a save and an open: how much ink the plugin's layer holds before the
+    /// resize and after the open.
+    fn resized_by_the_app(name: &str, size: (Option<u32>, Option<u32>), resample: bool) -> Option<(usize, usize)> {
+        let s = session()?;
+        let (dir, plugins, kind) = marking(&format!("{name}-plugin"));
+        let kind = plugins.kinds().into_iter().find(|k| k.key == kind).expect("listed").key;
+        let canvas = plugins.open_canvas(kind.clone(), 200, 200, None).unwrap();
+        assert!(s.attach_plugin_canvas(kind.clone(), canvas));
+        let art_layer = s.shared.lock().plugin_artwork.as_ref().map(|a| a.layer.0).expect("attached");
+        let ink_on = |s: &CanvasSession| {
+            let mut st = s.shared.lock();
+            st.layer_pixels(procraft_engine::document::LayerId(art_layer))
+                .map(|p| p.chunks_exact(4).filter(|q| q[3] > 0).count())
+                .unwrap_or(0)
+        };
+        let stroke = |s: &CanvasSession, x: f32, y: f32| {
+            s.stroke_begin(PointerKind::Stylus, vec![sample(x, y, 0.0)]);
+            s.stroke_add((1..30).map(|i| sample(x + i as f32 * 3.0, y, f64::from(i) * 8.0)).collect());
+            s.stroke_end(vec![sample(x + 90.0, y, 248.0)]);
+        };
+        s.set_color(0.0, 0.0, 1.0);
+        s.set_brush_size(0.5);
+        stroke(&s, 40.0, 100.0);
+        let before = ink_on(&s);
+        // as the crop screen does it
+        s.crop_begin();
+        s.crop_set_size(size.0, size.1);
+        if resample {
+            s.crop_set_resample(true);
+        }
+        assert!(s.crop_end(true), "the size changed");
+        // and a touch on the grid where the canvas is now
+        stroke(&s, 30.0, 60.0);
+        let folder = store(&format!("{name}-saved"));
+        s.save(folder.clone()).unwrap();
+        let opened = CanvasSession::open(folder.clone()).unwrap();
+        let _ = opened.open_plugin_artwork(Arc::clone(&plugins));
+        let info = opened.info();
+        let (w, h) = (info.width, info.height);
+        let gpu = Gpu::headless().expect("a device");
+        let after = {
+            let mut st = opened.shared.lock();
+            st.window_size = (w, h);
+            st.view = Some(View::fit((w, h), (w, h)));
+            st.gpu = Some(gpu);
+            st.ensure_canvas();
+            st.layer_pixels(procraft_engine::document::LayerId(art_layer))
+                .map(|p| p.chunks_exact(4).filter(|q| q[3] > 0).count())
+                .unwrap_or(0)
+        };
+        let _ = std::fs::remove_dir_all(&dir);
+        Some((before, after))
+    }
+
+    #[test]
+    fn a_size_typed_in_the_crop_screen_keeps_the_grid_and_what_is_drawn_after_it() {
+        let Some((before, after)) = resized_by_the_app("uipath-size", (Some(150), None), false) else { return };
+        assert!(before > 100, "drawn before the resize: {before}");
+        assert!(after > 100, "its layer came back with {after} pixels of ink");
+        assert!(after * 10 >= before * 9, "the whole grid came back: {after} of {before}");
+    }
+
+    #[test]
+    fn a_size_typed_with_resampling_keeps_the_grid_and_what_is_drawn_after_it() {
+        let Some((before, after)) = resized_by_the_app("uipath-resample", (Some(150), None), true) else { return };
+        assert!(before > 100, "drawn before the resize: {before}");
+        assert!(after > 100, "its layer came back with {after} pixels of ink");
+        assert!(after * 10 >= before * 9, "the whole grid came back: {after} of {before}");
+    }
+
+    #[test]
+    fn a_rectangle_inside_the_canvas_keeps_the_grid_and_what_is_drawn_after_it() {
+        let Some((before, after)) = resized_by_the_app("uipath-rect", (Some(120), Some(100)), false) else { return };
+        assert!(before > 100, "drawn before the resize: {before}");
+        assert!(after > 100, "its layer came back with {after} pixels of ink");
+        assert!(after * 10 >= before * 9, "the whole grid came back: {after} of {before}");
+    }
+
     #[test]
     fn what_is_drawn_after_the_canvas_is_resized_is_there_when_it_opens_again() {
         let Some(s) = session() else { return };
@@ -2779,6 +2858,16 @@ pub(crate) mod tests {
         assert!(s.crop_canvas(0.0, 0.0, 200.0, 200.0, 0.0, true, 150, 150), "resized");
         // and what is drawn on it after that shows
         stroke(&s, 30.0, 60.0);
+        // what the layer holds now: the grid as it was carried across the resize and what was
+        // added after it
+        let ink_on = |s: &CanvasSession| {
+            let mut st = s.shared.lock();
+            st.layer_pixels(procraft_engine::document::LayerId(art_layer))
+                .map(|p| p.chunks_exact(4).filter(|q| q[3] > 0).count())
+                .unwrap_or(0)
+        };
+        let ink_before = ink_on(&s);
+        assert!(ink_before > 100, "drawn: {ink_before} pixels of ink");
         let folder = store("plugin-artwork-resize-saved");
         s.save(folder.clone()).unwrap();
 
@@ -2796,6 +2885,7 @@ pub(crate) mod tests {
             pixels.chunks_exact(4).filter(|p| p[3] > 0).count()
         };
         assert!(ink > 100, "its layer came back with {ink} pixels of ink");
+        assert!(ink * 10 >= ink_before * 9, "the whole grid came back: {ink} of {ink_before}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

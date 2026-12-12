@@ -322,16 +322,47 @@ impl CanvasSession {
             let from = (sw, sh);
             let to = (st.doc.width(), st.doc.height());
             let m = [c.to_old.a, c.to_old.b, c.to_old.c, c.to_old.d, c.to_old.e, c.to_old.f];
-            if let Some(artwork) = st.plugin_artwork.as_mut()
-                && artwork.canvas.reshape(from, to, m)
-                && let Some(data) = artwork.canvas.save()
-            {
-                artwork.kept = data;
-                // the steps it kept were of the canvas it no longer draws on: undo of one of them
-                // would load a drawing of the old size over this one
-                artwork.undo.clear();
-                artwork.redo.clear();
+            let mut refused = false;
+            if let Some(artwork) = st.plugin_artwork.as_mut() {
+                let took = artwork.canvas.reshape(from, to, m);
+                // what it saves now is what the file gets, whether it took the new canvas or not:
+                // cells of the canvas before written as this one's would draw a lattice that isn't
+                // there, and a save that says so is worse still
+                if let Some(data) = artwork.canvas.save() {
+                    artwork.kept = data;
+                }
+                if took {
+                    // the steps it kept were of the canvas it no longer draws on: undo of one of
+                    // them would load a drawing of the old size over this one
+                    artwork.undo.clear();
+                    artwork.redo.clear();
+                }
+                refused = !took;
             }
+            if refused {
+                // a plugin that can't take the new canvas keeps its own, of the canvas before:
+                // painting that here would put the wrong picture in the layer. The artwork goes on
+                // as what it shows, its pixels kept, and the plugin can be added again if wanted
+                log::warn!(
+                    "a plugin's artwork couldn't be carried across the canvas's new size: it shows what it drew"
+                );
+                st.plugin_artwork = None;
+            }
+            // what the ink is drawn over is the pixels the crop kept, as they are: nothing is taken
+            // out of them, so the first touch after a resize can't take the layer away. The base
+            // kept before described the canvas it no longer is.
+            let before = st.plugin_artwork.as_ref().and_then(|a| a.base.clone());
+            let shown = st.plugin_artwork.as_ref().map(|a| a.layer).and_then(|id| st.layer_pixels(id));
+            let (w, h) = (st.doc.width(), st.doc.height());
+            if let Some(artwork) = st.plugin_artwork.as_mut() {
+                artwork.base = match shown {
+                    Some(shown) if shown.len() == (w * h * 4) as usize => Some(shown),
+                    // the layer's pixels can't be read now: the base kept, carried across, is
+                    // better than none
+                    _ => before.map(|b| procraft_engine::crop::resample(&b, sw, sh, &c)),
+                };
+            }
+            st.plugin_base = None;
         }
         // (its picture is the one the crop carried: a re-anchored lattice draws the same pixels, so
         // nothing is put over the layer again — that would be an undo step of its own, and one undo
