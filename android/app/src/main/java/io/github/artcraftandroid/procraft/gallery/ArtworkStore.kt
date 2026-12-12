@@ -71,6 +71,21 @@ class ArtworkStore(val root: File) {
     /** Stack [s] and every artwork in it gone. */
     fun deleteStack(s: Stack) = core.delete(s.dir.path)
 
+    /**
+     * What is in the trash, the one deleted last first: the artworks and stacks taken out of the
+     * gallery, whole, each with where it was kept in it.
+     */
+    fun trash(): List<GalleryEntry> = core.trash().map(::entry)
+
+    /** [e] (one of [trash]'s) put back where it was, in its place: its folder, none where it can't come back. */
+    fun restore(e: GalleryEntry): File = File(core.restore(e.dir.path))
+
+    /** [e] (one of [trash]'s) taken away for good. */
+    fun deleteForGood(e: GalleryEntry): Boolean = core.deletePermanently(e.dir.path)
+
+    /** The trash emptied, everything in it away for good: how many artworks and stacks there were. */
+    fun emptyTrash(): Int = core.emptyTrash().toInt()
+
     /** A copy of stack [s], right after it: a copy of each of its artworks, in its order. */
     fun duplicateStack(s: Stack): File = File(core.duplicate(s.dir.path))
 

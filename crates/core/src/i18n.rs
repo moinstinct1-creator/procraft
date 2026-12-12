@@ -527,6 +527,74 @@ pub fn delete_stacks(n: impl std::fmt::Display) -> String {
     if arabic() { format!("حذف {n} أكوام؟") } else { format!("Delete {n} stacks?") }
 }
 
+/// `Delete {n} artworks?`, the count in Arabic with the number's own form.
+pub fn delete_artworks(n: usize) -> String {
+    if arabic() {
+        format!("حذف {}؟", artworks_count(n))
+    } else if n == 1 {
+        "Delete 1 artwork?".to_owned()
+    } else {
+        format!("Delete {n} artworks?")
+    }
+}
+
+/// `Delete “{name}”?`
+pub fn delete_named(name: impl std::fmt::Display) -> String {
+    if arabic() { format!("حذف «{name}»؟") } else { format!("Delete \u{201c}{name}\u{201d}?") }
+}
+
+/// `3 artworks`, in Arabic with the number's own form: عمل واحد، عملان، 3 أعمال، 11 عملًا.
+pub fn artworks_count(n: usize) -> String {
+    if !arabic() {
+        return if n == 1 { "1 artwork".to_owned() } else { format!("{n} artworks") };
+    }
+    match n {
+        0 => "لا أعمال".to_owned(),
+        1 => "عمل واحد".to_owned(),
+        2 => "عملان".to_owned(),
+        3..=10 => format!("{n} أعمال"),
+        _ => format!("{n} عملًا"),
+    }
+}
+
+/// `Its 2 artworks go with it.`: a stack's, deleted with it.
+pub fn its_artworks_go(n: usize) -> String {
+    if arabic() {
+        "تُحذف معه أعماله كلها.".to_owned()
+    } else {
+        format!("Its {} {} with it.", artworks_count(n), if n == 1 { "goes" } else { "go" })
+    }
+}
+
+/// `Their 3 artworks go with them.`: stacks', deleted with them.
+pub fn their_artworks_go(n: usize) -> String {
+    if arabic() {
+        "تُحذف معها أعمالها كلها.".to_owned()
+    } else {
+        format!("Their {} {} with them.", artworks_count(n), if n == 1 { "goes" } else { "go" })
+    }
+}
+
+/// `The stacks' artworks go with them, 4 artworks in all.`
+pub fn stacks_artworks_go(n: usize) -> String {
+    if arabic() {
+        "تُحذف معها أعمال الأكوام كلها.".to_owned()
+    } else {
+        format!("The stacks' artworks go with them, {} in all.", artworks_count(n))
+    }
+}
+
+/// `You can get it back from the trash.`: that what goes can come back (or them).
+/// (his word for it: إرجاع, not استرجاع)
+pub fn back_from_trash(one: bool) -> &'static str {
+    match (arabic(), one) {
+        (true, true) => "يمكن إرجاعه من «المحذوفات».",
+        (true, false) => "يمكن إرجاعها من «المحذوفات».",
+        (false, true) => "You can get it back from the trash.",
+        (false, false) => "You can get them back from the trash.",
+    }
+}
+
 /// Speaks Arabic ([`true`]) or English ([`false`]) from now on: what the apps' settings say.
 #[uniffi::export]
 pub fn set_interface_language(arabic: bool) {

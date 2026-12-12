@@ -1973,7 +1973,12 @@ fn smudge_uniform(s: &StampInstance, style: &StrokeStyle, bbox: IRect, (width, h
         grain: style.grain.map_or(-1, |g| g as i32),
         // a moving grain sized and as deep as this stamp says
         grain_scale: if moving { -(style.grain_scale * s.look[1].abs()).max(1.0) } else { style.grain_scale },
-        grain_extra: [if moving { (style.grain_scale_down() * s.look[1].abs()).max(1.0) } else { style.grain_scale_down() }, 0.0, 0.0, 0.0],
+        grain_extra: [
+            if moving { (style.grain_scale_down() * s.look[1].abs()).max(1.0) } else { style.grain_scale_down() },
+            0.0,
+            0.0,
+            0.0,
+        ],
         grain_depth: if moving { (style.grain_depth * s.look[0]).clamp(0.0, 1.0) } else { style.grain_depth },
         // only the patch turns by the stamp's own turn, where it is read from staying put: the
         // wet shader turns all it reads, so that is turned back first

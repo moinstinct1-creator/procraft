@@ -6522,4 +6522,3 @@ fn a_gpu_laying_the_carried_rule_pass_wrong_lays_dual_brushes_by_the_plain_pass(
     // itself (up to 580 ms beside other builds and tests), 83 to 112 ms on the Adreno 750
     assert!(ms_here.unwrap() < 1500.0 && ms_wrong.unwrap() < 1500.0, "the check took {ms_here:?} and {ms_wrong:?} ms");
 }
-

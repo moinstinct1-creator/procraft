@@ -64,6 +64,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -890,21 +891,94 @@ private fun PluginCanvasRows(vm: CanvasViewModel) {
     val actions = remember(list) { vm.plugins.actionsIn(io.github.artcraftandroid.procraft.core.PluginPlace.CANVAS) }
     // Edit Layout, while a plugin lets the bars move
     val edits = vm.layoutLook.edit
-    if (controls.isEmpty() && actions.isEmpty() && !edits) return
+    if (controls.isEmpty() && actions.isEmpty() && !edits && vm.pluginLattice == null) return
     Spacer(Modifier.height(20.dp))
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pc.ActionsGroup)) {
         controls.forEachIndexed { i, control ->
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Pc.ActionsSeparator))
             PluginControlRow(control, vm)
         }
+        // the cells the lattice holds, as the canvas makes them: the writer asks for more or fewer
+        // and the canvas is made to hold them, from its corner — a cell never changes size
+        var rows = controls.isNotEmpty()
+        vm.pluginLattice?.let { lattice ->
+            if (rows) Box(Modifier.fillMaxWidth().height(1.dp).background(Pc.ActionsSeparator))
+            // drawing on the lattice, or freely beside it: one layer of the app's own either way
+            ChooseRow(
+                listOf(t("The lattice"), t("Drawing")),
+                if (vm.freeDrawing) 1 else 0,
+            ) { vm.changeFreeDrawing(it == 1) }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Pc.ActionsSeparator))
+            CountRow(t("Cells across"), lattice.across.toInt()) { vm.changePluginCounts(it, lattice.down.toInt()) }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Pc.ActionsSeparator))
+            CountRow(t("Cells down"), lattice.down.toInt()) { vm.changePluginCounts(lattice.across.toInt(), it) }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Pc.ActionsSeparator))
+            ActionRowView(Act(t("Rotate a quarter turn")) { vm.rotateCanvasFromPanel() })
+            rows = true
+        }
         actions.forEachIndexed { i, action ->
-            if (i > 0 || controls.isNotEmpty()) Box(Modifier.fillMaxWidth().height(1.dp).background(Pc.ActionsSeparator))
+            if (i > 0 || rows) Box(Modifier.fillMaxWidth().height(1.dp).background(Pc.ActionsSeparator))
             PluginActionRow(t(action.label)) { vm.runPluginAction(action.key) }
+            rows = true
         }
         if (edits) {
-            if (controls.isNotEmpty() || actions.isNotEmpty()) Box(Modifier.fillMaxWidth().height(1.dp).background(Pc.ActionsSeparator))
+            if (rows) Box(Modifier.fillMaxWidth().height(1.dp).background(Pc.ActionsSeparator))
             PluginActionRow(t("Edit Layout")) { vm.startEditLayout() }
         }
+    }
+}
+
+/** A row of choices, one of them picked: the layer the writer draws on, say. */
+@Composable
+private fun ChooseRow(options: List<String>, picked: Int, onPick: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(44.dp).padding(start = 16.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        options.forEachIndexed { i, label ->
+            val chosen = i == picked
+            Box(
+                Modifier.weight(1f).height(32.dp).clip(RoundedCornerShape(9.dp))
+                    .background(if (chosen) Pc.Accent else Pc.ActionsGroup)
+                    .clickable { onPick(i) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, color = if (chosen) Color.White else Pc.ActionsRow, fontSize = 15.sp, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** A row that shows a whole count and takes it a step up or down: the cells a lattice holds. */
+@Composable
+private fun CountRow(label: String, value: Int, onChange: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(44.dp).padding(start = 16.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = Pc.ActionsRow, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
+        StepButton("\u2212") { if (value > 1) onChange(value - 1) }
+        Text(
+            "$value",
+            color = Pc.ActionsRow,
+            fontSize = 15.sp,
+            maxLines = 1,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.width(36.dp),
+        )
+        StepButton("+") { if (value < 255) onChange(value + 1) }
+    }
+}
+
+/** One step of a count: a small square that takes it. */
+@Composable
+private fun StepButton(sign: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(Pc.ActionsGroup).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(sign, color = Pc.Accent, fontSize = 19.sp, maxLines = 1)
     }
 }
 

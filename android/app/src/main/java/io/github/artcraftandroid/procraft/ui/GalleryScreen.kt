@@ -145,6 +145,8 @@ fun GalleryScreen(vm: CanvasViewModel) {
     var renamingStack by remember { mutableStateOf<io.github.artcraftandroid.procraft.gallery.Stack?>(null) }
     // the app's name tapped: what it is and its version, over the gallery
     var about by remember { mutableStateOf(false) }
+    // the trash open: the artworks and stacks deleted from the gallery, to put back or take away
+    var trashOpen by remember { mutableStateOf(false) }
     // Gallery Recovery's card: how far its pie has come while it shows, and whether it is done
     var recovery by remember { mutableStateOf<Float?>(null) }
     var recovered by remember { mutableStateOf(false) }
@@ -218,7 +220,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
         // the title row laid out for the window (the shared core's rules): the buttons that fit,
         // the rest under More, and the title on one line, shrunk to fit beside them
         val titleText = vm.openStack?.name ?: ArPhrases.appName()
-        val titleStyle = androidx.compose.material3.LocalTextStyle.current.merge(androidx.compose.ui.text.TextStyle(fontSize = 36.sp, fontWeight = FontWeight.Bold))
+        val titleStyle = androidx.compose.material3.LocalTextStyle.current.merge(androidx.compose.ui.text.TextStyle(fontSize = GalleryTitleSize, fontWeight = FontWeight.Bold))
         val titleMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
         val titleSize = remember(titleText, titleStyle) { titleMeasurer.measure(titleText, titleStyle, softWrap = false, maxLines = 1).size }
         val headerDensity = LocalDensity.current
@@ -291,6 +293,10 @@ fun GalleryScreen(vm: CanvasViewModel) {
                     onBack = { vm.showStack(null) },
                     onAbout = { about = true },
                     onSelect = { selecting = true },
+                    onTrash = {
+                        trashOpen = true
+                        vm.refreshTrash()
+                    },
                     onNew = { newCanvas = !newCanvas },
                     onImport = { importFile.launch(arrayOf("*/*")) },
                     onPhoto = { photo.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
@@ -404,6 +410,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
                                         // a stack's act on every artwork in it
                                         SwipeActions(
                                             open,
+                                            screenWidth,
                                             Modifier.align(Alignment.TopCenter).padding(top = 39.dp + cell.thumb / 2 - SwipePillHeight / 2),
                                             onShare = { at -> sharing = GalleryShare(entry.artworks, at, entry.name) },
                                             onDuplicate = {
@@ -569,6 +576,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
                                 if (open > 0f) {
                                     SwipeActions(
                                         open,
+                                        screenWidth,
                                         // centred on the thumbnail's frame
                                         Modifier.align(Alignment.TopCenter).padding(top = 39.dp + cell.thumb / 2 - SwipePillHeight / 2),
                                         onShare = { at -> sharing = GalleryShare(listOf(a), at, a.name) },
@@ -634,10 +642,11 @@ fun GalleryScreen(vm: CanvasViewModel) {
                     GalleryAction.SHARE -> t("Share")
                     GalleryAction.DUPLICATE -> t("Duplicate")
                     GalleryAction.DELETE -> t("Delete")
+                    GalleryAction.TRASH -> t("Trash")
                     GalleryAction.MORE -> t("More")
                 }
                 val enabled = when (action) {
-                    GalleryAction.SELECT, GalleryAction.IMPORT, GalleryAction.PHOTO -> true
+                    GalleryAction.SELECT, GalleryAction.IMPORT, GalleryAction.PHOTO, GalleryAction.TRASH -> true
                     GalleryAction.STACK -> pick.canStack
                     else -> any
                 }
@@ -661,6 +670,10 @@ fun GalleryScreen(vm: CanvasViewModel) {
                             endSelecting()
                         }
                         GalleryAction.DELETE -> deletingSelected = picked()
+                        GalleryAction.TRASH -> {
+                            trashOpen = true
+                            vm.refreshTrash()
+                        }
                         GalleryAction.MORE -> {}
                     }
                 }
@@ -791,6 +804,8 @@ fun GalleryScreen(vm: CanvasViewModel) {
         }
         RecoveryProgress(recovery, recovered)
     }
+    // the trash over the gallery, with the way back to it
+    if (trashOpen) TrashScreen(vm) { trashOpen = false }
 
     // deleting what Select picked (a stack with its artworks), or one swiped to
     Alert(
@@ -821,7 +836,7 @@ fun GalleryScreen(vm: CanvasViewModel) {
     Alert(
         deleting,
         title = { a -> ArPhrases.delete(a.name) },
-        message = { t("This can't be undone.") },
+        message = { t("You can get it back from the trash.") },
         action = t("Delete"),
         icon = PcIcons.Trash,
         onCancel = { deleting = null },
@@ -868,6 +883,7 @@ private fun GalleryHeader(
     onBack: () -> Unit,
     onAbout: () -> Unit,
     onSelect: () -> Unit,
+    onTrash: () -> Unit,
     onNew: () -> Unit,
     onImport: () -> Unit,
     onPhoto: () -> Unit,
@@ -937,6 +953,7 @@ private fun GalleryHeader(
                         GalleryAction.IMPORT -> onImport
                         GalleryAction.PHOTO -> onPhoto
                         GalleryAction.MORE -> onMore
+                        GalleryAction.TRASH -> onTrash
                         else -> onSelect
                     }
                     Box(Modifier.width(b.width.dp).height(45.dp).clickable(onClick = action), contentAlignment = Alignment.Center) {
@@ -952,13 +969,16 @@ private fun GalleryHeader(
     }
 }
 
+/** How big the gallery's name is drawn: as big as its place takes without crowding the buttons. */
+private val GalleryTitleSize = 28.sp
+
 /** The title's name ([text]), on one line at its size shrunk as [fit] says, cut short if even then too long. */
 @Composable
 private fun GalleryTitle(text: String, ink: Color, fit: io.github.artcraftandroid.procraft.core.GalleryHeaderFit, modifier: Modifier) {
     Text(
         text,
         color = ink,
-        fontSize = 36.sp * fit.titleScale,
+        fontSize = GalleryTitleSize * fit.titleScale,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         softWrap = false,
@@ -1348,13 +1368,29 @@ private val SwipeDeleteFill = Color(0xFFFE604D)
 
 /**
  * An artwork's actions, Share, Duplicate and Delete, in a row over it: they grow in from the right
- * as it is swiped open ([open], 0..1, springing), and shrink back as it closes.
+ * as it is swiped open ([open], 0..1, springing), and shrink back as it closes. The row is wider
+ * than a cell on a phone, so it is kept inside the window's edge it would otherwise go past.
  */
 @Composable
-private fun SwipeActions(open: Float, modifier: Modifier, onShare: (androidx.compose.ui.geometry.Rect) -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit) {
+private fun SwipeActions(open: Float, screenWidth: Dp, modifier: Modifier, onShare: (androidx.compose.ui.geometry.Rect) -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit) {
     var shareAt by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    val density = LocalDensity.current
+    val rowWidth = SwipePillWidth * 3 + 6.dp
+    // where the row has to move to stay on the screen (nothing where it already does), from where
+    // the cell put it: the first and last columns would push a part of it off the edge
+    var shift by remember { mutableStateOf(0.dp) }
     Row(
-        modifier.requiredWidth(SwipePillWidth * 3 + 6.dp).height(SwipePillHeight).graphicsLayer {
+        modifier.requiredWidth(rowWidth).height(SwipePillHeight).absoluteOffset(x = shift)
+            .onGloballyPositioned { placed ->
+                val bounds = placed.boundsInRoot()
+                val edge = 4.dp
+                // where the cell itself would put it, however far it has been moved already
+                val left = with(density) { bounds.left.toDp() } - shift
+                val most = (screenWidth - edge - rowWidth).coerceAtLeast(edge)
+                val want = left.coerceIn(edge, most) - left
+                if (kotlin.math.abs((want - shift).value) > 0.5f) shift = want
+            }
+            .graphicsLayer {
             val k = 0.2f + 0.8f * open
             scaleX = k
             scaleY = k
@@ -2150,3 +2186,191 @@ private val AboutButtonFill = Color(0xFF1A1A1A)
 private val AboutButtonInk = Color(0xFFC4C4C4)
 private const val RECOVERY_SEARCH_MS = 700
 private const val RECOVERY_DONE_MS = 900L
+
+/**
+ * The trash: every artwork and stack deleted from the gallery, the one deleted last first, each
+ * with the way to put it back where it was and to take it away for good; and Empty the Trash at the
+ * top. Nothing goes for good without asking first.
+ */
+@Composable
+private fun TrashScreen(vm: CanvasViewModel, onClose: () -> Unit) {
+    var asking by remember { mutableStateOf<GalleryEntry?>(null) }
+    var emptying by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { vm.refreshTrash() }
+    BackHandler { onClose() }
+    BoxWithConstraints(
+        contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
+        modifier = Modifier.fillMaxSize().background(Pc.GalleryBackground),
+    ) {
+        // the band kept clear of the status bar and camera, as the gallery's is
+        ClearBandShows(Pc.GalleryBackground)
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxWidth().height(55.dp)) {
+                // the way back to the gallery, and the trash's name
+                Row(
+                    Modifier.padding(start = 20.dp, top = 12.dp).height(41.dp).clickable(
+                        remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null,
+                        onClick = onClose,
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
+                        Icon(PcIcons.ChevronLeft, contentDescription = t("Back"), tint = Pc.GalleryTitle, modifier = Modifier.size(28.dp))
+                    }
+                    Text(
+                        t("Trash"),
+                        color = Pc.GalleryTitle,
+                        fontSize = GalleryTitleSize,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+                val any = vm.trashEntries.isNotEmpty()
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 20.dp).height(45.dp).clip(CircleShape)
+                        .background(Pc.Capsule).border(1.dp, Pc.CapsuleEdge, CircleShape)
+                        .clickable(enabled = any) { emptying = true }.padding(horizontal = 18.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        t("Empty the Trash"),
+                        color = if (any) Pc.GalleryTitle else Pc.GallerySize,
+                        fontSize = 16.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+            if (vm.trashEntries.isEmpty()) {
+                Column(
+                    Modifier.fillMaxSize().padding(horizontal = 40.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        t("Nothing in the Trash."),
+                        color = Pc.GalleryText,
+                        fontSize = 17.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        t("What you delete from the gallery waits here until you empty it."),
+                        color = Pc.GallerySize,
+                        fontSize = 14.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                        .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    for (e in vm.trashEntries) {
+                        TrashRow(e, vm.galleryVersion, onRestore = { vm.restoreFromTrash(e) }, onDelete = { asking = e })
+                    }
+                }
+            }
+        }
+    }
+    // taking one away for good asks first
+    Alert(
+        asking,
+        title = { t("Delete Permanently?") },
+        message = { t("There is no getting it back.") },
+        action = t("Delete Permanently"),
+        icon = PcIcons.Trash,
+        onCancel = { asking = null },
+        onAction = { e ->
+            vm.deleteFromTrashForGood(e)
+            asking = null
+        },
+    )
+    // and so does emptying it
+    Alert(
+        emptying,
+        title = { t("Empty the Trash?") },
+        message = { t("What is in the Trash goes for good.") },
+        action = t("Empty the Trash"),
+        icon = PcIcons.Trash,
+        onCancel = { emptying = false },
+        onAction = {
+            vm.emptyTrash()
+            emptying = false
+        },
+    )
+}
+
+/** One deleted artwork or stack: what it is, and the way to put it back or to take it away. */
+@Composable
+private fun TrashRow(e: GalleryEntry, version: Int, onRestore: () -> Unit, onDelete: () -> Unit) {
+    val top = when (e) {
+        is Artwork -> e
+        is io.github.artcraftandroid.procraft.gallery.Stack -> e.artworks.firstOrNull()
+    }
+    Row(
+        Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(14.dp)).background(Pc.Capsule)
+            .border(1.dp, Pc.CapsuleEdge, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TrashThumb(top, version)
+        Column(Modifier.weight(1f).padding(start = 12.dp, end = 10.dp)) {
+            Text(
+                e.name,
+                color = Pc.GalleryTitle,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (e is io.github.artcraftandroid.procraft.gallery.Stack) {
+                Text(t("%d artworks").format(e.artworks.size), color = Pc.GallerySize, fontSize = 12.sp, maxLines = 1)
+            }
+        }
+        TrashButton(t("Restore"), false, onRestore)
+        Spacer(Modifier.width(8.dp))
+        TrashButton(t("Delete Permanently"), true, onDelete)
+    }
+}
+
+/** A deleted artwork's picture (a stack's first), as its cell showed it. */
+@Composable
+private fun TrashThumb(a: Artwork?, version: Int) {
+    val path = a?.thumbnail?.path
+    val image by produceState<ImageBitmap?>(null, path, a?.modified, version) {
+        val decoded = withContext(Dispatchers.IO) { path?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
+        if (decoded != null && path != null) ThumbnailsShown.put(path, decoded)
+        value = decoded ?: value
+    }
+    Box(
+        Modifier.size(60.dp).clip(RoundedCornerShape(10.dp)).background(Pc.CapsuleEdge),
+        contentAlignment = Alignment.Center,
+    ) {
+        image?.let { shown ->
+            Image(bitmap = shown, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+    }
+}
+
+/** A deleted artwork's choice: put it back, or take it away for good (red, as the gallery's Delete). */
+@Composable
+private fun TrashButton(label: String, destructive: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.height(34.dp).clip(RoundedCornerShape(10.dp))
+            .background(if (destructive) SwipeDeleteFill else Pc.CapsuleEdge)
+            .clickable(onClick = onClick).padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            color = if (destructive) Color.White else Pc.GalleryText,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}

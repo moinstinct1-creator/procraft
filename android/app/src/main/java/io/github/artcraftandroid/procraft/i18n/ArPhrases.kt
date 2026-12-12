@@ -66,9 +66,13 @@ internal object ArPhrases {
     fun delete(name: Any?): String =
         if (Lang.arabic) "حذف \"$name\"؟" else "Delete “$name”?"
 
-    /** Its ${st.artworks.size} artworks go with it. This can't be undone. (row 702) */
+    /** Its ${st.artworks.size} artworks go with it. You can get them back from the trash. (row 702) */
     fun itsArtworksGo(count: Any?): String =
-        if (Lang.arabic) "ستُحذف معها $count من الأعمال. ولا رجعة عنه." else "Its $count artworks go with it. This can't be undone."
+        if (Lang.arabic) {
+            "ستُحذف معها $count من الأعمال. ويمكن إرجاعها من «المحذوفات»."
+        } else {
+            "Its $count artworks go with it. You can get them back from the trash."
+        }
 
     /** This is ProCraft's 32-bit version ... and your artworks stay. (row 117) */
     fun wrongBuild(): String =
@@ -109,6 +113,20 @@ internal object ArPhrases {
     private val names = mapOf(
         // the app's own name wherever it is drawn through t()
         "ProCraft" to "المرسم",
+        // the trash (المحذوفات: his word for it), waiting for its rows in the workbook
+        "Trash" to "المحذوفات",
+        "Restore" to "إرجاع",
+        "Delete Permanently" to "حذف نهائي",
+        "Delete Permanently?" to "حذف نهائي؟",
+        "There is no getting it back." to "لا رجعة بعده.",
+        "Empty the Trash" to "تفريغ المحذوفات",
+        "Empty the Trash?" to "تفريغ المحذوفات؟",
+        "What is in the Trash goes for good." to "يُحذف ما في المحذوفات حذفًا نهائيًا، ولا رجعة بعده.",
+        "Nothing in the Trash." to "لا شيء في المحذوفات.",
+        "What you delete from the gallery waits here until you empty it." to
+            "ما تحذفه من المعرض يبقى هنا حتى تُفرّغه.",
+        "It was not put back. Try again." to "لم يُرجَع. أعد المحاولة.",
+        "You can get it back from the trash." to "يمكن إرجاعه من «المحذوفات».",
         "Multiply" to "ضرب",
         "Color Burn" to "حرق اللون",
         "Linear Burn" to "حرق خطي",

@@ -174,6 +174,13 @@ struct ArtworkFile {
     /// The layer a plugin's artwork's picture is in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     plugin_layer: Option<u64>,
+    /// The canvas a plugin's artwork's data is of, where the canvas was resized with the plugin off
+    /// since it was saved: its cells are of that canvas, and are taken to this one as it opens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    plugin_size: Option<[u32; 2]>,
+    /// The map from this canvas's pixels to that canvas's, with `plugin_size`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    plugin_to_size: Option<[f32; 6]>,
     /// The values of plugins' controls kept with the artwork (`artwork` in their manifests), by
     /// their keys (`<id>.<key>`), a switch 1 or 0.
     #[serde(
@@ -279,6 +286,9 @@ pub(crate) struct SaveSnapshot {
     more_pictures: Vec<Option<Arc<Vec<u8>>>>,
     /// A plugin's artwork's data, if it is one.
     plugin_data: Option<Vec<u8>>,
+    /// The plugin's artwork's layer and what that layer holds under the plugin's ink
+    /// (premultiplied RGBA, the canvas's size): the ink is never written with it.
+    plugin_base: Option<(LayerId, Vec<u8>)>,
     /// The data of each plugin's layer (empty while it has none yet), for its file beside the
     /// layer's pixels; those whose data couldn't be read left out.
     layer_data: Vec<(LayerId, Arc<Vec<u8>>)>,
@@ -519,6 +529,8 @@ impl crate::State {
                 .as_ref()
                 .map(|a| a.layer.0)
                 .or_else(|| self.plugin_opened.as_ref().and_then(|o| o.layer)),
+            plugin_size: self.plugin_opened.as_ref().and_then(|o| o.size).map(|(w, h)| [w, h]),
+            plugin_to_size: self.plugin_opened.as_ref().and_then(|o| o.to_size),
             plugin_values: self.plugin_values.clone(),
         };
         let mut layers = Vec::new();
@@ -678,6 +690,13 @@ impl crate::State {
             .as_ref()
             .map(|a| a.kept.clone())
             .or_else(|| self.plugin_opened.as_ref().and_then(|o| o.data.clone()));
+        // what the plugin's layer holds under its ink: its own pixels, written in its place (see
+        // `write_artwork`) — nothing where it holds nothing, and the canvas's size either way
+        let plugin_base = self.plugin_artwork.as_ref().map(|a| {
+            let each = self.doc.width() as usize * self.doc.height() as usize * 4;
+            let base = a.base.clone().filter(|base| base.len() == each).unwrap_or_else(|| vec![0; each]);
+            (a.layer, base)
+        });
         let layer_data = self
             .doc
             .layers()
@@ -698,6 +717,7 @@ impl crate::State {
             reference_picture,
             more_pictures,
             plugin_data,
+            plugin_base,
             layer_data,
             stores,
             stores_kept,
@@ -1039,6 +1059,7 @@ fn write_artwork(saved: &mut Saved, dir: &Path, snapshot: SaveSnapshot) -> Resul
         reference_picture,
         more_pictures,
         plugin_data,
+        plugin_base,
         layer_data,
         stores,
         stores_kept,
@@ -1091,8 +1112,24 @@ fn write_artwork(saved: &mut Saved, dir: &Path, snapshot: SaveSnapshot) -> Resul
         // only those not already there as they are, encoded and written side by side, each
         // layer's PNG made in memory before it is written
         let each = w as usize * h as usize * 4;
+        // a plugin's layer is kept as what it holds under the plugin's ink: the ink is drawn from
+        // the plugin's data every time the artwork opens, so writing it with the layer as well
+        // would draw it again over itself
+        let under = plugin_base.filter(|(_, base)| base.len() == each);
+        if let Some((layer, base)) = &under {
+            log::info!(
+                "saving: canvas {w}x{h}, layer {}'s base {} bytes, its data {} bytes",
+                layer.0,
+                base.len(),
+                plugin_data.as_ref().map(Vec::len).unwrap_or(0)
+            );
+        }
         let results = procraft_engine::par::side_by_side_within(&layers, each, |(id, _, rgba)| {
-            stage_beside(&layer_path(dir, *id), |p| write_png(p, w, h, rgba, &[]))
+            let pixels = match &under {
+                Some((layer, base)) if layer == id => base.as_slice(),
+                _ => rgba.as_slice(),
+            };
+            stage_beside(&layer_path(dir, *id), |p| write_png(p, w, h, pixels, &[]))
         });
         // every one written kept track of, so a failure among them leaves none of them beside
         let mut failed = None;
@@ -1438,6 +1475,8 @@ impl CanvasSession {
                 kind,
                 data: fs::read(dir.join(PLUGIN_DATA)).ok(),
                 layer: file.plugin_layer,
+                size: file.plugin_size.map(|[w, h]| (w, h)).filter(|(w, h)| *w > 0 && *h > 0),
+                to_size: file.plugin_to_size,
             });
         }
         Ok(session)
