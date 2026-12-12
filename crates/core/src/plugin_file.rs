@@ -3418,6 +3418,12 @@ pub(crate) mod tests {
         artwork_file(id, kinds, crate::plugin_run::tests::MARKS)
     }
 
+    /// A plugin making artworks of marks (`MARKS`) whose artworks take the canvas's new size: the
+    /// plugin a crop carries, rather than one that shows what it drew.
+    pub(crate) fn marks_that_take_a_new_canvas_file(id: &str, kinds: Value) -> Vec<u8> {
+        artwork_file(id, kinds, &crate::plugin_run::tests::marks_that_take_a_new_canvas())
+    }
+
     /// A plugin making artworks of its own, of kinds `kinds`, with the code `text` (WAT).
     fn artwork_file(id: &str, kinds: Value, text: &str) -> Vec<u8> {
         let module = wat::parse_str(text).unwrap();
