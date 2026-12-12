@@ -240,6 +240,21 @@ impl CanvasSession {
 }
 
 impl CanvasSession {
+    /// Makes the canvas `width` × `height` pixels, `to_old` mapping a new pixel to the one it came
+    /// from: one undo step, as a crop is, and what the plugin's artwork is told as it happens. False
+    /// where the canvas isn't shown yet, or the GPU couldn't make the new canvas.
+    pub(crate) fn resize_canvas_to(&self, width: u32, height: u32, to_old: Affine) -> bool {
+        self.text_end(true);
+        let mut guard = self.shared.lock();
+        let st = &mut *guard;
+        st.finish_stroke();
+        st.settle();
+        if st.canvas.is_none() || st.gpu.is_none() || width == 0 || height == 0 {
+            return false;
+        }
+        self.apply_crop(st, Crop { width, height, to_old })
+    }
+
     /// Keeps the canvas `c` makes, as one undo step: the document, every layer's pixels, and the
     /// view, which stays where it was on the screen.
     fn apply_crop(&self, st: &mut State, c: Crop) -> bool {
@@ -322,23 +337,53 @@ impl CanvasSession {
             let from = (sw, sh);
             let to = (st.doc.width(), st.doc.height());
             let m = [c.to_old.a, c.to_old.b, c.to_old.c, c.to_old.d, c.to_old.e, c.to_old.f];
-            if let Some(artwork) = st.plugin_artwork.as_mut()
-                && artwork.canvas.reshape(from, to, m)
-                && let Some(data) = artwork.canvas.save()
-            {
-                artwork.kept = data;
-                // the steps it kept were of the canvas it no longer draws on: undo of one of them
-                // would load a drawing of the old size over this one
-                artwork.undo.clear();
-                artwork.redo.clear();
+            if let Some(mut artwork) = st.plugin_artwork.take() {
+                // what the layer holds under the ink is the canvas's own pixels: taken as the crop
+                // takes them, so the drawing stays where the picture puts it
+                let base = artwork.base.take();
+                artwork.base = match base {
+                    Some(base) if base.len() == from.0 as usize * from.1 as usize * 4 => {
+                        let taken = resample(&base, from.0, from.1, &c);
+                        (taken.len() == to.0 as usize * to.1 as usize * 4).then_some(taken)
+                    }
+                    _ => None,
+                };
+                if artwork.canvas.reshape(from, to, m) {
+                    if let Some(data) = artwork.canvas.save() {
+                        artwork.kept = data;
+                    }
+                    // the steps it kept were of the canvas it no longer draws on: undo of one of
+                    // them would load a drawing of the old size over this one
+                    artwork.undo.clear();
+                    artwork.redo.clear();
+                    st.plugin_artwork = Some(artwork);
+                } else {
+                    // a plugin that can't take the new canvas draws no picture of it: what the crop
+                    // carried is the layer's own pixels now, kept as they are, and its data is kept
+                    // with the canvas it is of for a canvas it can draw on
+                    log::warn!("a plugin's artwork couldn't take the canvas's new size: it shows what it drew");
+                    st.plugin_opened = Some(crate::plugin_artwork::PluginOpened {
+                        kind: artwork.kind,
+                        data: Some(artwork.kept),
+                        layer: Some(artwork.layer.0),
+                        size: Some(from),
+                        to_size: Some(m),
+                    });
+                }
             }
         }
         // (its picture is the one the crop carried: a re-anchored lattice draws the same pixels, so
         // nothing is put over the layer again — that would be an undo step of its own, and one undo
         // would take the whole drawing with it)
         // a plugin's artwork opened with the plugin off keeps its data for when it is on: a crop
-        // leaves that data describing the canvas it no longer is, so it goes with the canvas it was
-        st.plugin_opened = None;
+        // leaves that data describing the canvas it no longer is, so the size it is of and the map
+        // to it are kept, and opening it asks the plugin to take this canvas
+        if let Some(opened) = st.plugin_opened.as_mut() {
+            let to_size = opened.to_size.map(|m| Affine { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] });
+            let taken = c.to_old.then(to_size.unwrap_or(Affine::IDENTITY));
+            opened.size = opened.size.or(Some((sw, sh)));
+            opened.to_size = Some([taken.a, taken.b, taken.c, taken.d, taken.e, taken.f]);
+        }
         // the canvas stays where it was on the screen: the same point at the screen's middle, at
         // the zoom the new canvas's pixels need (the whole canvas fitted where that can't be)
         let carried =

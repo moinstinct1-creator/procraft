@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "kufic-grid"
-version = "0.6.3"
+version = "0.6.5"
 dependencies = [
  "procraft-plugin-kit",
 ]

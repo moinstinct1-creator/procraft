@@ -30,7 +30,7 @@ use kit::canvas::{Artwork, Brush, DrawList, Phase, Tool};
 /// The plugin's controls, by their place in `craft-extension.json`: whether the grid shows, whether
 /// the small squares where two rectangles cross take colour, and how many small squares a big square
 /// counts.
-static CONTROLS: kit::Controls<5> = kit::Controls::new([1.0, 0.0, 3.0, 0.0, 1.0]);
+static CONTROLS: kit::Controls<7> = kit::Controls::new([1.0, 0.0, 3.0, 0.0, 1.0, 0.0, 0.0]);
 
 kit::controls!(CONTROLS);
 
@@ -39,6 +39,21 @@ const CROSSINGS: usize = 1;
 const WIDTH: usize = 2;
 const INK: usize = 3;
 const COUNTS: usize = 4;
+const ACROSS: usize = 5;
+const DOWN: usize = 6;
+
+/// The most big squares a side the setting may ask for.
+const MOST_SQUARES: i32 = 40;
+
+/// How many big squares the setting asks for, `setting` whole and in range: none where it is left
+/// at nothing, which keeps the module as it is.
+fn squares_asked(setting: usize) -> i32 {
+    let told = CONTROLS.get(setting);
+    if !told.is_finite() {
+        return 0;
+    }
+    (told.round() as i32).clamp(0, MOST_SQUARES)
+}
 
 /// One module, a big square and the band after it, in canvas pixels at every setting: the block keeps
 /// its size on screen, so changing the setting changes how thick the band is, not how big the square
@@ -180,8 +195,8 @@ pub struct KuficGrid {
     /// Where the lattice's first cell starts, canvas pixels: a crop moves the lattice with the
     /// pixels, and its pitch does not change.
     origin: (f32, f32),
-    /// A module's size, canvas pixels: the same at every setting, and scaled only when a resize
-    /// resamples the picture.
+    /// A module's size, canvas pixels: the same at every setting, and the same after a resize —
+    /// the lattice's reach is what a resize changes, not its squares.
     module: f32,
     /// The shapes filled, by their place in the lattice, each with the colour it was filled with.
     shapes: BTreeMap<(i32, i32), u32>,
@@ -196,18 +211,36 @@ pub struct KuficGrid {
 }
 
 impl KuficGrid {
+    /// What the app is told of the lattice, packed: the module in canvas pixels (whole), then how
+    /// many squares it asks for down, then across. 0 where the setting asks for none.
+    fn lattice(&self) -> i32 {
+        // a count left at nothing is the canvas's own: the setting says how many squares the canvas
+        // should hold, and one drawn before it was set holds as many as it does, so the app is told
+        // its counts from the first moment it opens it
+        let asked = |setting: usize, of_the_canvas: i32| {
+            let told = squares_asked(setting);
+            if told > 0 { told } else { of_the_canvas }.clamp(1, 255)
+        };
+        let (across, down) = (asked(ACROSS, self.columns()), asked(DOWN, self.rows()));
+        let module = self.module.round().clamp(0.0, 65_535.0) as i32;
+        (module << 16) | (down << 8) | across
+    }
+
     fn cell(&self) -> f32 {
         self.module / (units() + 1) as f32
     }
 
     /// How many units the canvas is wide, and tall: the last may be cut short by the canvas's edge.
+    /// Counted over the canvas itself, not from the lattice's corner: a canvas that grew about its
+    /// middle has the lattice's corner inside it, and the squares before that corner are on the
+    /// canvas too.
     fn columns(&self) -> i32 {
-        let columns = ((self.width as f32 - self.origin.0) / self.cell()).ceil();
+        let columns = (self.width as f32 / self.cell()).ceil();
         if columns.is_finite() { (columns as i32).max(0) } else { 0 }
     }
 
     fn rows(&self) -> i32 {
-        let rows = ((self.height as f32 - self.origin.1) / self.cell()).ceil();
+        let rows = (self.height as f32 / self.cell()).ceil();
         if rows.is_finite() { (rows as i32).max(0) } else { 0 }
     }
 
@@ -473,7 +506,7 @@ impl Artwork for KuficGrid {
         }
         // the lattice keeps its pitch unless the picture itself was resampled, and its corner moves
         // with the picture; the cells carry on the same spacing out to whatever the canvas is now
-        let pitch = self.module / (units() + 1) as f32 / scale;
+        let pitch = self.module / (units() + 1) as f32;
         if !(pitch > 0.0) {
             return false;
         }
@@ -490,8 +523,8 @@ impl Artwork for KuficGrid {
             let (x1, y1) = (x0 + wide as f32 * self.cell(), y0 + high as f32 * self.cell());
             let (nx0, ny0) = inverse(x0, y0);
             let (nx1, ny1) = inverse(x1, y1);
-            let (left, right) = (nx0.min(nx1), nx0.max(nx1));
-            let (above, below) = (ny0.min(ny1), ny0.max(ny1));
+            let (left, _right) = (nx0.min(nx1), nx0.max(nx1));
+            let (above, _below) = (ny0.min(ny1), ny0.max(ny1));
             let at_x = ((left - ox) / pitch).round() as i32;
             let at_y = ((above - oy) / pitch).round() as i32;
             let period = units() + 1;
@@ -646,6 +679,16 @@ impl Artwork for KuficGrid {
 
 kit::canvas!(KuficGrid);
 
+/// What the lattice asks for, for the app to size the canvas by: the module in canvas pixels, and
+/// the squares across and down, packed as `module << 16 | down << 8 | across` (0 where it asks for
+/// none). The module never changes with them, so a canvas that holds more squares is a bigger
+/// canvas, not bigger squares.
+#[unsafe(no_mangle)]
+pub extern "C" fn procraft_canvas_lattice() -> i32 {
+    let held = HELD.artwork.lock().unwrap_or_else(|e| e.into_inner());
+    held.as_ref().map_or(0, |(grid, _, _)| grid.lattice())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -727,7 +770,7 @@ mod tests {
         // and the cells stay, and the counts are of the canvas it is now
         assert!(grid.reshape((400, 400), (300, 340), [1.0, 0.0, 0.0, 1.0, 100.0, 60.0]));
         let cropped = state(&grid);
-        assert_eq!((cropped.0, cropped.1, cropped.2, cropped.3), ((-100.0, -60.0), MODULE, 10, 10));
+        assert_eq!((cropped.0, cropped.1, cropped.2, cropped.3), ((-100.0, -60.0), MODULE, 8, 9));
         for (was, now) in fresh.4.iter().zip(&cropped.4) {
             assert!((now.0 - (was.0 - 100.0)).abs() < 0.01 && (now.1 - (was.1 - 60.0)).abs() < 0.01, "{was:?} {now:?}");
         }
@@ -762,6 +805,93 @@ mod tests {
 
     /// (The controls are one global: these run one at a time, as the app tells a plugin one value.)
     #[test]
+    fn a_lattice_with_no_count_set_of_its_own_reports_the_canvas_s() {
+        // eight squares of forty pixels, the counts left at nothing
+        let grid = KuficGrid::new(320, 320);
+        assert_eq!(grid.lattice(), (160 << 16) | (8 << 8) | 8, "the canvas's own counts, eight each way");
+        // and a canvas a square wider says nine across, still eight down
+        let wider = KuficGrid::new(360, 320);
+        assert_eq!(wider.lattice(), (160 << 16) | (8 << 8) | 9);
+    }
+
+    #[test]
+    fn a_square_added_at_the_side_keeps_every_shape_through_a_save() {
+        let mut grid = drawn(320, 320);
+        let before: Vec<_> = grid.shapes.keys().map(|&at| (at, ink_box(&grid, at))).collect();
+        assert!(!before.is_empty());
+        // one square added at the right: the canvas a square wider, the cells where they were
+        assert!(grid.reshape((320, 320), (360, 320), [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]));
+        let kept: Vec<_> = grid.shapes.keys().map(|&at| (at, ink_box(&grid, at))).collect();
+        assert_eq!(before, kept, "every shape is where it was");
+        let back = KuficGrid::load(360, 320, &grid.save()).expect("what it saved loads");
+        let after: Vec<_> = back.shapes.keys().map(|&at| (at, ink_box(&back, at))).collect();
+        assert_eq!(before, after, "and every one is there when it opens again");
+    }
+
+    #[test]
+    fn a_resized_canvas_keeps_the_lattice_s_squares_and_changes_only_its_reach() {
+        let mut grid = drawn(400, 400);
+        let cell = grid.cell();
+        assert_eq!((cell, grid.columns(), grid.rows()), (40.0, 10, 10), "a unit of forty, ten each way");
+        // the picture resampled to twice the size: the squares keep their size, the reach doubles
+        assert!(grid.reshape((400, 400), (800, 800), [0.5, 0.0, 0.0, 0.5, 0.0, 0.0]));
+        assert_eq!(grid.cell(), cell, "the squares are the size they were");
+        assert_eq!((grid.columns(), grid.rows()), (20, 20), "and there are twice as many of them");
+        // and halved: fewer of them, the same size
+        assert!(grid.reshape((800, 800), (400, 400), [2.0, 0.0, 0.0, 2.0, 0.0, 0.0]));
+        assert_eq!(grid.cell(), cell, "the squares are the size they were");
+        assert_eq!((grid.columns(), grid.rows()), (10, 10));
+    }
+
+    /// The lattice's boundaries along each axis, counted from the lattice itself: every place a
+    /// square starts or ends, from the canvas's edge to its other edge. The squares plus one.
+    fn boundaries(grid: &KuficGrid) -> (usize, usize) {
+        let count = |origin: f32, extent: f32| {
+            let module = grid.module;
+            if !(module > 0.0) {
+                return 0;
+            }
+            let first = ((0.0 - origin) / module).ceil() as i32;
+            let last = ((extent - origin) / module).floor() as i32;
+            (last - first + 1).max(0) as usize
+        };
+        (count(grid.origin.0, grid.width as f32), count(grid.origin.1, grid.height as f32))
+    }
+
+    /// (The controls are one global: these run one at a time, as the app tells a plugin one value.)
+    #[test]
+    fn a_count_change_adds_and_removes_whole_lines_and_the_squares_keep_their_size() {
+        // eight squares each way on a canvas of eight modules, as the app sizes it
+        let mut grid = KuficGrid::new(1280, 1280);
+        CONTROLS.told(GRID as i32, 1.0);
+        CONTROLS.told(COUNTS as i32, 0.0);
+        CONTROLS.told(ACROSS as i32, 8.0);
+        CONTROLS.told(DOWN as i32, 8.0);
+        assert_eq!(boundaries(&grid), (9, 9), "eight squares: nine boundaries each way");
+        // ten across and seven down: the app makes the canvas ten modules by seven, the same
+        // squares centred in it — 320 wider, 160 shorter, so the old canvas sits at (160, -80)
+        assert!(grid.reshape((1280, 1280), (1600, 1120), [1.0, 0.0, 0.0, 1.0, -160.0, 160.0]));
+        CONTROLS.told(ACROSS as i32, 10.0);
+        CONTROLS.told(DOWN as i32, 7.0);
+        CONTROLS.told(GRID as i32, 1.0);
+        CONTROLS.told(COUNTS as i32, 0.0);
+        let (up, across) = boundaries(&grid);
+        let (units_wide, units_high) = (grid.columns(), grid.rows());
+        assert_eq!(grid.module, MODULE, "the squares are the size they were");
+        assert_eq!((squares(units_wide, units()), squares(units_high, units())), (10, 7), "ten squares by seven");
+        // ten squares across: eleven boundaries, two more than the eight it had; seven down: eight,
+        // one fewer. The squares plus one, as the counts read.
+        assert_eq!((up, across), (11, 8), "eleven boundaries up the canvas and eight across it");
+        // and the corner moved with the picture, so nothing slid: the lattice is centred as it was
+        assert_eq!(grid.origin, (160.0, -160.0));
+        // the settings put back as they were found
+        CONTROLS.told(ACROSS as i32, 0.0);
+        CONTROLS.told(DOWN as i32, 0.0);
+        CONTROLS.told(GRID as i32, 1.0);
+        CONTROLS.told(COUNTS as i32, 1.0);
+    }
+
+    #[test]
     fn the_width_setting_re_lays_the_lattice_where_it_stands() {
         let grid = drawn(400, 400);
         let before = state(&grid);
@@ -789,7 +919,7 @@ mod tests {
         assert_eq!(grid.origin, (-200.0, -100.0));
         assert_eq!(grid.module, MODULE);
         assert_eq!((grid.width, grid.height), (800, 700));
-        assert_eq!((grid.columns(), grid.rows()), (25, 20));
+        assert_eq!((grid.columns(), grid.rows()), (20, 18));
     }
 
     #[test]

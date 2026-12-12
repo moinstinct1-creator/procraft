@@ -354,6 +354,10 @@ const CANVAS_DRAW: &str = "procraft_canvas_draw";
 const CANVAS_OUT: &str = "procraft_canvas_out";
 const CANVAS_SAVE: &str = "procraft_canvas_save";
 const CANVAS_RESHAPE: &str = "procraft_canvas_reshape";
+/// What the plugin says of its lattice: how many squares it asks for across and down, and how many
+/// canvas pixels one of them is, packed as `module << 16 | down << 8 | across` (0 where it doesn't
+/// say). A plugin whose canvas isn't a lattice of squares has no such call.
+const CANVAS_LATTICE: &str = "procraft_canvas_lattice";
 const CANVAS_IN: &str = "procraft_canvas_in";
 const CANVAS_LOAD: &str = "procraft_canvas_load";
 const CANVAS_TOOL: &str = "procraft_canvas_tool";
@@ -968,6 +972,8 @@ struct CanvasCalls {
     tool: Option<TypedFunc<(i32, i32, f32, f32), ()>>,
     /// Told the canvas changed shape under it, if it can take that in (0 for yes).
     reshape: Option<TypedFunc<(i32, i32, i32, i32, f32, f32, f32, f32, f32, f32), i32>>,
+    /// Told what its lattice asks for, if its canvas is one: `module << 16 | down << 8 | across`.
+    lattice: Option<TypedFunc<(), i32>>,
 }
 
 /// What a plugin's own kinds of layer are reached through (`plugin_layers.rs`).
@@ -1364,6 +1370,7 @@ impl Running {
                     input: instance.get_typed_func(&store, CANVAS_IN).ok()?,
                     load: instance.get_typed_func(&store, CANVAS_LOAD).ok()?,
                     reshape: instance.get_typed_func(&store, CANVAS_RESHAPE).ok(),
+                    lattice: instance.get_typed_func(&store, CANVAS_LATTICE).ok(),
                     tool: instance.get_typed_func(&store, CANVAS_TOOL).ok(),
                 })
             })();
@@ -1740,6 +1747,20 @@ impl Running {
             memory.read(&*store, at, &mut bytes).map_err(|_| Stop::Nonsense)?;
             Ok(bytes)
         })
+    }
+
+    /// The lattice the plugin draws: the squares it asks for across and down, and how many canvas
+    /// pixels one of them is. None where it doesn't say, or where what it draws isn't a lattice.
+    pub(crate) fn canvas_lattice(&mut self) -> Option<(u32, u32, f32)> {
+        let Running { store, canvas, .. } = self;
+        let calls = canvas.as_ref()?;
+        let lattice = calls.lattice.as_ref()?;
+        let (mut left, until) = (CANVAS_FUEL, Instant::now() + MOST_CANVAS_TIME);
+        let told = guarded(|| long_call(store, lattice, (), &mut left, until)).ok()?;
+        let module = f32::from(((told >> 16) & 0xFFFF) as u16);
+        // across in the low byte and down in the one above it, as the lattice's kind packs them
+        let (across, down) = ((told & 0xFF) as u32, ((told >> 8) & 0xFF) as u32);
+        (across > 0 && down > 0 && module > 0.0).then_some((across, down, module))
     }
 
     /// The canvas changed shape under its artwork: `to_old` maps a new pixel to the one it came
@@ -3093,6 +3114,67 @@ pub(crate) mod tests {
             (i32.store (i32.const 0) (local.get $n))
             (call $copy (i32.const 64) (i32.const 40004) (i32.mul (local.get $n) (i32.const 12)))
             (i32.const 0)))"#;
+
+    /// What a canvas of `MARKS` answers when the canvas changes shape: each mark taken through the
+    /// map a new pixel to the one it came from, as the app's own lattice does.
+    pub(crate) const RESHAPE: &str = r#"
+        (func (export "procraft_canvas_reshape")
+              (param $fw i32) (param $fh i32) (param $tw i32) (param $th i32)
+              (param $a f32) (param $b f32) (param $c f32) (param $d f32) (param $e f32) (param $f f32)
+              (result i32)
+            (local $n i32) (local $i i32) (local $at i32) (local $x f32) (local $y f32)
+            (local.set $n (i32.load (i32.const 0)))
+            (block $done (loop $each
+                (br_if $done (i32.ge_u (local.get $i) (local.get $n)))
+                (local.set $at (i32.add (i32.const 64) (i32.mul (local.get $i) (i32.const 12))))
+                (local.set $x (f32.load (local.get $at)))
+                (local.set $y (f32.load offset=4 (local.get $at)))
+                (f32.store (local.get $at)
+                    (f32.add
+                        (f32.add (f32.mul (local.get $a) (local.get $x)) (f32.mul (local.get $c) (local.get $y)))
+                        (local.get $e)))
+                (f32.store offset=4 (local.get $at)
+                    (f32.add
+                        (f32.add (f32.mul (local.get $b) (local.get $x)) (f32.mul (local.get $d) (local.get $y)))
+                        (local.get $f)))
+                (local.set $i (i32.add (local.get $i) (i32.const 1)))
+                (br $each)))
+            (i32.const 0))"#;
+
+    /// `MARKS` with [`RESHAPE`]: an artwork of it stays the plugin's through a crop, its marks taken
+    /// where the picture's are.
+    pub(crate) fn marks_that_take_a_new_canvas() -> String {
+        let end = MARKS.rfind(')').expect("the module's end");
+        let mut text = MARKS.to_owned();
+        text.insert_str(end, RESHAPE);
+        text
+    }
+
+    /// What a lattice says of itself: the squares it asks for across and down from its controls, and
+    /// how many canvas pixels one of them is, packed as the app reads it (`module << 16 | down << 8 |
+    /// across`).
+    pub(crate) const LATTICE: &str = r#"
+        (global $across (mut i32) (i32.const 8))
+        (global $down (mut i32) (i32.const 8))
+        (func (export "procraft_control") (param $index i32) (param $value f32)
+            (if (i32.eq (local.get $index) (i32.const 0))
+                (then (global.set $across (i32.trunc_f32_s (local.get $value)))))
+            (if (i32.eq (local.get $index) (i32.const 1))
+                (then (global.set $down (i32.trunc_f32_s (local.get $value))))))
+        (func (export "procraft_canvas_lattice") (result i32)
+            (i32.or
+                (i32.or (i32.shl (i32.const 40) (i32.const 16)) (i32.shl (global.get $down) (i32.const 8)))
+                (global.get $across)))"#;
+
+    /// `MARKS` with [`RESHAPE`] and [`LATTICE`]: an artwork of squares forty pixels each, of the
+    /// counts its controls give, which a canvas resized to hold more of them is told.
+    pub(crate) fn lattice_that_takes_a_new_canvas() -> String {
+        let end = MARKS.rfind(')').expect("the module's end");
+        let mut text = MARKS.to_owned();
+        text.insert_str(end, RESHAPE);
+        text.insert_str(end + RESHAPE.len(), LATTICE);
+        text
+    }
 
     /// A picture: red across, green down, the hue in blue.
     pub(crate) const PICTURE: &str =

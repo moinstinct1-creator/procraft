@@ -504,6 +504,16 @@ impl PluginCanvas {
         *self.stopped.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// The lattice it draws, where what it draws is a lattice of squares: the squares it asks for
+    /// across and down, and how many canvas pixels one of them is. None where it doesn't say.
+    pub(crate) fn lattice(&self) -> Option<(u32, u32, f32)> {
+        if self.stop().is_some() {
+            return None;
+        }
+        let mut running = self.running();
+        running.canvas_lattice()
+    }
+
     /// The canvas changed shape under what it draws: `to_old` maps a new canvas pixel to the one it
     /// came from, the same map the app gave its own layers. False where the plugin doesn't take the
     /// change (one that predates the call, or whose artwork can't be re-anchored); it is left as it

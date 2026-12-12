@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "io.github.moinstinct1.kufic-grid",
   "name": "الكوفي",
-  "version": "0.6.3",
+  "version": "0.6.5",
   "holds": [
     "hooks"
   ],
@@ -74,6 +74,28 @@
       "type": "switch",
       "label": "أرقام الأبعاد",
       "starts": true,
+      "place": "canvas",
+      "artwork": true
+    },
+    {
+      "key": "across",
+      "type": "slider",
+      "label": "أبعاد الكوفي: المربعات أفقيًا",
+      "least": 0,
+      "most": 40,
+      "step": 1,
+      "starts": 0,
+      "place": "canvas",
+      "artwork": true
+    },
+    {
+      "key": "down",
+      "type": "slider",
+      "label": "أبعاد الكوفي: المربعات رأسيًا",
+      "least": 0,
+      "most": 40,
+      "step": 1,
+      "starts": 0,
       "place": "canvas",
       "artwork": true
     }
