@@ -1698,8 +1698,10 @@ mod tests {
     fn the_last_artwork_of_a_stack_comes_back_to_the_gallery_that_took_its_stack() {
         let (root, store, _dirs) = mixed_gallery();
         let alone = artwork(&store, "Alone", None);
-        let stack = store.stack(vec![alone.clone()]);
-        assert!(store.delete(alone));
+        let stack = store.stack(vec![alone]);
+        // the artwork itself, where the stack put it (the folder it had went into the stack)
+        let inside = store.list(Some(stack.clone()))[0].dir().to_owned();
+        assert!(store.delete(inside));
         // the emptied stack went with it
         assert!(!Path::new(&stack).exists());
         let back = store.restore(store.trash()[0].dir().to_owned());
