@@ -231,6 +231,7 @@ fun BoxScope.CropOverlay(vm: CanvasViewModel) {
         listOf(
             ToolButton(t("Cancel")) { vm.endCrop(false) },
             ToolButton(t("Settings"), chosen = vm.cropSettingsOpen) { vm.cropSettingsOpen = !vm.cropSettingsOpen },
+            ToolButton(t("Rotate")) { vm.rotateCanvasQuarter() },
             ToolButton(t("Reset")) { vm.resetCrop() },
         ),
         onDone = { vm.endCrop(true) },

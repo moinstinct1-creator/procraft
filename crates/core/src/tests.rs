@@ -11304,7 +11304,7 @@ fn a_picture_becomes_a_source_fitted_on_black() {
 }
 
 #[test]
-fn an_artwork_reopens_fitted_at_the_quarter_turn_nearest_how_it_was_left() {
+fn an_artwork_reopens_where_it_was_left_at_the_quarter_turn_nearest_how_it_was_left() {
     let Some(s) = session(100, 100) else { return };
     let dir = std::env::temp_dir().join(format!("procraft-view-{}", std::process::id()));
     let path = dir.to_string_lossy().into_owned();
@@ -11313,9 +11313,12 @@ fn an_artwork_reopens_fitted_at_the_quarter_turn_nearest_how_it_was_left() {
         s.shared.lock().view = Some(View::fit((100, 100), (100, 100)));
         s.view_gesture(50.0, 50.0, 7.0, -3.0, 2.5, degrees.to_radians());
         s.save(path.clone()).unwrap();
+        // the view it was left at: the canvas point at the screen's middle, its zoom and its turn
+        let left = s.shared.lock().view.unwrap().to_screen();
+        let left = [left.a, left.b, left.c, left.d, left.e, left.f];
         let t = CanvasSession::open(path.clone()).unwrap();
         assert_eq!(t.shown_turns(), turns, "{degrees}");
-        // opened fitted at that turn: the zoom and the place from before not kept
+        // the gallery's picture of it stays fitted at that turn
         let fitted = View::fit_turned((100, 100), (100, 100), [0.0; 4], turns as i32).to_screen();
         let fitted = vec![fitted.a, fitted.b, fitted.c, fitted.d, fitted.e, fitted.f];
         let m = t.opening_view_matrix(100, 100);
@@ -11325,7 +11328,9 @@ fn an_artwork_reopens_fitted_at_the_quarter_turn_nearest_how_it_was_left() {
             st.window_size = (100, 100);
             st.place_view();
         }
-        assert_eq!(t.view_matrix(), m, "{degrees}");
+        // shown where it was left: the same point at the middle, the same zoom and turn
+        let m = t.view_matrix();
+        assert!(m.iter().zip(&left).all(|(a, b)| (a - b).abs() < 1e-2), "{degrees}: {m:?} vs {left:?}");
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -11353,8 +11358,8 @@ fn fitted_at(m: &[f32], side: u32, turns: u32) -> bool {
 }
 
 /// With Canvas Orientation Memory on, an artwork left turned a quarter turn by the fingers reopens
-/// at that turn, fitted, and keeps it left again; with it off, the turn it is kept at stays as it
-/// was, so one kept upright reopens upright and fitted however it was left.
+/// at that turn, where it was left, and keeps it left again; with it off, the turn it is kept at
+/// stays as it was, so one kept upright reopens upright, where it was left however that was.
 #[test]
 fn an_artwork_left_turned_reopens_at_its_turn_with_orientation_memory_and_upright_without() {
     use std::f32::consts::FRAC_PI_2;
@@ -11368,14 +11373,19 @@ fn an_artwork_left_turned_reopens_at_its_turn_with_orientation_memory_and_uprigh
         // turned 90 degrees clockwise by two fingers, zoomed in and moved, then left
         s.view_gesture(50.0, 50.0, 6.0, -4.0, 1.7, FRAC_PI_2);
         assert_eq!(std::sync::Arc::clone(&s).save_to_leave(path.clone()), crate::Leaving::Left);
+        // the view it was left at, which the canvas comes back to
+        let left = s.shared.lock().view.unwrap().to_screen();
+        let left = [left.a, left.b, left.c, left.d, left.e, left.f];
         let turns = if memory { 1 } else { 0 };
         for round in 0..2 {
             let t = opened_shown(&path, 100, memory, &gpu);
             assert_eq!(t.shown_turns(), turns, "memory {memory}, round {round}");
-            // fitted at that turn as it opens and once shown: the zoom and the place not kept
-            let m = t.opening_view_matrix(100, 100);
-            assert!(fitted_at(&m, 100, turns), "memory {memory}, round {round}: {m:?}");
-            assert_eq!(t.view_matrix(), m, "memory {memory}, round {round}");
+            // shown where it was left: the zoom and the place kept, as the turn is
+            let m = t.view_matrix();
+            assert!(
+                m.iter().zip(&left).all(|(a, b)| (a - b).abs() < 1e-2),
+                "memory {memory}, round {round}: {m:?} vs {left:?}"
+            );
             // left again untouched, it comes back the same
             assert_eq!(std::sync::Arc::clone(&t).save_to_leave(path.clone()), crate::Leaving::Left);
         }
@@ -11384,8 +11394,8 @@ fn an_artwork_left_turned_reopens_at_its_turn_with_orientation_memory_and_uprigh
 }
 
 /// An artwork kept by an earlier version has, instead of the turn it is kept at, the view it was
-/// left with: it opens at the quarter turn nearest that view's turn (less what of it was the
-/// device's), fitted, and once saved again keeps that turn (the old view no longer written).
+/// left with: it opens where that view says, at the quarter turn nearest its turn (less what of it
+/// was the device's), and once saved again keeps that turn and that view.
 #[test]
 fn an_artwork_kept_with_the_view_it_was_left_with_opens_at_that_view_s_quarter_turn() {
     use std::f32::consts::{FRAC_PI_2, PI};
@@ -11421,15 +11431,21 @@ fn an_artwork_kept_with_the_view_it_was_left_with_opens_at_that_view_s_quarter_t
         std::fs::write(&file, serde_json::to_string(&old).unwrap()).unwrap();
         let t = opened_shown(&path, 100, true, &gpu);
         assert_eq!(t.shown_turns(), turns, "{view}");
-        let m = t.opening_view_matrix(100, 100);
-        assert!(fitted_at(&m, 100, turns), "{view}: {m:?}");
-        assert_eq!(t.view_matrix(), m, "{view}");
-        // saved again: the turn kept as such, the old view gone, and it opens so again
+        let opened = t.view_matrix();
+        // a file naming no view it can read opens fitted at that turn; one naming a view it can
+        // read opens where that view says (the canvas point at the middle, its zoom and its turn)
+        let names_a_view = view.get("zoom").and_then(serde_json::Value::as_f64).is_some_and(|zoom| zoom > 0.0);
+        if !names_a_view {
+            assert!(fitted_at(&opened, 100, turns), "{view}: {opened:?}");
+        }
+        // saved again: the turn kept as such, the view kept with it, and it opens so again
         assert_eq!(std::sync::Arc::clone(&t).save_to_leave(path.clone()), crate::Leaving::Left);
         let now = kept(&file);
-        assert!(now.get("view").is_none(), "{view}");
+        assert!(now.get("view").is_some(), "{view}");
         assert_eq!(now.get("turns").and_then(serde_json::Value::as_u64).unwrap_or(0), u64::from(turns), "{view}");
-        assert_eq!(opened_shown(&path, 100, true, &gpu).shown_turns(), turns, "{view}");
+        let again = opened_shown(&path, 100, true, &gpu);
+        assert_eq!(again.shown_turns(), turns, "{view}");
+        assert_eq!(again.view_matrix(), opened, "{view}");
     }
     // a turn kept as such wins over an old view beside it
     let mut both = kept(&file);

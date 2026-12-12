@@ -30,8 +30,8 @@ pub(crate) struct PluginArtwork {
     pub(crate) layer: LayerId,
     /// Its data now, and before (to undo) and after (to redo).
     pub(crate) kept: Vec<u8>,
-    undo: Vec<Vec<u8>>,
-    redo: Vec<Vec<u8>>,
+    pub(crate) undo: Vec<Vec<u8>>,
+    pub(crate) redo: Vec<Vec<u8>>,
     /// A stroke changed it since it was last kept.
     touched: bool,
     /// Where the last touch was, canvas pixels: a stroke ending with no sample of its own ends there.
@@ -52,7 +52,7 @@ pub(crate) enum Phase {
 impl State {
     /// What the plugin draws, put in its layer (no step of the canvas's: the plugin's data is the
     /// step).
-    fn show_plugin_picture(&mut self) {
+    pub(crate) fn show_plugin_picture(&mut self) {
         let Some(artwork) = self.plugin_artwork.as_ref() else { return };
         let picture = artwork.canvas.picture();
         // a plugin that stopped drawing it leaves the layer as it last was

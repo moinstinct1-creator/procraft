@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "id": "io.github.moinstinct1.kufic-grid",
+  "name": "الكوفي",
+  "version": "0.6.3",
+  "holds": [
+    "hooks"
+  ],
+  "publisher": {
+    "name": "ProCraft"
+  },
+  "description": "الكوفي الهندسي: مربع كبير ؏×؏، ومستطيل ؏×١ بين كل مربعين، ومربع صغير ١×١ عند تقاطع مستطيلين. المسّة تملأ الشكل كاملًا، والمربعات الصغيرة لا تتلوّن إلا إن أردت، وعددها في الكتلة من الإعدادات.",
+  "compat": {
+    "procraft": {
+      "interface": 2
+    }
+  },
+  "permissions": [],
+  "hooks": [],
+  "kinds": [
+    {
+      "key": "kufic",
+      "label": "الكوفي"
+    }
+  ],
+  "controls": [
+    {
+      "key": "grid",
+      "type": "switch",
+      "label": "إظهار الشبكة",
+      "starts": true,
+      "place": "canvas"
+    },
+    {
+      "key": "crossings",
+      "type": "switch",
+      "label": "تعبئة المربعات الصغيرة",
+      "starts": false,
+      "place": "canvas"
+    },
+    {
+      "key": "width",
+      "type": "slider",
+      "label": "عدد المربعات الصغيرة",
+      "least": 1,
+      "most": 9,
+      "step": 1,
+      "starts": 3,
+      "place": "canvas"
+    },
+    {
+      "key": "ink",
+      "type": "slider",
+      "label": "لون حدود الشبكة",
+      "least": 0,
+      "most": 7,
+      "step": 1,
+      "starts": 0,
+      "names": [
+        "رمادي",
+        "أسود",
+        "أبيض",
+        "أحمر",
+        "أزرق",
+        "أخضر",
+        "ذهبي",
+        "تركوازي"
+      ],
+      "place": "canvas",
+      "artwork": true
+    },
+    {
+      "key": "counts",
+      "type": "switch",
+      "label": "أرقام الأبعاد",
+      "starts": true,
+      "place": "canvas",
+      "artwork": true
+    }
+  ]
+}
