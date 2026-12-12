@@ -2760,6 +2760,113 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn what_is_drawn_after_the_canvas_is_resized_is_there_when_it_opens_again() {
+        let Some(s) = session() else { return };
+        let (dir, plugins, kind) = marking("plugin-artwork-resize");
+        let kind = plugins.kinds().into_iter().find(|k| k.key == kind).expect("listed").key;
+        let canvas = plugins.open_canvas(kind.clone(), 200, 200, None).unwrap();
+        assert!(s.attach_plugin_canvas(kind.clone(), canvas));
+        let art_layer = s.shared.lock().plugin_artwork.as_ref().map(|a| a.layer.0).expect("attached");
+        let stroke = |s: &CanvasSession, x: f32, y: f32| {
+            s.stroke_begin(PointerKind::Stylus, vec![sample(x, y, 0.0)]);
+            s.stroke_add((1..30).map(|i| sample(x + i as f32 * 3.0, y, f64::from(i) * 8.0)).collect());
+            s.stroke_end(vec![sample(x + 90.0, y, 248.0)]);
+        };
+        s.set_color(0.0, 0.0, 1.0);
+        s.set_brush_size(0.5);
+        stroke(&s, 40.0, 100.0);
+        // the canvas resized, its picture resampled: 200 square to 150
+        assert!(s.crop_canvas(0.0, 0.0, 200.0, 200.0, 0.0, true, 150, 150), "resized");
+        // and what is drawn on it after that shows
+        stroke(&s, 30.0, 60.0);
+        let folder = store("plugin-artwork-resize-saved");
+        s.save(folder.clone()).unwrap();
+
+        // opened again: its layer holds what was drawn after the resize, and is not empty
+        let opened = CanvasSession::open(folder.clone()).unwrap();
+        assert!(opened.open_plugin_artwork(Arc::clone(&plugins)), "the plugin opens it again");
+        let gpu = Gpu::headless().expect("a device");
+        let ink = {
+            let mut st = opened.shared.lock();
+            st.window_size = (150, 150);
+            st.view = Some(View::fit((150, 150), (150, 150)));
+            st.gpu = Some(gpu);
+            st.ensure_canvas();
+            let pixels = st.layer_pixels(procraft_engine::document::LayerId(art_layer)).expect("its pixels");
+            pixels.chunks_exact(4).filter(|p| p[3] > 0).count()
+        };
+        assert!(ink > 100, "its layer came back with {ink} pixels of ink");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_drawing_made_while_the_plugin_is_off_stays_under_its_ink_when_it_comes_back() {
+        let Some(s) = session() else { return };
+        let (dir, plugins, kind) = marking("plugin-artwork-off-on");
+        let kind = plugins.kinds().into_iter().find(|k| k.key == kind).expect("listed").key;
+        let at = |rgba: &[u8], x: usize, y: usize| rgba[(y * 200 + x) * 4..(y * 200 + x) * 4 + 4].to_vec();
+        // shown as the app shows one it opened: its layers go up and what a plugin put in them is
+        // read back from there
+        let shown = |s: &CanvasSession| {
+            let gpu = Gpu::headless().expect("a device");
+            let mut st = s.shared.lock();
+            st.window_size = (200, 200);
+            st.view = Some(View::fit((200, 200), (200, 200)));
+            st.gpu = Some(gpu);
+            st.ensure_canvas();
+        };
+        let on_layer = |s: &CanvasSession, layer: u64, x: usize, y: usize| {
+            let mut st = s.shared.lock();
+            let pixels = st.layer_pixels(procraft_engine::document::LayerId(layer)).expect("its pixels");
+            at(&pixels, x, y)
+        };
+        // the plugin draws its own mark on the layer it is attached to
+        let canvas = plugins.open_canvas(kind.clone(), 200, 200, None).unwrap();
+        assert!(s.attach_plugin_canvas(kind.clone(), canvas));
+        s.set_color(0.0, 0.0, 1.0);
+        s.set_brush_size(0.5);
+        s.stroke_begin(PointerKind::Stylus, vec![sample(40.0, 100.0, 0.0)]);
+        s.stroke_add((1..30).map(|i| sample(40.0 + i as f32 * 4.0, 100.0, f64::from(i) * 8.0)).collect());
+        s.stroke_end(vec![sample(160.0, 100.0, 248.0)]);
+        let art_layer = s.shared.lock().plugin_artwork.as_ref().map(|a| a.layer.0).expect("attached");
+        assert_eq!(on_layer(&s, art_layer, 100, 100), [0, 0, 255, 255], "its own mark, in its colour");
+        let folder = store("plugin-artwork-off-on-saved");
+        s.save(folder.clone()).unwrap();
+
+        // opened with the plugin off: it shows what it drew, and takes strokes as any other artwork
+        assert!(plugins.set_on(ID.to_owned(), false));
+        let off = CanvasSession::open(folder.clone()).unwrap();
+        assert!(!off.open_plugin_artwork(Arc::clone(&plugins)), "the plugin is off");
+        shown(&off);
+        assert_eq!(on_layer(&off, art_layer, 100, 100), [0, 0, 255, 255], "it still shows its mark");
+        off.set_color(1.0, 0.0, 0.0);
+        off.set_brush_size(0.5);
+        off.stroke_begin(PointerKind::Stylus, vec![sample(100.0, 40.0, 0.0)]);
+        off.stroke_add((1..30).map(|i| sample(100.0, 40.0 + i as f32 * 4.0, f64::from(i) * 8.0)).collect());
+        off.stroke_end(vec![sample(100.0, 160.0, 248.0)]);
+        assert_eq!(on_layer(&off, art_layer, 100, 60), [255, 0, 0, 255], "the drawing added meanwhile");
+        off.save(folder.clone()).unwrap();
+
+        // the plugin on again: its ink goes over the drawing, and the drawing stays under it
+        assert!(plugins.set_on(ID.to_owned(), true));
+        let on = CanvasSession::open(folder.clone()).unwrap();
+        assert!(on.open_plugin_artwork(Arc::clone(&plugins)), "the plugin opens it again");
+        shown(&on);
+        assert_eq!(on_layer(&on, art_layer, 60, 100), [0, 0, 255, 255], "its own mark, where it was");
+        assert_eq!(on_layer(&on, art_layer, 100, 60), [255, 0, 0, 255], "the drawing, still there");
+        on.save(folder.clone()).unwrap();
+
+        // and off again: what it drew stays, the ink with it
+        assert!(plugins.set_on(ID.to_owned(), false));
+        let bare = CanvasSession::open(folder.clone()).unwrap();
+        assert!(!bare.open_plugin_artwork(Arc::clone(&plugins)));
+        shown(&bare);
+        assert_eq!(on_layer(&bare, art_layer, 100, 60), [255, 0, 0, 255], "the drawing stays");
+        assert_eq!(on_layer(&bare, art_layer, 60, 100), [0, 0, 255, 255], "and the ink it was drawn over");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_plugin_s_artwork_keeps_its_layer_its_steps_and_its_data_honestly() {
         let Some(s) = session() else { return };
         let (dir, plugins, kind) = marking("plugin-artwork-honest");

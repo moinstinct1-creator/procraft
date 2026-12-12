@@ -360,8 +360,8 @@ pub fn filter_layer_badge() -> PluginBadge {
 #[derive(uniffi::Object)]
 pub struct PluginCanvas {
     pub(crate) id: String,
-    width: u32,
-    height: u32,
+    width: std::sync::atomic::AtomicU32,
+    height: std::sync::atomic::AtomicU32,
     running: Mutex<Running>,
     /// What it drew last, kept until a touch changes it.
     drawn: Mutex<Option<Arc<Vec<u8>>>>,
@@ -382,7 +382,7 @@ pub struct PluginCanvas {
 
 impl std::fmt::Debug for PluginCanvas {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("PluginCanvas").field("id", &self.id).field("width", &self.width).finish_non_exhaustive()
+        f.debug_struct("PluginCanvas").field("id", &self.id).field("width", &self.width()).finish_non_exhaustive()
     }
 }
 
@@ -412,8 +412,8 @@ impl PluginCanvas {
         }
         Ok(PluginCanvas {
             id,
-            width,
-            height,
+            width: std::sync::atomic::AtomicU32::new(width),
+            height: std::sync::atomic::AtomicU32::new(height),
             running: Mutex::new(running),
             drawn: Mutex::new(None),
             base: Mutex::new(None),
@@ -466,8 +466,8 @@ impl PluginCanvas {
             None => {
                 // drawn whole: from the base only if it becomes the base
                 *changed = (Changed::Whole, None, settle);
-                let Some(mut pixmap) = tiny_skia::Pixmap::new(self.width, self.height) else {
-                    return vec![0; self.width as usize * self.height as usize * 4];
+                let Some(mut pixmap) = tiny_skia::Pixmap::new(self.width(), self.height()) else {
+                    return vec![0; self.width() as usize * self.height() as usize * 4];
                 };
                 draw_paths(&mut pixmap, paths);
                 pixmap
@@ -485,8 +485,8 @@ impl PluginCanvas {
     fn part_of(&self, box_: Option<Reach>) -> Changed {
         let Some((x0, y0, x1, y1)) = box_ else { return Changed::Nothing };
         let clamp = |v: f32, most: u32| v.floor().clamp(0.0, most as f32) as u32;
-        let (left, top) = (clamp(x0, self.width), clamp(y0, self.height));
-        let (right, bottom) = (clamp(x1.ceil(), self.width), clamp(y1.ceil(), self.height));
+        let (left, top) = (clamp(x0, self.width()), clamp(y0, self.height()));
+        let (right, bottom) = (clamp(x1.ceil(), self.width()), clamp(y1.ceil(), self.height()));
         if right <= left || bottom <= top {
             Changed::Nothing
         } else {
@@ -503,16 +503,35 @@ impl PluginCanvas {
     pub(crate) fn stop(&self) -> Option<Stop> {
         *self.stopped.lock().unwrap_or_else(|e| e.into_inner())
     }
+
+    /// The canvas changed shape under what it draws: `to_old` maps a new canvas pixel to the one it
+    /// came from, the same map the app gave its own layers. False where the plugin doesn't take the
+    /// change (one that predates the call, or whose artwork can't be re-anchored); it is left as it
+    /// was then, and the app keeps its picture as the pixels it is.
+    pub(crate) fn reshape(&self, from: (u32, u32), to: (u32, u32), to_old: [f32; 6]) -> bool {
+        if self.stop().is_some() || to.0 == 0 || to.1 == 0 {
+            return false;
+        }
+        let taken = self.kept(self.running().canvas_reshape(from, to, to_old)).unwrap_or(false);
+        if taken {
+            self.width.store(to.0, std::sync::atomic::Ordering::Relaxed);
+            self.height.store(to.1, std::sync::atomic::Ordering::Relaxed);
+            // what it draws from now on is of the canvas as it is, not of the one before
+            *self.drawn.lock().unwrap_or_else(|e| e.into_inner()) = None;
+            self.settle.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        taken
+    }
 }
 
 #[uniffi::export]
 impl PluginCanvas {
     pub fn width(&self) -> u32 {
-        self.width
+        self.width.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     pub fn height(&self) -> u32 {
-        self.height
+        self.height.load(std::sync::atomic::Ordering::Relaxed)
     }
 }
 
@@ -573,7 +592,7 @@ impl PluginCanvas {
             self.changed.lock().unwrap_or_else(|e| e.into_inner()).0 = Changed::Nothing;
             return drawn.to_vec();
         }
-        let clear = || vec![0; self.width as usize * self.height as usize * 4];
+        let clear = || vec![0; self.width() as usize * self.height() as usize * 4];
         if self.stop().is_some() {
             return clear();
         }
@@ -592,7 +611,7 @@ impl PluginCanvas {
     /// a lattice drawn for the screen is in neither the PNG nor the SVG. The picture kept for the
     /// screen is not touched.
     pub fn export_picture(&self) -> Vec<u8> {
-        let clear = || vec![0; self.width as usize * self.height as usize * 4];
+        let clear = || vec![0; self.width() as usize * self.height() as usize * 4];
         if self.stop().is_some() {
             return clear();
         }
@@ -601,7 +620,7 @@ impl PluginCanvas {
             self.kept::<()>(Err(Stop::Nonsense));
             return clear();
         };
-        let Some(mut pixmap) = tiny_skia::Pixmap::new(self.width, self.height) else { return clear() };
+        let Some(mut pixmap) = tiny_skia::Pixmap::new(self.width(), self.height()) else { return clear() };
         let work: Vec<DrawPath> = paths.into_iter().filter(|path| path.flags & GUIDE == 0).collect();
         draw_paths(&mut pixmap, &work);
         pixmap.data().to_vec()
@@ -617,7 +636,7 @@ impl PluginCanvas {
         let mut paths = read_draw_list(&list)?;
         // a guide is for the screen: an exported picture keeps the work and nothing drawn over it
         paths.retain(|path| path.flags & GUIDE == 0);
-        Some(svg(&paths, self.width, self.height))
+        Some(svg(&paths, self.width(), self.height()))
     }
 
     /// Its artwork as its own data, to keep (a step undo goes back to, or the file); none once it

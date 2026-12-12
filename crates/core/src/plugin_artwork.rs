@@ -30,8 +30,12 @@ pub(crate) struct PluginArtwork {
     pub(crate) layer: LayerId,
     /// Its data now, and before (to undo) and after (to redo).
     pub(crate) kept: Vec<u8>,
-    undo: Vec<Vec<u8>>,
-    redo: Vec<Vec<u8>>,
+    pub(crate) undo: Vec<Vec<u8>>,
+    pub(crate) redo: Vec<Vec<u8>>,
+    /// What the layer held under the plugin's ink when it was attached (premultiplied RGBA, the
+    /// canvas's size), or nothing where it held nothing: the ink goes over it, never in its place,
+    /// so a drawing made on that layer (with the plugin off, say) stays under the lattice.
+    pub(crate) base: Option<Vec<u8>>,
     /// A stroke changed it since it was last kept.
     touched: bool,
     /// Where the last touch was, canvas pixels: a stroke ending with no sample of its own ends there.
@@ -49,38 +53,108 @@ pub(crate) enum Phase {
     Off = 3,
 }
 
-impl State {
-    /// What the plugin draws, put in its layer (no step of the canvas's: the plugin's data is the
-    /// step).
-    fn show_plugin_picture(&mut self) {
-        let Some(artwork) = self.plugin_artwork.as_ref() else { return };
-        let picture = artwork.canvas.picture();
-        // a plugin that stopped drawing it leaves the layer as it last was
-        if artwork.canvas.stop().is_some() {
-            return;
+/// The plugin's picture `ink` over what the layer holds `base`: premultiplied RGBA rows, the base
+/// where the ink is clear and the ink over it where it isn't.
+fn over(base: &[u8], ink: &[u8]) -> Vec<u8> {
+    let mut out = base.to_vec();
+    for (to, from) in out.chunks_exact_mut(4).zip(ink.chunks_exact(4)) {
+        let a = u32::from(from[3]);
+        if a == 0 {
+            continue;
         }
-        let layer = artwork.layer;
-        let changed = artwork.canvas.changed();
-        let width = artwork.canvas.width() as usize;
-        match self.canvas.as_mut() {
-            // while a stroke goes on, only the part it changed goes to the GPU
-            Some(canvas) => match changed {
-                crate::plugin_canvas::Changed::Whole => canvas.put_layer(layer, picture),
-                crate::plugin_canvas::Changed::Part(x, y, w, h) => {
-                    let mut part = Vec::with_capacity(w as usize * h as usize * 4);
-                    for row in y as usize..(y + h) as usize {
-                        let at = (row * width + x as usize) * 4;
-                        part.extend_from_slice(picture.get(at..at + w as usize * 4).unwrap_or_default());
-                    }
-                    canvas.put_layer_region(layer, x, y, w, h, part);
+        if a == 255 {
+            to.copy_from_slice(from);
+            continue;
+        }
+        let clear = 255 - a;
+        for k in 0..3 {
+            to[k] = (u32::from(from[k]) + (u32::from(to[k]) * clear + 127) / 255).min(255) as u8;
+        }
+        to[3] = (a + (u32::from(to[3]) * clear + 127) / 255).min(255) as u8;
+    }
+    out
+}
+
+/// What the layer held under the plugin's picture `ink` before it was drawn there, `shown`: the
+/// inverse of [`over`], premultiplied RGBA rows. Where the ink is clear the layer is as it was;
+/// where it is opaque what it covered can't be known and comes back clear (the ink hides it
+/// anyway, and an erase there shows nothing rather than the ink again).
+fn unover(shown: &[u8], ink: &[u8]) -> Vec<u8> {
+    let mut out = shown.to_vec();
+    for (under, (from, was)) in out.chunks_exact_mut(4).zip(ink.chunks_exact(4).zip(shown.chunks_exact(4))) {
+        let a = u32::from(from[3]);
+        if a == 0 {
+            continue;
+        }
+        if a == 255 {
+            under.copy_from_slice(&[0, 0, 0, 0]);
+            continue;
+        }
+        let clear = 255 - a;
+        for k in 0..4 {
+            let kept = u32::from(was[k]).saturating_sub(u32::from(from[k]));
+            under[k] = ((kept * 255 + clear / 2) / clear).min(255) as u8;
+        }
+    }
+    out
+}
+
+impl State {
+    /// What the plugin draws, put in its layer over what the layer held (no step of the canvas's:
+    /// the plugin's data is the step).
+    pub(crate) fn show_plugin_picture(&mut self) {
+        /// What is to be put where: the whole picture, a part of it, or nothing (as when only a
+        /// stroke's own part of it changed).
+        enum Put {
+            Whole(Vec<u8>),
+            Part(u32, u32, u32, u32, Vec<u8>),
+            Nothing,
+        }
+        let (layer, put) = {
+            let Some(artwork) = self.plugin_artwork.as_ref() else { return };
+            // a plugin that stopped drawing it leaves the layer as it last was
+            if artwork.canvas.stop().is_some() {
+                return;
+            }
+            let changed = artwork.canvas.changed();
+            // shown yet or not: a canvas not shown takes the whole picture when it is
+            let whole = self.canvas.is_none() || matches!(changed, crate::plugin_canvas::Changed::Whole);
+            let ink = artwork.canvas.picture();
+            // what the layer held under the ink stays under it: the ink goes over it, not in its
+            // place (a layer the plugin alone draws on held nothing, and this is the ink itself)
+            let base = artwork.base.as_deref().filter(|b| b.len() == ink.len());
+            let width = artwork.canvas.width() as usize;
+            let over_base = |base: Option<&[u8]>, at: usize, w: usize| match base {
+                Some(base) => {
+                    over(base.get(at..at + w * 4).unwrap_or_default(), ink.get(at..at + w * 4).unwrap_or_default())
                 }
-                crate::plugin_canvas::Changed::Nothing => {}
-            },
+                None => ink.get(at..at + w * 4).unwrap_or_default().to_vec(),
+            };
+            let put = if whole {
+                Put::Whole(over_base(base, 0, ink.len() / 4))
+            } else {
+                match changed {
+                    crate::plugin_canvas::Changed::Part(x, y, w, h) => {
+                        let mut part = Vec::with_capacity(w as usize * h as usize * 4);
+                        for row in y as usize..(y + h) as usize {
+                            part.extend(over_base(base, (row * width + x as usize) * 4, w as usize));
+                        }
+                        Put::Part(x, y, w, h, part)
+                    }
+                    _ => Put::Nothing,
+                }
+            };
+            (artwork.layer, put)
+        };
+        match (self.canvas.as_mut(), put) {
+            (Some(canvas), Put::Whole(picture)) => canvas.put_layer(layer, picture),
+            (Some(canvas), Put::Part(x, y, w, h, part)) => canvas.put_layer_region(layer, x, y, w, h, part),
             // not shown yet: the layer's pixels when it is
-            None => {
+            (None, Put::Whole(picture)) => {
                 self.pending_pixels.retain(|(id, _)| *id != layer);
                 self.pending_pixels.push((layer, crate::project::Opened::Pixels(picture)));
             }
+            (None, Put::Part(..)) | (_, Put::Nothing) => {}
         }
         self.revision += 1;
     }
@@ -246,6 +320,21 @@ impl CanvasSession {
         }
         let Some(kept) = canvas.save() else { return false };
         let layer = layer.unwrap_or_else(|| st.doc.current());
+        // what the layer holds under the ink, for the ink to go over: the pixels the layer has now,
+        // less the ink it was last drawn with (see `unover`) — nothing for a new artwork, a drawing
+        // for one the plugin was off on. The pixels stored are the reference every time: a canvas
+        // that changed shape since has none of its old base left to be stale.
+        let size = canvas.width() as usize * canvas.height() as usize * 4;
+        let base = {
+            let held = st.layer_pixels(layer).or_else(|| {
+                let waiting = st.pending_pixels.iter().find(|(id, _)| *id == layer).map(|(_, p)| p.clone())?;
+                waiting.pixels(canvas.width(), canvas.height()).ok()
+            });
+            held.filter(|p| p.len() == size && p.chunks_exact(4).any(|c| c[3] != 0)).map(|held| {
+                let ink = canvas.picture();
+                if ink.len() == held.len() { unover(&held, &ink) } else { held }
+            })
+        };
         st.plugin_artwork = Some(PluginArtwork {
             kind,
             canvas,
@@ -253,6 +342,7 @@ impl CanvasSession {
             kept,
             undo: Vec::new(),
             redo: Vec::new(),
+            base,
             touched: false,
             last: (0.0, 0.0),
             down: false,

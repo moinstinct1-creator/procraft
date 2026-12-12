@@ -18,6 +18,10 @@
 //! and a bigger canvas is more room to write in, not bigger shapes. The grid and the counts along
 //! its edges are in the artwork's own draw list, so they go with the grid's switch: hidden before
 //! sharing, they are in neither the picture nor the SVG.
+//!
+//! The lines' colour is the `ink` setting: grey, black, white or one of five colours that stand
+//! apart from the work, kept with each artwork. The counts are the `counts` switch's: on until he
+//! turns them off, which hides them from the screen alone, as they never reach a file.
 
 use std::collections::BTreeMap;
 
@@ -26,13 +30,15 @@ use kit::canvas::{Artwork, Brush, DrawList, Phase, Tool};
 /// The plugin's controls, by their place in `craft-extension.json`: whether the grid shows, whether
 /// the small squares where two rectangles cross take colour, and how many small squares a big square
 /// counts.
-static CONTROLS: kit::Controls<3> = kit::Controls::new([1.0, 0.0, 3.0]);
+static CONTROLS: kit::Controls<5> = kit::Controls::new([1.0, 0.0, 3.0, 0.0, 1.0]);
 
 kit::controls!(CONTROLS);
 
 const GRID: usize = 0;
 const CROSSINGS: usize = 1;
 const WIDTH: usize = 2;
+const INK: usize = 3;
+const COUNTS: usize = 4;
 
 /// One module, a big square and the band after it, in canvas pixels at every setting: the block keeps
 /// its size on screen, so changing the setting changes how thick the band is, not how big the square
@@ -55,6 +61,28 @@ fn units() -> i32 {
 
 /// The grid's lines: grey, light enough to work over.
 const GRID_INK: u32 = 0x40404066;
+/// The colours the grid's lines can be, in the order the `ink` setting names them: the grey he
+/// works in now first, then a dark and a light for paper and for ink, and five that stand apart
+/// from both. Each is a little see-through, so the lines read as a guide over the work.
+const INKS: [u32; 8] = [
+    0x40404066, // grey, as it was
+    0x000000B3, // black
+    0xFFFFFFB3, // white
+    0xC62828B3, // red
+    0x1565C0B3, // blue
+    0x2E7D32B3, // green
+    0xB8860BB3, // gold
+    0x00838FB3, // teal
+];
+
+/// The grid's colour: the `ink` setting, kept whole and in range, grey until he picks another.
+fn grid_ink() -> u32 {
+    let told = CONTROLS.get(INK);
+    if !told.is_finite() {
+        return GRID_INK;
+    }
+    INKS[(told.round() as i32).clamp(0, INKS.len() as i32 - 1) as usize]
+}
 /// The grid's line as a share of a big square: a twelfth, the weight his own lattice carries. The
 /// line is what makes the rhythm read - a big square, the narrow rectangle between it and the next,
 /// another big square - so it is one weight everywhere, and thick enough to stay one unbroken run
@@ -67,7 +95,10 @@ const COUNT_INK: u32 = 0x3C3C3CE6;
 /// The chip a count sits on, so it reads over ink as well as over paper.
 const CHIP_INK: u32 = 0xFFFFFFC7;
 
-/// What an artwork's data starts with, so one that doesn't hold up is not taken.
+/// What an artwork's data starts with, so one that doesn't hold up is not taken. The lattice's
+/// module and origin come with it now; `MAGIC` is what one drawn before that starts with, read as
+/// a module of [`MODULE`] at the canvas's corner.
+const MAGIC_LATTICE: &[u8; 4] = b"KUG4";
 const MAGIC: &[u8; 4] = b"KUG3";
 
 /// The most shapes an artwork keeps, and the most it draws in one go: a canvas of 16,384 pixels a
@@ -88,11 +119,6 @@ const DIGITS: [[u8; 5]; 10] = [
     [0b111, 0b101, 0b111, 0b101, 0b111],
     [0b111, 0b101, 0b111, 0b001, 0b111],
 ];
-
-/// The cell's side, canvas pixels: a module shared out among its units.
-fn cell_pixels() -> f32 {
-    MODULE / (units() + 1) as f32
-}
 
 /// Where shape `index` starts along one axis, in units, and how many units it takes. The shapes take
 /// turns: the big square, the rectangle after it, the next big square, and so on.
@@ -117,16 +143,24 @@ fn is_crossing(tx: i32, ty: i32, units: i32) -> bool {
 
 /// The units along one axis that a shape's edge falls on: where a big square meets a rectangle, and
 /// where a rectangle meets the next big square.
-fn shape_edges(along: i32, units: i32) -> Vec<i32> {
+/// Every line the canvas shows along one axis, from the shape before its start to the one after its
+/// end, in cell coordinates: the lattice carries on at the same pitch past its own corner, so a
+/// canvas that grew, or was cropped past that corner, is covered as far as it reaches.
+fn edges_over(origin: f32, extent: f32, cell: f32, units: i32) -> Vec<i32> {
+    if !(cell > 0.0) || !origin.is_finite() || !extent.is_finite() {
+        return Vec::new();
+    }
+    let left = ((0.0 - origin) / cell).floor() as i32 - 1;
+    let right = ((extent - origin) / cell).ceil() as i32 + 1;
     let mut edges = Vec::new();
-    let mut index = 0;
-    while index < 100_000 {
-        let (start, _) = shape_span(index, units);
-        if start > along {
+    let mut shape = shape_at(left, units);
+    while edges.len() < 100_000 {
+        let (start, _) = shape_span(shape, units);
+        if start > right {
             break;
         }
         edges.push(start);
-        index += 1;
+        shape += 1;
     }
     edges
 }
@@ -143,6 +177,12 @@ fn squares(along: i32, units: i32) -> i32 {
 pub struct KuficGrid {
     width: u32,
     height: u32,
+    /// Where the lattice's first cell starts, canvas pixels: a crop moves the lattice with the
+    /// pixels, and its pitch does not change.
+    origin: (f32, f32),
+    /// A module's size, canvas pixels: the same at every setting, and scaled only when a resize
+    /// resamples the picture.
+    module: f32,
     /// The shapes filled, by their place in the lattice, each with the colour it was filled with.
     shapes: BTreeMap<(i32, i32), u32>,
     /// The colour the stroke going on fills with, and whether it erases instead.
@@ -157,17 +197,17 @@ pub struct KuficGrid {
 
 impl KuficGrid {
     fn cell(&self) -> f32 {
-        cell_pixels()
+        self.module / (units() + 1) as f32
     }
 
     /// How many units the canvas is wide, and tall: the last may be cut short by the canvas's edge.
     fn columns(&self) -> i32 {
-        let columns = (self.width as f32 / self.cell()).ceil();
+        let columns = ((self.width as f32 - self.origin.0) / self.cell()).ceil();
         if columns.is_finite() { (columns as i32).max(0) } else { 0 }
     }
 
     fn rows(&self) -> i32 {
-        let rows = (self.height as f32 / self.cell()).ceil();
+        let rows = ((self.height as f32 - self.origin.1) / self.cell()).ceil();
         if rows.is_finite() { (rows as i32).max(0) } else { 0 }
     }
 
@@ -177,7 +217,7 @@ impl KuficGrid {
         if !x.is_finite() || !y.is_finite() || cell <= 0.0 {
             return (0, 0);
         }
-        (((x / cell).floor() as i32), ((y / cell).floor() as i32))
+        ((((x - self.origin.0) / cell).floor() as i32), (((y - self.origin.1) / cell).floor() as i32))
     }
 
     /// The shape the unit (`col`, `row`) falls in.
@@ -199,7 +239,17 @@ impl KuficGrid {
         }
         let (start, wide) = shape_span(tx, units);
         let (top, high) = shape_span(ty, units);
-        if start >= self.columns() || top >= self.rows() || wide <= 0 || high <= 0 {
+        if wide <= 0 || high <= 0 {
+            return;
+        }
+        // a shape the canvas reaches takes colour, wherever the lattice's corner sits on it
+        let cell = self.cell();
+        let (left, above) = (self.origin.0 + start as f32 * cell, self.origin.1 + top as f32 * cell);
+        if left + wide as f32 * cell <= 0.0
+            || above + high as f32 * cell <= 0.0
+            || left >= self.width as f32
+            || above >= self.height as f32
+        {
             return;
         }
         if self.erasing {
@@ -218,10 +268,10 @@ impl KuficGrid {
         let (left, wide) = shape_span(at.0, units);
         let (top, high) = shape_span(at.1, units);
         (
-            left as f32 * cell,
-            top as f32 * cell,
-            (left + wide) as f32 * cell,
-            (top + high) as f32 * cell,
+            self.origin.0 + left as f32 * cell,
+            self.origin.1 + top as f32 * cell,
+            self.origin.0 + (left + wide) as f32 * cell,
+            self.origin.1 + (top + high) as f32 * cell,
         )
     }
 
@@ -232,22 +282,29 @@ impl KuficGrid {
         let (width, height) = (self.width as f32, self.height as f32);
         let units = units();
         let line = self.grid_width(cell).max(1.0);
+        let ink = grid_ink();
         // bars, not strokes: whole canvas pixels, so a line is one solid run at any zoom rather than
         // a stroke whose ends and joins leave it looking dashed when the canvas is shown small
-        list.guide(GRID_INK, 0, 0.0);
-        for edge in shape_edges(self.columns(), units) {
-            let x = edge as f32 * cell;
+        list.guide(ink, 0, 0.0);
+        for edge in edges_over(self.origin.0, width, cell, units) {
+            let x = self.origin.0 + edge as f32 * cell;
             if x > width {
                 break;
+            }
+            if x + line < 0.0 {
+                continue;
             }
             let (x0, x1) = bar(x, line, width);
             list.move_to(x0, 0.0).line_to(x1, 0.0).line_to(x1, height).line_to(x0, height).close();
         }
-        list.guide(GRID_INK, 0, 0.0);
-        for edge in shape_edges(self.rows(), units) {
-            let y = edge as f32 * cell;
+        list.guide(ink, 0, 0.0);
+        for edge in edges_over(self.origin.1, height, cell, units) {
+            let y = self.origin.1 + edge as f32 * cell;
             if y > height {
                 break;
+            }
+            if y + line < 0.0 {
+                continue;
             }
             let (y0, y1) = bar(y, line, height);
             list.move_to(0.0, y0).line_to(width, y0).line_to(width, y1).line_to(0.0, y1).close();
@@ -385,6 +442,8 @@ impl Artwork for KuficGrid {
         KuficGrid {
             width,
             height,
+            origin: (0.0, 0.0),
+            module: MODULE,
             shapes: BTreeMap::new(),
             ink: 0x000000FF,
             erasing: false,
@@ -392,6 +451,68 @@ impl Artwork for KuficGrid {
             from: None,
             changed: false,
         }
+    }
+
+    fn reshape(&mut self, _from: (u32, u32), to: (u32, u32), to_old: [f32; 6]) -> bool {
+        let [a, b, c, d, e, f] = to_old;
+        if ![a, b, c, d, e, f].iter().all(|v| v.is_finite()) {
+            return false;
+        }
+        // the map the app used, the other way: a new canvas pixel, to the one it came from
+        let det = a * d - b * c;
+        if det.abs() < 1e-9 {
+            return false;
+        }
+        let inverse = |x: f32, y: f32| {
+            let (x, y) = (x - e, y - f);
+            ((d * x - c * y) / det, (a * y - b * x) / det)
+        };
+        let scale = (a * a + b * b).sqrt();
+        if !(scale > 0.0) {
+            return false;
+        }
+        // the lattice keeps its pitch unless the picture itself was resampled, and its corner moves
+        // with the picture; the cells carry on the same spacing out to whatever the canvas is now
+        let pitch = self.module / (units() + 1) as f32 / scale;
+        if !(pitch > 0.0) {
+            return false;
+        }
+        let (ox, oy) = inverse(self.origin.0, self.origin.1);
+        let mut turned: BTreeMap<(i32, i32), u32> = BTreeMap::new();
+        // a turn about the canvas's middle need not land the lattice's shapes on their own starts,
+        // so the corner takes up the difference: every shape keeps its ink's place, and the lattice
+        // goes on in line with it
+        let (mut phase_x, mut phase_y): (Option<i32>, Option<i32>) = (None, None);
+        for (&(tx, ty), &ink) in &self.shapes {
+            let (cell, wide) = shape_span(tx, units());
+            let (top, high) = shape_span(ty, units());
+            let (x0, y0) = (self.origin.0 + cell as f32 * self.cell(), self.origin.1 + top as f32 * self.cell());
+            let (x1, y1) = (x0 + wide as f32 * self.cell(), y0 + high as f32 * self.cell());
+            let (nx0, ny0) = inverse(x0, y0);
+            let (nx1, ny1) = inverse(x1, y1);
+            let (left, right) = (nx0.min(nx1), nx0.max(nx1));
+            let (above, below) = (ny0.min(ny1), ny0.max(ny1));
+            let at_x = ((left - ox) / pitch).round() as i32;
+            let at_y = ((above - oy) / pitch).round() as i32;
+            let period = units() + 1;
+            let off_x = shape_span(tx, units()).0.rem_euclid(period);
+            let off_y = shape_span(ty, units()).0.rem_euclid(period);
+            phase_x.get_or_insert((off_x - at_x).rem_euclid(period));
+            phase_y.get_or_insert((off_y - at_y).rem_euclid(period));
+            turned.insert((at_x, at_y), ink);
+        }
+        let (phase_x, phase_y) = (phase_x.unwrap_or(0), phase_y.unwrap_or(0));
+        let (ox, oy) = (ox - phase_x as f32 * pitch, oy - phase_y as f32 * pitch);
+        let shapes: BTreeMap<(i32, i32), u32> = turned
+            .into_iter()
+            .map(|((at_x, at_y), ink)| ((shape_at(at_x + phase_x, units()), shape_at(at_y + phase_y, units())), ink))
+            .collect();
+        self.shapes = shapes;
+        self.origin = (ox, oy);
+        self.module = pitch * (units() + 1) as f32;
+        self.width = to.0;
+        self.height = to.1;
+        true
     }
 
     fn brush(&mut self, brush: Brush) {
@@ -455,15 +576,19 @@ impl Artwork for KuficGrid {
             boxed(list, ink, x0, y0, x1.min(width), y1.min(height));
             drawn += 1;
         }
-        // the counts stay on top: a chip a stroke has covered says nothing
-        if grid {
+        // the counts stay on top: a chip a stroke has covered says nothing, and they are the
+        // reader's to hide when they crowd the work
+        if grid && CONTROLS.on(COUNTS) {
             self.counts(list);
         }
     }
 
     fn save(&self) -> Vec<u8> {
-        let mut data = Vec::with_capacity(8 + self.shapes.len() * 12);
-        data.extend_from_slice(MAGIC);
+        let mut data = Vec::with_capacity(24 + self.shapes.len() * 12);
+        data.extend_from_slice(MAGIC_LATTICE);
+        data.extend_from_slice(&self.module.to_le_bytes());
+        data.extend_from_slice(&self.origin.0.to_le_bytes());
+        data.extend_from_slice(&self.origin.1.to_le_bytes());
         data.extend_from_slice(&(self.shapes.len() as u32).to_le_bytes());
         for (&(tx, ty), &ink) in self.shapes.iter() {
             data.extend_from_slice(&tx.to_le_bytes());
@@ -474,16 +599,29 @@ impl Artwork for KuficGrid {
     }
 
     fn load(width: u32, height: u32, data: &[u8]) -> Option<Self> {
-        if data.get(..4)? != MAGIC {
+        // an artwork drawn before the lattice had a place of its own: its module at the corner
+        let (module, origin, at) = if data.get(..4)? == MAGIC_LATTICE {
+            let module = f32::from_le_bytes(data.get(4..8)?.try_into().ok()?);
+            let x = f32::from_le_bytes(data.get(8..12)?.try_into().ok()?);
+            let y = f32::from_le_bytes(data.get(12..16)?.try_into().ok()?);
+            if !(module.is_finite() && module > 0.0 && x.is_finite() && y.is_finite()) {
+                return None;
+            }
+            (module, (x, y), 16)
+        } else if data.get(..4)? == MAGIC {
+            (MODULE, (0.0, 0.0), 4)
+        } else {
             return None;
-        }
-        let count = u32::from_le_bytes(data.get(4..8)?.try_into().ok()?) as usize;
-        if count > MOST_SHAPES || data.len() != 8 + count * 12 {
+        };
+        let count = u32::from_le_bytes(data.get(at..at + 4)?.try_into().ok()?) as usize;
+        if count > MOST_SHAPES || data.len() != at + 4 + count * 12 {
             return None;
         }
         let mut grid = KuficGrid {
             width,
             height,
+            origin,
+            module,
             shapes: BTreeMap::new(),
             ink: 0x000000FF,
             erasing: false,
@@ -492,7 +630,7 @@ impl Artwork for KuficGrid {
             changed: false,
         };
         for i in 0..count {
-            let at = 8 + i * 12;
+            let at = at + 4 + i * 12;
             let tx = i32::from_le_bytes(data.get(at..at + 4)?.try_into().ok()?);
             let ty = i32::from_le_bytes(data.get(at + 4..at + 8)?.try_into().ok()?);
             let ink = u32::from_le_bytes(data.get(at + 8..at + 12)?.try_into().ok()?);
@@ -507,3 +645,203 @@ impl Artwork for KuficGrid {
 }
 
 kit::canvas!(KuficGrid);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Where a shape's ink sits on the canvas, as the plugin draws it.
+    fn ink_box(grid: &KuficGrid, at: (i32, i32)) -> (f32, f32, f32, f32) {
+        grid.rect(at)
+    }
+
+    /// `to_old` applied to a point: the canvas pixel a new one came from.
+    fn to_old(m: [f32; 6], x: f32, y: f32) -> (f32, f32) {
+        let [a, b, c, d, e, f] = m;
+        (a * x + c * y + e, b * x + d * y + f)
+    }
+
+    /// Whether a box drawn now is the box the ink had before, carried back through the map.
+    fn carries(m: [f32; 6], drawn: (f32, f32, f32, f32), old: (f32, f32, f32, f32)) -> bool {
+        let (x0, y0) = to_old(m, drawn.0, drawn.1);
+        let (x1, y1) = to_old(m, drawn.2, drawn.3);
+        let (left, right) = (x0.min(x1), x0.max(x1));
+        let (above, below) = (y0.min(y1), y0.max(y1));
+        (left - old.0).abs() < 0.51
+            && (above - old.1).abs() < 0.51
+            && (right - old.2).abs() < 0.51
+            && (below - old.3).abs() < 0.51
+    }
+
+    /// A drawing made by touching the lattice: two shapes filled where the finger went.
+    fn drawn(width: u32, height: u32) -> KuficGrid {
+        let mut grid = KuficGrid::new(width, height);
+        let cell = grid.cell();
+        for (x, y) in [(cell * 0.5, cell * 0.5), (cell * 6.5, cell * 0.5)] {
+            grid.touch(Phase::Down, x, y, 1.0);
+            grid.touch(Phase::Up, x, y, 1.0);
+        }
+        grid
+    }
+
+    #[test]
+    fn a_drawing_survives_save_and_load() {
+        let grid = drawn(400, 400);
+        let before: Vec<_> = grid.shapes.keys().map(|&at| (at, ink_box(&grid, at))).collect();
+        assert_eq!(before.len(), 2, "nothing was drawn: {before:?}");
+        let back = KuficGrid::load(400, 400, &grid.save()).expect("what it saved loads");
+        let after: Vec<_> = back.shapes.keys().map(|&at| (at, ink_box(&back, at))).collect();
+        assert_eq!(before, after);
+    }
+
+    #[test]
+    fn a_cropped_drawing_survives_save_and_load() {
+        let mut grid = drawn(400, 400);
+        assert!(grid.reshape((400, 400), (300, 340), [1.0, 0.0, 0.0, 1.0, 100.0, 60.0]));
+        let before: Vec<_> = grid.shapes.keys().map(|&at| (at, ink_box(&grid, at))).collect();
+        assert!(!before.is_empty());
+        let back = KuficGrid::load(300, 340, &grid.save()).expect("what it saved after the crop loads");
+        let after: Vec<_> = back.shapes.keys().map(|&at| (at, ink_box(&back, at))).collect();
+        // the same ink, in the same place in the picture it was cropped to
+        assert_eq!(before, after);
+    }
+
+    /// The lattice's corner, module, columns and rows, and where each shape's ink sits.
+    fn state(grid: &KuficGrid) -> ((f32, f32), f32, i32, i32, Vec<(f32, f32, f32, f32)>) {
+        let mut boxes: Vec<_> = grid.shapes.keys().map(|&at| ink_box(grid, at)).collect();
+        boxes.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        (grid.origin, grid.module, grid.columns(), grid.rows(), boxes)
+    }
+
+    #[test]
+    fn the_lattice_in_every_state_it_is_carried_through() {
+        // a fresh artwork: module 160, its corner at 0,0, a unit of 40 and ten cells each way
+        let mut grid = drawn(400, 400);
+        let fresh = state(&grid);
+        assert_eq!((fresh.0, fresh.1, fresh.2, fresh.3), ((0.0, 0.0), MODULE, 10, 10));
+
+        // drawn: two shapes, at the pixels their cells put them
+        assert_eq!(fresh.4.len(), 2, "{:?}", fresh.4);
+
+        // cropped 100 off the left and 60 off the top: the corner goes with the picture, the pitch
+        // and the cells stay, and the counts are of the canvas it is now
+        assert!(grid.reshape((400, 400), (300, 340), [1.0, 0.0, 0.0, 1.0, 100.0, 60.0]));
+        let cropped = state(&grid);
+        assert_eq!((cropped.0, cropped.1, cropped.2, cropped.3), ((-100.0, -60.0), MODULE, 10, 10));
+        for (was, now) in fresh.4.iter().zip(&cropped.4) {
+            assert!((now.0 - (was.0 - 100.0)).abs() < 0.01 && (now.1 - (was.1 - 60.0)).abs() < 0.01, "{was:?} {now:?}");
+        }
+        // and it is the same after being saved and opened again
+        let back = KuficGrid::load(300, 340, &grid.save()).expect("it loads");
+        assert_eq!(state(&back), cropped);
+
+        // turned: the sides swap, the pitch stays, the ink turns with the pixels
+        let m = [0.0, -1.0, 1.0, 0.0, 0.0, 300.0];
+        assert!(grid.reshape((300, 340), (340, 300), m));
+        let turned = state(&grid);
+        // the sides swapped, the pitch did not
+        assert_eq!(turned.1, MODULE);
+        assert_eq!((grid.width, grid.height), (340, 300));
+        for (was, now) in cropped.4.iter().zip(&turned.4) {
+            assert!(carries(m, *now, *was), "turned ink moved: {was:?} -> {now:?}");
+        }
+        let back = KuficGrid::load(340, 300, &grid.save()).expect("it loads");
+        assert_eq!(state(&back), turned);
+
+        // cropped again, then turned back: the ink is where the two maps put it
+        let m2 = [1.0, 0.0, 0.0, 1.0, 40.0, 20.0];
+        assert!(grid.reshape((340, 300), (300, 280), m2));
+        let again = state(&grid);
+        assert_eq!(again.1, MODULE);
+        for (was, now) in turned.4.iter().zip(&again.4) {
+            assert!(carries(m2, *now, *was), "ink moved on the second crop: {was:?} -> {now:?}");
+        }
+        let back = KuficGrid::load(300, 280, &grid.save()).expect("it loads");
+        assert_eq!(state(&back), again);
+    }
+
+    /// (The controls are one global: these run one at a time, as the app tells a plugin one value.)
+    #[test]
+    fn the_width_setting_re_lays_the_lattice_where_it_stands() {
+        let grid = drawn(400, 400);
+        let before = state(&grid);
+        let cells: Vec<_> = grid.shapes.keys().copied().collect();
+        assert_eq!(grid.cell(), 40.0);
+        // five small squares to a big one: the module is the same, the unit is a sixth of it
+        CONTROLS.told(WIDTH as i32, 5.0);
+        let after = state(&grid);
+        let cell = grid.cell();
+        CONTROLS.told(WIDTH as i32, 3.0);
+        assert!((cell - MODULE / 6.0).abs() < 1e-3, "{cell}");
+        // the corner and the module stay, and the ink is in the same cells: the setting re-lays the
+        // lattice at a new pitch, which is what changing how many squares a big one counts means
+        assert_eq!((after.0, after.1), (before.0, before.1));
+        assert_eq!(grid.shapes.keys().copied().collect::<Vec<_>>(), cells);
+        assert_eq!(after.4.len(), before.4.len());
+    }
+
+    #[test]
+    fn a_crop_off_the_left_and_the_top_lands_where_it_should() {
+        // a 1000 x 800 canvas, module 40 with its corner at 0, 0: 200 off the left and 100 off the top
+        let mut grid = KuficGrid::new(1000, 800);
+        assert_eq!(grid.cell(), 40.0);
+        assert!(grid.reshape((1000, 800), (800, 700), [1.0, 0.0, 0.0, 1.0, 200.0, 100.0]));
+        assert_eq!(grid.origin, (-200.0, -100.0));
+        assert_eq!(grid.module, MODULE);
+        assert_eq!((grid.width, grid.height), (800, 700));
+        assert_eq!((grid.columns(), grid.rows()), (25, 20));
+    }
+
+    #[test]
+    fn a_crop_carries_every_shape_where_its_ink_was() {
+        let mut grid = KuficGrid::new(700, 1000);
+        for at in [(0, 0), (3, 5), (7, 11)] {
+            grid.shapes.insert(at, 0x000000FF);
+        }
+        let before: Vec<_> = grid.shapes.keys().map(|&at| (at, ink_box(&grid, at))).collect();
+        // cropped from the left and the top, the pixels kept: old = new + (120, 400)
+        let m = [1.0, 0.0, 0.0, 1.0, 120.0, 400.0];
+        assert!(grid.reshape((700, 1000), (410, 520), m));
+        assert_eq!(grid.module, MODULE);
+        assert_eq!((grid.width, grid.height), (410, 520));
+        assert_eq!(grid.shapes.len(), 3);
+        // each shape is drawn where its ink was in the picture
+        for (at, old) in before {
+            let kept = grid.shapes.keys().map(|&at| ink_box(&grid, at)).any(|drawn| carries(m, drawn, old));
+            assert!(kept, "the ink at {at:?} moved: {old:?}");
+        }
+    }
+
+    #[test]
+    fn a_quarter_turn_carries_every_shape_where_its_ink_was() {
+        let mut grid = KuficGrid::new(200, 400);
+        for at in [(0, 0), (3, 5), (7, 11)] {
+            grid.shapes.insert(at, 0x000000FF);
+        }
+        let before: Vec<_> = grid.shapes.keys().map(|&at| (at, ink_box(&grid, at))).collect();
+        // the core's clockwise quarter turn of a 200x400 canvas: old = (new.y, 400 - new.x)
+        let m = [0.0, -1.0, 1.0, 0.0, 0.0, 400.0];
+        assert!(grid.reshape((200, 400), (400, 200), m));
+        assert_eq!(grid.module, MODULE);
+        assert_eq!((grid.width, grid.height), (400, 200));
+        assert_eq!(grid.shapes.len(), 3);
+        for (at, old) in before {
+            let kept = grid.shapes.keys().map(|&at| ink_box(&grid, at)).any(|drawn| carries(m, drawn, old));
+            assert!(kept, "the ink at {at:?} moved: {old:?}");
+        }
+    }
+
+    #[test]
+    fn the_grid_covers_the_canvas_wherever_its_corner_sits() {
+        let cell = 40.0;
+        let units = 3;
+        // a canvas 410 wide, its lattice's corner past its left edge (a crop that reached past it),
+        // at it, and short of it (a crop off the left)
+        for origin in [-500.0_f32, -120.0, 0.0, 430.0] {
+            let xs: Vec<f32> =
+                edges_over(origin, 410.0, cell, units).into_iter().map(|e| origin + e as f32 * cell).collect();
+            assert!(xs.iter().any(|x| *x <= 0.0), "no line at the start, corner {origin}: {xs:?}");
+            assert!(xs.iter().any(|x| *x >= 410.0 - 4.0 * cell), "no line at the end, corner {origin}: {xs:?}");
+        }
+    }
+}

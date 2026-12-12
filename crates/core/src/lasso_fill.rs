@@ -507,7 +507,14 @@ mod tests {
             let tool = st.tool;
             let brush = st.brush_mut(tool)?;
             let grunge = Some(procraft_engine::textures::grain::GRUNGE);
-            brush.grain = Grain { image: grunge, source: None, mode: GrainMode::Texturized, scale: 64.0, depth: 1.0 };
+            brush.grain = Grain {
+                image: grunge,
+                source: None,
+                mode: GrainMode::Texturized,
+                scale: 64.0,
+                scale_y: 0.0,
+                depth: 1.0,
+            };
             brush.set_setting("grain_offset_jitter", if jitter { 1.0 } else { 0.0 });
         }
         draw(&s, &square_u());
