@@ -140,9 +140,14 @@ struct ArtworkFile {
         skip_serializing_if = "Option::is_none"
     )]
     turns: Option<u8>,
-    /// The view it was left with, as versions before `turns` kept it instead: read only for the
-    /// quarter turn it gives a file without `turns`, never written.
-    #[serde(default, deserialize_with = "procraft_engine::document::or_default", skip_serializing)]
+    /// The view it was left at: the canvas point its middle sat on, its zoom and its turn. Read
+    /// for the quarter turn a file without `turns` gives, and put back when the artwork opens (see
+    /// `State::place_view`); a version before this one reads only its turn.
+    #[serde(
+        default,
+        deserialize_with = "procraft_engine::document::or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
     view: Option<LeftView>,
     /// The model painted on, if it is one (its current texture set is `document`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -181,16 +186,25 @@ struct ArtworkFile {
 
 /// A plugin's artwork's data in its folder.
 pub(crate) const PLUGIN_DATA: &str = "plugin-data.bin";
+/// What a plugin's artwork's layer held under its ink when it was attached, so opening it again
+/// draws the ink over it rather than in its place.
+pub(crate) const PLUGIN_BASE: &str = "plugin-base.bin";
 
-/// The view an artwork was left with, as earlier versions kept it: of it only its turn counts now
-/// (`rotation`, radians clockwise on screen), less what of that was the view turning with the
-/// device (`followed`); where on the canvas it was and its zoom are not kept.
-#[derive(Clone, Copy, Debug, Default, serde::Deserialize)]
+/// The view an artwork was left at: the canvas point at the screen's middle, its zoom, and its
+/// turn (`rotation`, radians clockwise on screen) less what of that was the view turning with the
+/// device (`followed`, which the quarter turn it is kept at is read from).
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct LeftView {
     #[serde(default)]
     rotation: f32,
     #[serde(default)]
     followed: f32,
+    /// The canvas point (canvas pixels) at the middle of the screen when it was left.
+    #[serde(default)]
+    centre: [f32; 2],
+    /// How many screen pixels a canvas pixel took; 0 for a file that kept none.
+    #[serde(default)]
+    zoom: f32,
 }
 
 impl ArtworkFile {
@@ -268,6 +282,8 @@ pub(crate) struct SaveSnapshot {
     more_pictures: Vec<Option<Arc<Vec<u8>>>>,
     /// A plugin's artwork's data, if it is one.
     plugin_data: Option<Vec<u8>>,
+    /// What its layer held under its ink, if anything.
+    plugin_base: Option<Vec<u8>>,
     /// The data of each plugin's layer (empty while it has none yet), for its file beside the
     /// layer's pixels; those whose data couldn't be read left out.
     layer_data: Vec<(LayerId, Arc<Vec<u8>>)>,
@@ -479,7 +495,21 @@ impl crate::State {
             document: self.doc.clone(),
             info: self.info.clone(),
             turns: Some(self.turns).filter(|&t| t != 0),
-            view: None,
+            // while Crop and Resize is open the canvas shows the screen's own fit of it: what is
+            // kept is where the canvas was before that screen took it (see `State::crop_before`)
+            view: self.crop_before.or(self.view).and_then(|v| {
+                let middle = procraft_engine::geom::Vec2::new(
+                    self.window_size.0.max(1) as f32 / 2.0,
+                    self.window_size.1.max(1) as f32 / 2.0,
+                );
+                let centre = v.screen_to_canvas(middle)?;
+                Some(LeftView {
+                    rotation: v.rotation(),
+                    followed: self.screen_follow,
+                    centre: [centre.x, centre.y],
+                    zoom: v.zoom(),
+                })
+            }),
             model: model.as_ref().map(|m| m.saved.clone()),
             reference: Some(self.reference_window.clone()).filter(|w| !w.is_unused()),
             references: self.more_references.iter().map(|m| m.window.clone()).collect(),
@@ -653,6 +683,11 @@ impl crate::State {
             .as_ref()
             .map(|a| a.kept.clone())
             .or_else(|| self.plugin_opened.as_ref().and_then(|o| o.data.clone()));
+        // (written for every artwork a plugin draws, of nothing where it drew on nothing)
+        let plugin_base = self
+            .plugin_artwork
+            .as_ref()
+            .and_then(|a| crate::plugin_artwork::base_png(a.base.as_deref(), self.doc.width(), self.doc.height()));
         let layer_data = self
             .doc
             .layers()
@@ -673,6 +708,7 @@ impl crate::State {
             reference_picture,
             more_pictures,
             plugin_data,
+            plugin_base,
             layer_data,
             stores,
             stores_kept,
@@ -1014,6 +1050,7 @@ fn write_artwork(saved: &mut Saved, dir: &Path, snapshot: SaveSnapshot) -> Resul
         reference_picture,
         more_pictures,
         plugin_data,
+        plugin_base,
         layer_data,
         stores,
         stores_kept,
@@ -1174,6 +1211,18 @@ fn write_artwork(saved: &mut Saved, dir: &Path, snapshot: SaveSnapshot) -> Resul
                 crate::storage::write(p, data).map_err(|e| file_error("writing the plugin's artwork", e))
             });
             stage(written, path, &mut staged)?;
+        }
+        // what it draws over, beside its data: the two go together (written only as it changes: a
+        // canvas's worth of it would otherwise be written at every save)
+        if let Some(base) = plugin_base.as_deref() {
+            let path = dir.join(PLUGIN_BASE);
+            let there = fs::read(&path).ok().is_some_and(|there| pixels_hash(&there) == pixels_hash(base));
+            if !there {
+                let written = stage_beside(&path, |p| {
+                    crate::storage::write(p, base).map_err(|e| file_error("writing what a plugin draws over", e))
+                });
+                stage(written, path, &mut staged)?;
+            }
         }
         let json = serde_json::to_string(&file).map_err(|e| file_error("writing the artwork", e))?;
         let doc = dir.join("artwork.json");
@@ -1398,6 +1447,11 @@ impl CanvasSession {
             st.layer_data_unread.extend(data_unread);
             st.info = file.info;
             st.turns = turns;
+            // where it was left, for the canvas to show there again (see `State::place_view`)
+            st.kept_view = file
+                .view
+                .filter(|v| v.zoom > 0.0 && v.zoom.is_finite())
+                .map(|v| (procraft_engine::geom::Vec2::new(v.centre[0], v.centre[1]), v.zoom, v.rotation));
             st.scene = scene.map(Box::new);
             st.reference_window = file.reference.unwrap_or_default();
             st.reference_picture = reference_picture.map(Arc::new);
@@ -1409,6 +1463,11 @@ impl CanvasSession {
                 data: fs::read(dir.join(PLUGIN_DATA)).ok(),
                 layer: file.plugin_layer,
             });
+            // what its layer held under its ink, for when its plugin opens it again
+            st.plugin_base = fs::read(dir.join(PLUGIN_BASE))
+                .ok()
+                .and_then(|png| Opened::Png(png).pixels(st.doc.width(), st.doc.height()).ok())
+                .filter(|b| b.len() == st.doc.width() as usize * st.doc.height() as usize * 4);
         }
         Ok(session)
     }

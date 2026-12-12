@@ -353,6 +353,7 @@ const CANVAS_TOUCH: &str = "procraft_canvas_touch";
 const CANVAS_DRAW: &str = "procraft_canvas_draw";
 const CANVAS_OUT: &str = "procraft_canvas_out";
 const CANVAS_SAVE: &str = "procraft_canvas_save";
+const CANVAS_RESHAPE: &str = "procraft_canvas_reshape";
 const CANVAS_IN: &str = "procraft_canvas_in";
 const CANVAS_LOAD: &str = "procraft_canvas_load";
 const CANVAS_TOOL: &str = "procraft_canvas_tool";
@@ -965,6 +966,8 @@ struct CanvasCalls {
     load: TypedFunc<(), i32>,
     /// Told the tool, colour, size and opacity as a stroke starts, if it asks to be.
     tool: Option<TypedFunc<(i32, i32, f32, f32), ()>>,
+    /// Told the canvas changed shape under it, if it can take that in (0 for yes).
+    reshape: Option<TypedFunc<(i32, i32, i32, i32, f32, f32, f32, f32, f32, f32), i32>>,
 }
 
 /// What a plugin's own kinds of layer are reached through (`plugin_layers.rs`).
@@ -1360,6 +1363,7 @@ impl Running {
                     save: instance.get_typed_func(&store, CANVAS_SAVE).ok()?,
                     input: instance.get_typed_func(&store, CANVAS_IN).ok()?,
                     load: instance.get_typed_func(&store, CANVAS_LOAD).ok()?,
+                    reshape: instance.get_typed_func(&store, CANVAS_RESHAPE).ok(),
                     tool: instance.get_typed_func(&store, CANVAS_TOOL).ok(),
                 })
             })();
@@ -1735,6 +1739,25 @@ impl Running {
             let mut bytes = vec![0_u8; len];
             memory.read(&*store, at, &mut bytes).map_err(|_| Stop::Nonsense)?;
             Ok(bytes)
+        })
+    }
+
+    /// The canvas changed shape under its artwork: `to_old` maps a new pixel to the one it came
+    /// from. Whether it took the change in; a plugin that predates the call says no.
+    pub(crate) fn canvas_reshape(&mut self, from: (u32, u32), to: (u32, u32), to_old: [f32; 6]) -> Result<bool, Stop> {
+        let Running { store, canvas, .. } = self;
+        let Some(calls) = canvas.as_ref() else { return Ok(false) };
+        let Some(reshape) = calls.reshape.as_ref() else { return Ok(false) };
+        let (Ok(fw), Ok(fh), Ok(tw), Ok(th)) =
+            (i32::try_from(from.0), i32::try_from(from.1), i32::try_from(to.0), i32::try_from(to.1))
+        else {
+            return Ok(false);
+        };
+        let [a, b, c, d, e, f] = to_old;
+        let (mut left, until) = (CANVAS_FUEL, Instant::now() + MOST_CANVAS_TIME);
+        guarded(|| {
+            let told = long_call(store, reshape, (fw, fh, tw, th, a, b, c, d, e, f), &mut left, until)?;
+            Ok(told == 0)
         })
     }
 

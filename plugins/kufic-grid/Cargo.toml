@@ -1,0 +1,22 @@
+[package]
+name = "kufic-grid"
+version = "0.6.3"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "A plugin for ProCraft: square Kufic in its three shapes, a big square, a rectangle and the small square where two rectangles cross, at the width the writer sets"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+kit = { package = "procraft-plugin-kit", path = "../kit" }
+
+# Not a member of the app's workspace, and linked into nothing: it builds to a module of its own.
+[workspace]
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true

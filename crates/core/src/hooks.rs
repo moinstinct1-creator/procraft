@@ -2760,6 +2760,73 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_drawing_made_while_the_plugin_is_off_stays_under_its_ink_when_it_comes_back() {
+        let Some(s) = session() else { return };
+        let (dir, plugins, kind) = marking("plugin-artwork-off-on");
+        let kind = plugins.kinds().into_iter().find(|k| k.key == kind).expect("listed").key;
+        let at = |rgba: &[u8], x: usize, y: usize| rgba[(y * 200 + x) * 4..(y * 200 + x) * 4 + 4].to_vec();
+        // shown as the app shows one it opened: its layers go up and what a plugin put in them is
+        // read back from there
+        let shown = |s: &CanvasSession| {
+            let gpu = Gpu::headless().expect("a device");
+            let mut st = s.shared.lock();
+            st.window_size = (200, 200);
+            st.view = Some(View::fit((200, 200), (200, 200)));
+            st.gpu = Some(gpu);
+            st.ensure_canvas();
+        };
+        let on_layer = |s: &CanvasSession, layer: u64, x: usize, y: usize| {
+            let mut st = s.shared.lock();
+            let pixels = st.layer_pixels(procraft_engine::document::LayerId(layer)).expect("its pixels");
+            at(&pixels, x, y)
+        };
+        // the plugin draws its own mark on the layer it is attached to
+        let canvas = plugins.open_canvas(kind.clone(), 200, 200, None).unwrap();
+        assert!(s.attach_plugin_canvas(kind.clone(), canvas));
+        s.set_color(0.0, 0.0, 1.0);
+        s.set_brush_size(0.5);
+        s.stroke_begin(PointerKind::Stylus, vec![sample(40.0, 100.0, 0.0)]);
+        s.stroke_add((1..30).map(|i| sample(40.0 + i as f32 * 4.0, 100.0, f64::from(i) * 8.0)).collect());
+        s.stroke_end(vec![sample(160.0, 100.0, 248.0)]);
+        let art_layer = s.shared.lock().plugin_artwork.as_ref().map(|a| a.layer.0).expect("attached");
+        assert_eq!(on_layer(&s, art_layer, 100, 100), [0, 0, 255, 255], "its own mark, in its colour");
+        let folder = store("plugin-artwork-off-on-saved");
+        s.save(folder.clone()).unwrap();
+
+        // opened with the plugin off: it shows what it drew, and takes strokes as any other artwork
+        assert!(plugins.set_on(ID.to_owned(), false));
+        let off = CanvasSession::open(folder.clone()).unwrap();
+        assert!(!off.open_plugin_artwork(Arc::clone(&plugins)), "the plugin is off");
+        shown(&off);
+        assert_eq!(on_layer(&off, art_layer, 100, 100), [0, 0, 255, 255], "it still shows its mark");
+        off.set_color(1.0, 0.0, 0.0);
+        off.set_brush_size(0.5);
+        off.stroke_begin(PointerKind::Stylus, vec![sample(100.0, 40.0, 0.0)]);
+        off.stroke_add((1..30).map(|i| sample(100.0, 40.0 + i as f32 * 4.0, f64::from(i) * 8.0)).collect());
+        off.stroke_end(vec![sample(100.0, 160.0, 248.0)]);
+        assert_eq!(on_layer(&off, art_layer, 100, 60), [255, 0, 0, 255], "the drawing added meanwhile");
+        off.save(folder.clone()).unwrap();
+
+        // the plugin on again: its ink goes over the drawing, and the drawing stays under it
+        assert!(plugins.set_on(ID.to_owned(), true));
+        let on = CanvasSession::open(folder.clone()).unwrap();
+        assert!(on.open_plugin_artwork(Arc::clone(&plugins)), "the plugin opens it again");
+        shown(&on);
+        assert_eq!(on_layer(&on, art_layer, 60, 100), [0, 0, 255, 255], "its own mark, where it was");
+        assert_eq!(on_layer(&on, art_layer, 100, 60), [255, 0, 0, 255], "the drawing, still there");
+        on.save(folder.clone()).unwrap();
+
+        // and off again: what it drew stays, the ink with it
+        assert!(plugins.set_on(ID.to_owned(), false));
+        let bare = CanvasSession::open(folder.clone()).unwrap();
+        assert!(!bare.open_plugin_artwork(Arc::clone(&plugins)));
+        shown(&bare);
+        assert_eq!(on_layer(&bare, art_layer, 100, 60), [255, 0, 0, 255], "the drawing stays");
+        assert_eq!(on_layer(&bare, art_layer, 60, 100), [0, 0, 255, 255], "and the ink it was drawn over");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_plugin_s_artwork_keeps_its_layer_its_steps_and_its_data_honestly() {
         let Some(s) = session() else { return };
         let (dir, plugins, kind) = marking("plugin-artwork-honest");

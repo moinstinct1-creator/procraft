@@ -4,7 +4,7 @@
 //! aspect following the width. The app draws the frame and the settings; Done crops (crop.rs).
 
 use procraft_engine::document::canvas_edge_most;
-use procraft_engine::geom::Vec2;
+use procraft_engine::geom::{Affine, Vec2};
 
 use crate::CanvasSession;
 
@@ -112,7 +112,8 @@ impl CropEdit {
     /// Where the frame goes when the drag reaches `at` (canvas pixels) on a canvas `canvas` big.
     fn dragged(&self, at: Vec2, canvas: (f32, f32)) -> Option<[f32; 4]> {
         let (grab, start, from, snap) = self.drag?;
-        let d = at - from;
+        // a turned frame's sides are its own: the drag taken along them, not along the canvas's
+        let d = if self.angle == 0.0 { at - from } else { Affine::rotate(-self.angle).apply(at - from) };
         let [mut l, mut t, mut r, mut b] = start;
         match grab {
             Grab::Move => {
@@ -227,6 +228,12 @@ impl CanvasSession {
     /// fitted to the window and shrunk so the frame's handles are clear. Aspect lock and snapping
     /// stay as they were.
     pub fn crop_begin(&self) {
+        // where the canvas was before the crop screen fits it to the screen: shown there again
+        // once the crop is made, or as the screen closes without one (see `crop_end`)
+        {
+            let mut st = self.shared.lock();
+            st.crop_before = st.view;
+        }
         self.fit_canvas_scaled(CROP_SCALE);
         let mut st = self.shared.lock();
         let (w, h, dpi) = (st.doc.width(), st.doc.height(), st.doc.dpi);
@@ -389,8 +396,9 @@ impl CanvasSession {
     }
 
     /// Ends Crop and Resize: `keep` crops as set (and sets the DPI), else the canvas goes back as
-    /// it was; either way it is fitted to the window again (cancelled, easing back). True if the
-    /// canvas changed; false too if it couldn't be cropped ([`CanvasSession::take_failure`]).
+    /// it was; either way the view it had before the crop screen took it comes back, carried across
+    /// the crop made (cancelled, easing back into place). True if the canvas changed; false too if
+    /// it couldn't be cropped ([`CanvasSession::take_failure`]).
     pub fn crop_end(&self, keep: bool) -> bool {
         let (rect, angle, resample, size, dpi) = {
             let mut st = self.shared.lock();
@@ -400,10 +408,12 @@ impl CanvasSession {
             (rect, e.angle, e.resample, e.size, e.dpi)
         };
         if !keep {
-            self.ease_to_fit();
+            // back where the canvas was before the crop screen took it, not to a fit of it
+            if !self.back_to_before(false, true) {
+                self.ease_to_fit();
+            }
             return false;
         }
-        self.fit_view();
         let (canvas_dpi, cw, ch) = {
             let st = self.shared.lock();
             (st.doc.dpi, st.doc.width(), st.doc.height())
@@ -426,7 +436,44 @@ impl CanvasSession {
         if (same || cropped) && (dpi - canvas_dpi).abs() > 0.01 {
             self.set_dpi(dpi);
         }
+        // the canvas stays where it was when Crop was tapped: the same point at the screen's
+        // middle, at the zoom that point needs on the canvas the crop made
+        self.back_to_before(cropped, false);
         cropped
+    }
+
+    /// Puts back the view the canvas had before the crop screen took it: the canvas point at the
+    /// screen's middle mapped through the crop just made (`cropped`), at the zoom it needs there,
+    /// or as it was where no crop was made. Settling into place (`ease`) as the screen closes
+    /// without one, at once after a crop. False where the crop screen found no view to keep.
+    fn back_to_before(&self, cropped: bool, ease: bool) -> bool {
+        let mut st = self.shared.lock();
+        let Some(before) = st.crop_before.take() else { return false };
+        let to = if cropped {
+            let carried = st.crop_undo.as_ref().map(|(_, _, crop)| *crop).and_then(|crop| {
+                crate::crop::carried_view(&before, &crop, false, st.window_size, (st.doc.width(), st.doc.height()))
+            });
+            // the crop left none of that point on the canvas: the whole canvas shows instead
+            carried.unwrap_or_else(|| st.fitted_view())
+        } else {
+            before
+        };
+        if ease {
+            st.view_motion = st.view.map(|from| crate::ViewMotion {
+                from,
+                to,
+                start: std::time::Instant::now(),
+                curve: crate::ViewCurve::EaseOut(crate::VIEW_EASE_SECONDS),
+            });
+            if st.view_motion.is_none() {
+                st.view = Some(to);
+            }
+        } else {
+            st.view_motion = None;
+            st.view = Some(to);
+        }
+        self.shared.frame(&mut st);
+        true
     }
 }
 
