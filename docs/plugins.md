@@ -1683,7 +1683,22 @@ procraft_canvas_out() -> i32                                   // where either o
 procraft_canvas_in(len: i32) -> i32                            // where `len` bytes of data go
 procraft_canvas_load() -> i32                                  // 0 if it took them
 procraft_canvas_tool(tool: i32, colour: i32, size: f32, opacity: f32)   // if it exports it
+procraft_canvas_reshape(fw: i32, fh: i32, tw: i32, th: i32, a: f32, b: f32, c: f32, d: f32, e: f32, f: f32) -> i32   // 0 if it took the new canvas
+procraft_canvas_lattice() -> i32                               // if it exports it: its cells, packed
 ```
+
+`procraft_canvas_reshape` is told the canvas changed shape under the artwork: `fw` × `fh` is the
+canvas before and `tw` × `th` the one after, and `a` to `f` map a pixel of the new canvas to the one
+it came from (`x' = a·x + c·y + e`, `y' = b·x + d·y + f`). A crop moves and may scale what is drawn,
+a quarter turn turns it. It answers 0 if it took the change in, and what it draws from then on is of
+the new canvas; anything else and the app keeps the picture it has as the pixels it is. It is asked
+before the canvas's own pixels are cropped, so what it draws is drawn again of the canvas as it is.
+
+`procraft_canvas_lattice` is for a plugin whose canvas is a lattice of cells, a grid to write on: it
+answers how many canvas pixels a cell is, then the cells the canvas holds down and across, packed as
+`module << 16 | down << 8 | across` (0 where it doesn't say). The app uses it to snap a crop's edge
+to whole cells, and to show the counts it holds; it never sizes the canvas by it. A cell's size does
+not change with the canvas, so a canvas holding more cells is a bigger canvas, not bigger cells.
 
 `procraft_canvas_tool` is told what each stroke starts with: the tool (0 paint, 1 erase, 2 smudge),
 the colour (`0xRRGGBBAA`), the brush's width in canvas pixels, and its opacity (0 to 1).

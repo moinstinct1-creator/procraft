@@ -662,6 +662,10 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     val plugins = keptPlugins(app, interfacePrefs).also { it.useFolderAccess(SystemFolders(app), File(app.cacheDir, "folders").path) }
     var pluginList by mutableStateOf(plugins.plugins())
         private set
+    /** The squares the canvas holds, where what is drawn on it is a lattice of them: the row that
+     *  turns it shows while there are, and the counts follow the canvas an edge was dragged on. */
+    var pluginLattice by mutableStateOf<io.github.artcraftandroid.procraft.core.PluginLattice?>(null)
+        private set
 
     /** Whether a plugin draws in-betweens (the frame options then offer In-between). */
     var tweensOn by mutableStateOf(false)
@@ -1091,6 +1095,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     /** The list as it stands: a plugin may have stopped on a stroke since it was read. */
     fun readPlugins() {
         pluginList = plugins.plugins()
+        // a lattice open shows its own row in the Canvas tab, and the counts the canvas holds
+        pluginLattice = session?.pluginLattice()
         penActionKeys = plugins.actionsIn(io.github.artcraftandroid.procraft.core.PluginPlace.PEN).map { it.key }.toSet()
         followPluginLooks()
         followLayout()
@@ -4281,6 +4287,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         if (!brushesLoaded) loadBrushes(s)
         s.useColourHistory(colourHistory)
         session = s
+        // a lattice's own row shows from the artwork opening, not only once a plugin setting changes
+        pluginLattice = s.pluginLattice()
         // a gesture mode is this artwork's, not the next one's: a freshly opened canvas that will
         // not draw (a finger dragging it moves it instead) reads as broken
         companionMode = CompanionMode.NONE
@@ -5646,6 +5654,44 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         readCrop()
     }
 
+    /** A quarter turn of the canvas from a lattice's own row, without the crop screen: its picture
+     *  and every layer with it, as one undo step, and the lattice carried across with them. */
+    fun rotateCanvasFromPanel() {
+        val s = session ?: return
+        // a turn the GPU couldn't make: the canvas is as it was, and says so
+        if (!s.rotateCanvas(true)) {
+            s.takeFailure()?.let { showNotice(it, warning = true) }
+            return
+        }
+        thumbnails.clear()
+        thumbnailVersions.clear()
+        refresh()
+        if (layersShown) refreshThumbnails()
+        syncPluginLattice()
+    }
+
+    /** The counts the canvas holds now: a canvas an edge was dragged on shows the cells it holds,
+     *  not the ones it held before the drag. */
+    private fun syncPluginLattice() {
+        pluginLattice = session?.pluginLattice()
+    }
+
+    /** The writer asked for `across` cells by `down` on the lattice open here: the canvas is made to
+     *  hold exactly them, from its corner, as one step to undo. A cell never changes size. */
+    fun changePluginCounts(across: Int, down: Int) {
+        val s = session ?: return
+        if (!s.setPluginCounts(across.coerceAtLeast(1).toUInt(), down.coerceAtLeast(1).toUInt())) {
+            s.takeFailure()?.let { showNotice(it, warning = true) }
+            return
+        }
+        thumbnails.clear()
+        thumbnailVersions.clear()
+        syncPluginLattice()
+        refresh()
+        refreshView()
+        if (layersShown) refreshThumbnails()
+    }
+
     fun endCrop(keep: Boolean) {
         if (cropRect == null) return
         cropRect = null
@@ -5663,6 +5709,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         if (changed) {
             thumbnails.clear()
             thumbnailVersions.clear()
+            // a lattice's counts are the squares the canvas holds now
+            syncPluginLattice()
         }
         refresh()
         refreshView()

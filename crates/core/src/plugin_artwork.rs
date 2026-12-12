@@ -20,6 +20,12 @@ pub(crate) struct PluginOpened {
     pub(crate) kind: String,
     pub(crate) data: Option<Vec<u8>>,
     pub(crate) layer: Option<u64>,
+    /// The canvas its data is of, where the canvas was resized with the plugin off since it was
+    /// saved: its cells are of that canvas, and are taken to this one as it opens.
+    pub(crate) size: Option<(u32, u32)>,
+    /// The map from this canvas's pixels to that canvas's (one crop after another), with `size`:
+    /// none while the two are the same.
+    pub(crate) to_size: Option<[f32; 6]>,
 }
 
 /// A plugin's artwork open in a session.
@@ -32,9 +38,11 @@ pub(crate) struct PluginArtwork {
     pub(crate) kept: Vec<u8>,
     pub(crate) undo: Vec<Vec<u8>>,
     pub(crate) redo: Vec<Vec<u8>>,
-    /// What the layer held under the plugin's ink when it was attached (premultiplied RGBA, the
-    /// canvas's size), or nothing where it held nothing: the ink goes over it, never in its place,
-    /// so a drawing made on that layer (with the plugin off, say) stays under the lattice.
+    /// The layer's own pixels, as its file keeps them (premultiplied RGBA, the canvas's size), or
+    /// nothing where it holds nothing: the plugin's ink is drawn over them for the screen and is
+    /// never written with them (see `project::write_artwork`), so the lattice is drawn once however
+    /// often the artwork opens, and a drawing made on that layer (with the plugin off, say) stays
+    /// under it.
     pub(crate) base: Option<Vec<u8>>,
     /// A stroke changed it since it was last kept.
     touched: bool,
@@ -75,30 +83,6 @@ fn over(base: &[u8], ink: &[u8]) -> Vec<u8> {
     out
 }
 
-/// What the layer held under the plugin's picture `ink` before it was drawn there, `shown`: the
-/// inverse of [`over`], premultiplied RGBA rows. Where the ink is clear the layer is as it was;
-/// where it is opaque what it covered can't be known and comes back clear (the ink hides it
-/// anyway, and an erase there shows nothing rather than the ink again).
-fn unover(shown: &[u8], ink: &[u8]) -> Vec<u8> {
-    let mut out = shown.to_vec();
-    for (under, (from, was)) in out.chunks_exact_mut(4).zip(ink.chunks_exact(4).zip(shown.chunks_exact(4))) {
-        let a = u32::from(from[3]);
-        if a == 0 {
-            continue;
-        }
-        if a == 255 {
-            under.copy_from_slice(&[0, 0, 0, 0]);
-            continue;
-        }
-        let clear = 255 - a;
-        for k in 0..4 {
-            let kept = u32::from(was[k]).saturating_sub(u32::from(from[k]));
-            under[k] = ((kept * 255 + clear / 2) / clear).min(255) as u8;
-        }
-    }
-    out
-}
-
 impl State {
     /// What the plugin draws, put in its layer over what the layer held (no step of the canvas's:
     /// the plugin's data is the step).
@@ -116,10 +100,18 @@ impl State {
             if artwork.canvas.stop().is_some() {
                 return;
             }
+            // a canvas of another size (one the plugin couldn't take as the canvas changed size)
+            // has no picture of this one: the layer keeps what it shows
+            if (artwork.canvas.width(), artwork.canvas.height()) != (self.doc.width(), self.doc.height()) {
+                return;
+            }
+            // what it draws now, taken before what changed is read: a picture made again says what
+            // it changed from, so an undo or an erase is the whole of what it made and not the part
+            // the stroke before it touched
+            let ink = artwork.canvas.picture();
             let changed = artwork.canvas.changed();
             // shown yet or not: a canvas not shown takes the whole picture when it is
             let whole = self.canvas.is_none() || matches!(changed, crate::plugin_canvas::Changed::Whole);
-            let ink = artwork.canvas.picture();
             // what the layer held under the ink stays under it: the ink goes over it, not in its
             // place (a layer the plugin alone draws on held nothing, and this is the ink itself)
             let base = artwork.base.as_deref().filter(|b| b.len() == ink.len());
@@ -163,7 +155,13 @@ impl State {
     /// the rest moved, or all of them up): true if the session shows one, so nothing else takes
     /// them.
     pub(crate) fn plugin_touch(&mut self, phase: Phase, samples: &[PenSample]) -> bool {
-        if self.plugin_artwork.is_none() {
+        // a canvas the plugin couldn't take the size of draws no picture of this one: strokes go to
+        // the layer as any other's rather than into a picture that isn't there
+        let draws_this_canvas = self
+            .plugin_artwork
+            .as_ref()
+            .is_some_and(|a| (a.canvas.width(), a.canvas.height()) == (self.doc.width(), self.doc.height()));
+        if !draws_this_canvas {
             return false;
         }
         let points = self.to_canvas(samples);
@@ -246,8 +244,58 @@ impl State {
     }
 }
 
+/// What a lattice's canvas holds: how many of its squares are across it and down it, and how many
+/// canvas pixels one of them is.
+#[derive(Clone, Copy, Debug, PartialEq, uniffi::Record)]
+pub struct PluginLattice {
+    pub across: u32,
+    pub down: u32,
+    pub module: f32,
+}
+
 #[uniffi::export]
 impl CanvasSession {
+    /// The cells the canvas holds, if what is drawn on it is a lattice of them: the whole ones it
+    /// has room for, counted from its corner, so a canvas an edge was dragged on says how many it
+    /// holds now. None where no lattice is open. What the canvas has over a whole cell is in none of
+    /// them.
+    pub fn plugin_lattice(&self) -> Option<PluginLattice> {
+        let mut st = self.shared.lock();
+        let (_, _, module) = st.plugin_artwork.as_mut().and_then(|a| a.canvas.lattice())?;
+        if !(module > 0.0) {
+            return None;
+        }
+        let (width, height) = (st.doc.width() as f32, st.doc.height() as f32);
+        Some(PluginLattice {
+            across: ((width / module).floor().max(0.0) as u32).min(255),
+            down: ((height / module).floor().max(0.0) as u32).min(255),
+            module,
+        })
+    }
+
+    /// The writer asked for `across` cells by `down` on the lattice open here: the canvas made to
+    /// hold exactly them, from its corner, as one step to undo. False where no lattice is open, or
+    /// where the canvas couldn't be made that size. The plugin is told of the new canvas as any
+    /// other change of it; nothing changes the canvas but this, which is the writer's asking.
+    pub fn set_plugin_counts(&self, across: u32, down: u32) -> bool {
+        let module = {
+            let mut st = self.shared.lock();
+            st.plugin_artwork.as_mut().and_then(|a| a.canvas.lattice()).map(|(_, _, module)| module)
+        };
+        let Some(module) = module.filter(|module| *module > 0.0) else { return false };
+        let (across, down) = (across.clamp(0, 255) as f32, down.clamp(0, 255) as f32);
+        let width = ((across * module).round() as u32).max(1);
+        let height = ((down * module).round() as u32).max(1);
+        let (now_width, now_height) = {
+            let st = self.shared.lock();
+            (st.doc.width(), st.doc.height())
+        };
+        if (width, height) == (now_width, now_height) {
+            return true;
+        }
+        self.resize_canvas_to(width, height, procraft_engine::geom::Affine::IDENTITY)
+    }
+
     /// Shows `canvas`, a plugin's artwork of kind `kind` (`<id>.<key>`), in this session, its picture
     /// in the current layer: from then on strokes go to it and undo goes through what it saves.
     /// False if it isn't the canvas's size.
@@ -269,13 +317,36 @@ impl CanvasSession {
     pub fn open_plugin_artwork(&self, plugins: Arc<crate::Plugins>) -> bool {
         let opened = self.shared.lock().plugin_opened.clone();
         // (with no data, a plugin would make a new, empty artwork over what the layer still has)
-        let Some(PluginOpened { kind, data: Some(data), layer }) = opened else { return false };
+        let Some(PluginOpened { kind, data: Some(data), layer, size, to_size }) = opened else { return false };
         let (width, height, layer) = {
             let st = self.shared.lock();
             let layer = layer.map(LayerId).filter(|id| st.doc.layer(*id).is_some());
             (st.doc.width(), st.doc.height(), layer)
         };
-        let Some(canvas) = plugins.open_canvas(kind.clone(), width, height, Some(data)) else { return false };
+        // its data may be of the canvas before a resize with the plugin off: it opens there and is
+        // asked to take this canvas, so its cells land where the picture's do
+        let (was, take) = match (size, to_size) {
+            (Some(was), Some(map)) if was != (width, height) => (was, Some(map)),
+            _ => ((width, height), None),
+        };
+        log::info!(
+            "opening {kind}: canvas {width}x{height}, its data {} bytes of a {}x{} canvas",
+            data.len(),
+            was.0,
+            was.1
+        );
+        let Some(canvas) = plugins.open_canvas(kind.clone(), was.0.max(1), was.1.max(1), Some(data)) else {
+            return false;
+        };
+        if let Some(map) = take
+            && !canvas.reshape(was, (width, height), map)
+        {
+            // it can't draw on this canvas: what the layer shows is what the file kept, its data
+            // kept for a canvas it can draw on. True, it is the artwork still — one that shows
+            // what it drew rather than one that takes strokes
+            log::warn!("{kind} couldn't take the canvas it is drawn on: it shows what it drew");
+            return true;
+        }
         let attached = self.attach_plugin_canvas_to(kind, canvas, layer);
         if attached {
             self.shared.lock().plugin_opened = None;
@@ -320,20 +391,16 @@ impl CanvasSession {
         }
         let Some(kept) = canvas.save() else { return false };
         let layer = layer.unwrap_or_else(|| st.doc.current());
-        // what the layer holds under the ink, for the ink to go over: the pixels the layer has now,
-        // less the ink it was last drawn with (see `unover`) — nothing for a new artwork, a drawing
-        // for one the plugin was off on. The pixels stored are the reference every time: a canvas
-        // that changed shape since has none of its old base left to be stale.
+        // what the layer holds under the ink, for the ink to go over: its own pixels, as its file
+        // kept them — the plugin's ink is never written with them, so what the layer has here is
+        // the base and nothing has to be taken out of it
         let size = canvas.width() as usize * canvas.height() as usize * 4;
         let base = {
             let held = st.layer_pixels(layer).or_else(|| {
                 let waiting = st.pending_pixels.iter().find(|(id, _)| *id == layer).map(|(_, p)| p.clone())?;
                 waiting.pixels(canvas.width(), canvas.height()).ok()
             });
-            held.filter(|p| p.len() == size && p.chunks_exact(4).any(|c| c[3] != 0)).map(|held| {
-                let ink = canvas.picture();
-                if ink.len() == held.len() { unover(&held, &ink) } else { held }
-            })
+            held.filter(|p| p.len() == size)
         };
         st.plugin_artwork = Some(PluginArtwork {
             kind,

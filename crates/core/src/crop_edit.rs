@@ -87,6 +87,10 @@ pub(crate) struct CropEdit {
     /// aspect switch itself left as it is.
     held_lock: bool,
     snapping: bool,
+    /// The canvas is a lattice of squares this many pixels each: a side dragged moves it by whole
+    /// squares, and the side opposite the one dragged stays where it is, so a square added is one
+    /// square there and the work stays where it is. None for a canvas that isn't one.
+    lattice: Option<f32>,
     dpi: f32,
     /// A drag on the frame: what it took, the rectangle then, where it began (canvas pixels) and
     /// how far (canvas pixels) the frame snaps; and where the touch is now (window pixels).
@@ -143,6 +147,28 @@ impl CropEdit {
                 b += d.y;
             }
         }
+        // a lattice's squares are the unit: the side dragged comes to whole squares and the side
+        // opposite it stays where it is, so a square added is one square at the side he pulled and
+        // not half of one at each side of the middle
+        if let Some(module) = self.lattice.filter(|m| m.is_finite() && *m > 0.0)
+            && grab != Grab::Move
+        {
+            let whole = |span: f32| (span / module).round().max(1.0) * module;
+            let left = matches!(grab, Grab::Left | Grab::TopLeft | Grab::BottomLeft);
+            let right = matches!(grab, Grab::Right | Grab::TopRight | Grab::BottomRight);
+            let top = matches!(grab, Grab::Top | Grab::TopLeft | Grab::TopRight);
+            let bottom = matches!(grab, Grab::Bottom | Grab::BottomLeft | Grab::BottomRight);
+            if left {
+                l = r - whole(r - l);
+            } else if right {
+                r = l + whole(r - l);
+            }
+            if top {
+                t = b - whole(b - t);
+            } else if bottom {
+                b = t + whole(b - t);
+            }
+        }
         // snapping: the frame's sides to the canvas's sides and middle
         if self.snapping {
             let snap_to = |v: f32, targets: [f32; 3]| targets.into_iter().find(|&s| (s - v).abs() < snap).unwrap_or(v);
@@ -188,7 +214,7 @@ impl CropEdit {
     /// Whether the frame's sides are kept to whole canvas pixels: while it is unturned and what
     /// it keeps isn't resampled.
     fn whole_pixels(&self) -> bool {
-        self.angle == 0.0 && !self.resample
+        self.angle == 0.0 && (!self.resample || self.lattice.is_some())
     }
 
     /// The readout while a corner or side is dragged: the frame's size as `turns` (quarter turns
@@ -216,7 +242,7 @@ impl CropEdit {
     fn set_rect(&mut self, [l, t, r, b]: [f32; 4]) {
         let (w, h) = ((r - l).max(1.0), (b - t).max(1.0));
         self.rect = Some([l, t, l + w, t + h]);
-        if !self.resample {
+        if !self.resample || self.lattice.is_some() {
             self.size = (w.round() as u32, h.round() as u32);
         }
     }
@@ -237,7 +263,10 @@ impl CanvasSession {
         self.fit_canvas_scaled(CROP_SCALE);
         let mut st = self.shared.lock();
         let (w, h, dpi) = (st.doc.width(), st.doc.height(), st.doc.dpi);
+        // a plugin's lattice, if what is open is one: its squares are the unit a drag moves by
+        let lattice = st.plugin_artwork.as_mut().and_then(|a| a.canvas.lattice()).map(|(_, _, module)| module);
         let e = &mut st.crop_edit;
+        e.lattice = lattice;
         e.rect = Some([0.0, 0.0, w as f32, h as f32]);
         e.angle = 0.0;
         e.resample = false;

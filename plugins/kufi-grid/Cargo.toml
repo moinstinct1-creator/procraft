@@ -1,10 +1,10 @@
 [package]
-name = "kufic-grid"
-version = "0.6.3"
+name = "kufi-grid"
+version = "0.7.0"
 edition = "2024"
 publish = false
 license = "MIT OR Apache-2.0"
-description = "A plugin for ProCraft: square Kufic in its three shapes, a big square, a rectangle and the small square where two rectangles cross, at the width the writer sets"
+description = "A plugin for ProCraft: square Kufic in its three shapes, a big square, a rectangle and the small square where two rectangles cross, on a lattice of whole cells"
 
 [lib]
 crate-type = ["cdylib"]
