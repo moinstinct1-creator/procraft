@@ -127,7 +127,7 @@ internal object ArPhrases {
             "ما تحذفه من المعرض يبقى هنا حتى تُفرّغه.",
         "It was not put back. Try again." to "لم يُرجَع. أعد المحاولة.",
         "You can get it back from the trash." to "يمكن إرجاعه من «المحذوفات».",
-        "Turning the canvas…" to "جارٍ تدوير اللوحة…",
+        "Turning the canvas…" to "تُدوَّر اللوحة…",
         // the kufic plugin's own rows in the Canvas tab, waiting for their rows in the workbook
         "The lattice" to "الكوفي",
         "Drawing" to "رسم حر",

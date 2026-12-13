@@ -464,7 +464,7 @@ internal object ArStrings {
         into["Finger strokes follow the guide while □ is held down"] = "خطوط الإصبع تتبع الدليل أثناء الضغط على □"
         into["Finger strokes smudge"] = "خطوط الإصبع تلطّخ"
         into["Finger strokes smudge while □ is held down"] = "خطوط الإصبع تلطّخ أثناء الضغط على □"
-        into["Finishing the fill…"] = "إتمام التعبئة…"
+        into["Finishing the fill…"] = "تُكمَل التعبئة…"
         into["Fit Canvas"] = "ملاءمة اللوحة"
         into["Fit Canvas Inside Interface"] = "ملاءمة اللوحة داخل الواجهة"
         into["Fit canvas"] = "ملاءمة اللوحة"
