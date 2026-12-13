@@ -142,6 +142,9 @@ fn cropped(
     budget: u64,
     across: Across,
 ) -> Result<Box<Canvas>, procraft_gpu::GpuError> {
+    let started = std::time::Instant::now();
+    let mut on_the_gpu = 0usize;
+    let mut on_the_cpu = 0usize;
     let mut canvas = Box::new(Canvas::unfilled(gpu, doc)?);
     canvas.set_resident_budget(budget);
     for &id in ids {
@@ -152,7 +155,10 @@ fn cropped(
                 Some(offset) => canvas.copy_layer_from(gpu, old, id, offset),
                 None => canvas.resample_layer_from(gpu, old, id, [m.a, m.b, m.c, m.d, m.e, m.f]),
             };
-        if !on_gpu {
+        if on_gpu {
+            on_the_gpu += 1;
+        } else {
+            on_the_cpu += 1;
             let pixels = resample(&old.read_layer(gpu, id)?, sw, sh, c);
             // past what fits, kept compressed until needed
             if room {
@@ -165,6 +171,14 @@ fn cropped(
     canvas.fill_rest(gpu, doc);
     #[cfg(test)]
     tests::fail_here(gpu, across);
+    #[cfg(test)]
+    println!(
+        "cropped {}x{}: {} layers ({on_the_gpu} on the gpu, {on_the_cpu} on the cpu, {across:?}), {} ms",
+        c.width,
+        c.height,
+        ids.len(),
+        started.elapsed().as_millis()
+    );
     Ok(canvas)
 }
 
@@ -959,25 +973,25 @@ mod tests {
     /// and that every layer came across with its pixels where the turn puts them.
     #[test]
     fn a_quarter_turn_of_a_canvas_of_many_layers_takes_its_layers_across() {
-        let Some(s) = painted(400) else { return };
+        let Some(s) = painted(2000) else { return };
         // twenty-four layers more, each with a mark of its own
         for k in 0..24 {
             s.add_layer();
             s.set_color(0.2 + 0.03 * k as f32, 0.4, 0.6);
-            let y = 20.0 + 15.0 * k as f32;
+            let y = 40.0 + 70.0 * k as f32;
             s.stroke_begin(PointerKind::Finger, vec![pen(10.0, y, 0.0)]);
-            s.stroke_end(vec![pen(390.0, y, 8.0)]);
+            s.stroke_end(vec![pen(1990.0, y, 8.0)]);
         }
         let layers = s.layers().len();
         let started = std::time::Instant::now();
         assert!(s.rotate_canvas(true), "the turn was made");
         let took = started.elapsed();
-        println!("a quarter turn of a 400 square of {layers} layers: {} ms", took.as_millis());
+        println!("a quarter turn of a 2000 square of {layers} layers: {} ms", took.as_millis());
         let (width, height) = {
             let st = s.shared.lock();
             (st.doc.width(), st.doc.height())
         };
-        assert_eq!((width, height), (400, 400));
+        assert_eq!((width, height), (2000, 2000));
         assert_eq!(s.layers().len(), layers, "every layer came across");
     }
 

@@ -128,6 +128,12 @@ internal object ArPhrases {
         "It was not put back. Try again." to "لم يُرجَع. أعد المحاولة.",
         "You can get it back from the trash." to "يمكن إرجاعه من «المحذوفات».",
         "Turning the canvas…" to "جارٍ تدوير اللوحة…",
+        // the kufic plugin's own rows in the Canvas tab, waiting for their rows in the workbook
+        "The lattice" to "الكوفي",
+        "Drawing" to "رسم حر",
+        "Cells across" to "خلايا بالعرض",
+        "Cells down" to "خلايا بالطول",
+        "Rotate a quarter turn" to "تدوير ربع لفة",
         "Multiply" to "ضرب",
         "Color Burn" to "حرق اللون",
         "Linear Burn" to "حرق خطي",
