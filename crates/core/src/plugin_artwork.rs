@@ -244,7 +244,11 @@ impl State {
         let at = if undo { artwork.undo_at.last() } else { artwork.redo_at.last() };
         let Some(&at) = at else { return false };
         let canvas = self.canvas.as_deref();
-        let own = if undo { canvas.and_then(Canvas::undo_step) } else { canvas.and_then(Canvas::redo_step) };
+        let own = if undo {
+            canvas.and_then(procraft_gpu::Canvas::undo_step)
+        } else {
+            canvas.and_then(procraft_gpu::Canvas::redo_step)
+        };
         match own {
             Some(own) => at >= own,
             None => true,

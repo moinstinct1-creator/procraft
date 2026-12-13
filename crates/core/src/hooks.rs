@@ -3120,38 +3120,39 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// Undo goes back in the order things were done, whatever made them: a stroke on the lattice,
-    /// the lattice made wider, another stroke — and undo takes them back in that order, not the
+    /// Undo goes back in the order things were done, whatever made them: a stroke, the lattice
+    /// made three cells across, another stroke — three undos take them back in that order, not the
     /// lattice's own first.
     #[test]
     fn undo_goes_back_in_the_order_the_lattice_and_the_drawing_were_done() {
         let Some(s) = session() else { return };
-        let (dir, plugins, kind) = marking_that_takes_a_new_canvas("undo-order");
+        let (dir, plugins, kind) = marking_with_a_lattice("undo-order");
         let kind = plugins.kinds().into_iter().find(|k| k.key == kind).expect("listed").key;
+        // the canvas the session starts with, 200 square
         let canvas = plugins.open_canvas(kind.clone(), 200, 200, None).unwrap();
         assert!(s.attach_plugin_canvas(kind.clone(), canvas));
-        shown(&s, (200, 200));
-        let stroke = |s: &CanvasSession, x: f32, y: f32| {
+        let stroke = |x: f32, y: f32| {
             s.stroke_begin(PointerKind::Stylus, vec![sample(x, y, 0.0)]);
             s.stroke_end(vec![sample(x, y, 8.0)]);
         };
-        let width = |s: &CanvasSession| s.shared.lock().doc.width();
+        let width = || s.info().width;
         // a stroke on the lattice, then the lattice made three cells across, then another stroke
-        stroke(&s, 20.0, 20.0);
-        let was = width(&s);
-        assert!(s.set_plugin_counts(3, 3), "the canvas took the cells");
-        let wider = width(&s);
-        assert_ne!(wider, was, "the cells made the canvas another size");
-        stroke(&s, 30.0, 30.0);
+        stroke(20.0, 20.0);
+        assert_eq!(width(), 200);
+        assert!(s.set_plugin_counts(3, 3), "the canvas took the counts");
+        let three = width();
+        assert_ne!(three, 200, "three cells made the canvas another size");
+        stroke(30.0, 30.0);
         // the first undo takes back the stroke, not the cells
         s.undo();
-        assert_eq!(width(&s), wider, "the cells came back before the drawing");
+        assert_eq!(width(), three, "the cells came back before the drawing");
         // the second takes the cells back
         s.undo();
-        assert_eq!(width(&s), was, "the cells are not back where they were");
-        // and the third the first stroke: the canvas is as it began
+        assert_eq!(width(), 200, "the cells are not back where they were");
+        // and the third the first stroke: nothing of the plugin's left to take back
         s.undo();
-        assert_eq!(width(&s), was);
+        assert_eq!(s.plugin_steps().map(|(undo, _)| undo), Some(false), "the first stroke is back");
+        assert_eq!(width(), 200);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
