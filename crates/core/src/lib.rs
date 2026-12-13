@@ -3447,10 +3447,17 @@ impl CanvasSession {
         if self.shared.lock().plugin_stepping > 0 {
             return None;
         }
-        // a plugin's own artwork goes back through what it kept; the canvas's own steps (an action's,
-        // say) once it has none
-        if self.plugin_undo(true) == Some(true) {
-            return None;
+        // a plugin's own artwork goes back through what it kept, and the canvas's steps through the
+        // canvas: one history, so whichever was made last goes back first (the plugin's still go
+        // where the canvas has nothing left)
+        {
+            let st = self.shared.lock();
+            let canvas_has = st.canvas.as_deref().is_some_and(|c| c.undo_step().is_some());
+            let newer = st.plugin_step_is_newer(true);
+            drop(st);
+            if (newer || !canvas_has) && self.plugin_undo(true) == Some(true) {
+                return None;
+            }
         }
         self.await_pour();
         self.shared.lock().end_reveal();
@@ -3507,8 +3514,15 @@ impl CanvasSession {
         if self.shared.lock().plugin_stepping > 0 {
             return None;
         }
-        if self.plugin_undo(false) == Some(true) {
-            return None;
+        // one history, as undo's: whichever step was undone last is made again first
+        {
+            let st = self.shared.lock();
+            let canvas_has = st.canvas.as_deref().is_some_and(|c| c.redo_step().is_some());
+            let newer = st.plugin_step_is_newer(false);
+            drop(st);
+            if (newer || !canvas_has) && self.plugin_undo(false) == Some(true) {
+                return None;
+            }
         }
         self.await_pour();
         self.shared.lock().end_reveal();

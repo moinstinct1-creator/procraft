@@ -38,6 +38,10 @@ pub(crate) struct PluginArtwork {
     pub(crate) kept: Vec<u8>,
     pub(crate) undo: Vec<Vec<u8>>,
     pub(crate) redo: Vec<Vec<u8>>,
+    /// Where each of those steps falls in the canvas's own history: the canvas's steps made when it
+    /// was kept. The two are one history, taken back in the order they were made.
+    pub(crate) undo_at: Vec<u64>,
+    pub(crate) redo_at: Vec<u64>,
     /// The layer's own pixels, as its file keeps them (premultiplied RGBA, the canvas's size), or
     /// nothing where it holds nothing: the plugin's ink is drawn over them for the screen and is
     /// never written with them (see `project::write_artwork`), so the lattice is drawn once however
@@ -187,6 +191,7 @@ impl State {
                 artwork.canvas.tool(tool, rgba, size, sliders.opacity);
             }
         }
+        let made = self.canvas.as_deref().map_or(0, procraft_gpu::Canvas::steps_made);
         let Some(artwork) = self.plugin_artwork.as_mut() else { return false };
         let mut changed = false;
         let mut told = false;
@@ -209,13 +214,16 @@ impl State {
             if let Some(now) = artwork.canvas.save().filter(|now| *now != artwork.kept) {
                 let before = std::mem::replace(&mut artwork.kept, now);
                 artwork.undo.push(before);
+                artwork.undo_at.push(made);
                 artwork.redo.clear();
+                artwork.redo_at.clear();
                 // as many steps as are kept, in as much memory
                 let bytes = |steps: &[Vec<u8>]| steps.iter().map(Vec::len).sum::<usize>();
                 while artwork.undo.len() > MOST_STEPS
                     || (bytes(&artwork.undo) > MOST_STEP_BYTES && artwork.undo.len() > 1)
                 {
                     artwork.undo.remove(0);
+                    artwork.undo_at.remove(0);
                 }
                 stepped = true;
             }
@@ -229,6 +237,20 @@ impl State {
         true
     }
 
+    /// Whether the step the plugin's artwork would take back (`undo`) or make again is newer than
+    /// the canvas's own: the two are one history, so the newer goes first.
+    pub(crate) fn plugin_step_is_newer(&self, undo: bool) -> bool {
+        let Some(artwork) = self.plugin_artwork.as_ref() else { return false };
+        let at = if undo { artwork.undo_at.last() } else { artwork.redo_at.last() };
+        let Some(&at) = at else { return false };
+        let canvas = self.canvas.as_deref();
+        let own = if undo { canvas.and_then(Canvas::undo_step) } else { canvas.and_then(Canvas::redo_step) };
+        match own {
+            Some(own) => at >= own,
+            None => true,
+        }
+    }
+
     /// Whether the plugin's artwork has a step to undo and one to redo, if the session shows one.
     pub(crate) fn plugin_steps(&self) -> Option<(bool, bool)> {
         self.plugin_artwork.as_ref().map(|a| (!a.undo.is_empty(), !a.redo.is_empty()))
@@ -239,12 +261,20 @@ impl State {
         let artwork = self.plugin_artwork.as_mut()?;
         let (from, to) =
             if undo { (&mut artwork.undo, &mut artwork.redo) } else { (&mut artwork.redo, &mut artwork.undo) };
+        let (from_at, to_at) = if undo {
+            (&mut artwork.undo_at, &mut artwork.redo_at)
+        } else {
+            (&mut artwork.redo_at, &mut artwork.undo_at)
+        };
         let Some(data) = from.pop() else { return Some(false) };
+        let Some(at) = from_at.pop() else { return Some(false) };
         if !artwork.canvas.load(data.clone()) {
             from.push(data);
+            from_at.push(at);
             return Some(false);
         }
         to.push(std::mem::replace(&mut artwork.kept, data));
+        to_at.push(at);
         self.show_plugin_picture();
         Some(true)
     }
@@ -455,6 +485,8 @@ impl CanvasSession {
             kept,
             undo: Vec::new(),
             redo: Vec::new(),
+            undo_at: Vec::new(),
+            redo_at: Vec::new(),
             base,
             touched: false,
             last: (0.0, 0.0),
