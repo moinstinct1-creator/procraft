@@ -1,10 +1,12 @@
 /*
  * The Arabic the interface speaks: the approved wording, a line for each string the code says.
  *
- * Generated from the workbook he filled (procraft-arabic-strings.xlsx, sheet Strings, 1501 rows)
- * and not to be edited here: change the workbook and regenerate, so that the app and the file he
- * approved never drift apart. Each key is the English exactly as the code writes it; a string the
- * workbook has no line for is shown as the code says it.
+ * It began as the workbook he filled (procraft-arabic-strings.xlsx, sheet Strings, 1501 rows) and
+ * is the approved file from then on: the generated lines, and the wording changed since, edited
+ * here. Nothing regenerates it — the workbook and the script that read it are not in the repo — so
+ * a change goes into this file directly, and no one should rebuild it from the workbook and lose
+ * what was changed after. Each key is the English exactly as the code writes it; a string with no
+ * line here is shown as the code says it.
  */
 package io.github.artcraftandroid.procraft.i18n
 
