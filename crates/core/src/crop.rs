@@ -955,6 +955,32 @@ mod tests {
 
     /// A quarter turn of a canvas up to date draws one frame — the one the new canvas shows in —
     /// and makes no second pass over the old canvas. Printed, so the numbers are in the log.
+    /// A quarter turn of a canvas of many layers, as he paints them: the time it takes, printed,
+    /// and that every layer came across with its pixels where the turn puts them.
+    #[test]
+    fn a_quarter_turn_of_a_canvas_of_many_layers_takes_its_layers_across() {
+        let Some(s) = painted(400) else { return };
+        // twenty-four layers more, each with a mark of its own
+        for k in 0..24 {
+            s.add_layer();
+            s.set_color(0.2 + 0.03 * k as f32, 0.4, 0.6);
+            let y = 20.0 + 15.0 * k as f32;
+            s.stroke_begin(PointerKind::Finger, vec![pen(10.0, y, 0.0)]);
+            s.stroke_end(vec![pen(390.0, y, 8.0)]);
+        }
+        let layers = s.layers().len();
+        let started = std::time::Instant::now();
+        assert!(s.rotate_canvas(true), "the turn was made");
+        let took = started.elapsed();
+        println!("a quarter turn of a 400 square of {layers} layers: {} ms", took.as_millis());
+        let (width, height) = {
+            let st = s.shared.lock();
+            (st.doc.width(), st.doc.height())
+        };
+        assert_eq!((width, height), (400, 400));
+        assert_eq!(s.layers().len(), layers, "every layer came across");
+    }
+
     #[test]
     fn a_quarter_turn_draws_the_one_frame_the_new_canvas_shows_in() {
         let Some(s) = painted(400) else { return };

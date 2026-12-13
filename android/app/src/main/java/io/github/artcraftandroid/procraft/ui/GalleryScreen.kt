@@ -2196,7 +2196,15 @@ private const val RECOVERY_DONE_MS = 900L
 private fun TrashScreen(vm: CanvasViewModel, onClose: () -> Unit) {
     var asking by remember { mutableStateOf<GalleryEntry?>(null) }
     var emptying by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { vm.refreshTrash() }
+    // the screen arrives under the finger that opened it, on the very spot this screen's Empty button
+    // takes: its buttons do nothing until that finger is off the glass, so nothing goes for good on
+    // the tap that came in
+    var settled by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        vm.refreshTrash()
+        kotlinx.coroutines.delay(400)
+        settled = true
+    }
     BackHandler { onClose() }
     BoxWithConstraints(
         contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
@@ -2231,7 +2239,7 @@ private fun TrashScreen(vm: CanvasViewModel, onClose: () -> Unit) {
                 Box(
                     Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 20.dp).height(45.dp).clip(CircleShape)
                         .background(Pc.Capsule).border(1.dp, Pc.CapsuleEdge, CircleShape)
-                        .clickable(enabled = any) { emptying = true }.padding(horizontal = 18.dp),
+                        .clickable(enabled = any && settled) { emptying = true }.padding(horizontal = 18.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -2270,7 +2278,12 @@ private fun TrashScreen(vm: CanvasViewModel, onClose: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     for (e in vm.trashEntries) {
-                        TrashRow(e, vm.galleryVersion, onRestore = { vm.restoreFromTrash(e) }, onDelete = { asking = e })
+                        TrashRow(
+                            e,
+                            vm.galleryVersion,
+                            onRestore = { if (settled) vm.restoreFromTrash(e) },
+                            onDelete = { if (settled) asking = e },
+                        )
                     }
                 }
             }
