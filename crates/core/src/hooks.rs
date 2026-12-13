@@ -3151,7 +3151,7 @@ pub(crate) mod tests {
         assert_eq!(width(), 200, "the cells are not back where they were");
         // and the third the first stroke: nothing of the plugin's left to take back
         s.undo();
-        assert_eq!(s.plugin_steps().map(|(undo, _)| undo), Some(false), "the first stroke is back");
+        assert_eq!(s.shared.lock().plugin_steps().map(|(undo, _)| undo), Some(false), "the first stroke is back");
         assert_eq!(width(), 200);
         let _ = std::fs::remove_dir_all(&dir);
     }
