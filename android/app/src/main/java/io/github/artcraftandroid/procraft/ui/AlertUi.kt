@@ -91,6 +91,11 @@ fun <T : Any> Alert(
 ) {
     val last = remember { arrayOfNulls<Any>(1) }
     if (value != null) last[0] = value
+    // when it came up: its action answers only to a finger that went down after it had settled, so
+    // the gesture that brought it up — or the one that dismissed the menu or the window before it —
+    // can never be the one that takes something away (OpeningTap.kt)
+    val appeared = remember { longArrayOf(0L) }
+    if (value != null && appeared[0] == 0L) appeared[0] = nowMs()
     val shown by animateFloatAsState(
         if (value != null) 1f else 0f,
         if (value != null) tween(300, easing = Motion.EaseInOut) else tween(350, easing = CubicBezierEasing(0f, 0f, 0.58f, 1f)),
@@ -99,12 +104,18 @@ fun <T : Any> Alert(
     val cancelling = androidx.compose.runtime.rememberUpdatedState(if (value != null) onCancel else null)
     @Suppress("UNCHECKED_CAST")
     val kept = last[0] as T? ?: return
-    if (shown <= 0f) return
+    if (shown <= 0f) {
+        // gone: the next time it comes up it is a new one, and settles again
+        if (value == null) appeared[0] = 0L
+        return
+    }
     PcPopup(
         textScale = MATCHED_POPUP_TEXT,
         alignment = Alignment.Center,
         onDismissRequest = { if (value != null) onCancel() },
-        properties = PopupProperties(focusable = value != null, clippingEnabled = false),
+        // focusable until it is gone, not only while its value stands: through the fade-out it still
+        // takes the taps, so a finger lifting where its button was cannot reach the screen under it
+        properties = PopupProperties(focusable = shown > 0f, clippingEnabled = false),
     ) {
         Box(
             Modifier.fillMaxSize().background(Color.Black.copy(alpha = ALERT_DIM * shown))
@@ -183,7 +194,9 @@ fun <T : Any> Alert(
                         AlertButton(cancel, AlertCancelFill, AlertCancelInk, Modifier.weight(1f)) { if (value != null) onCancel() }
                     }
                     extra?.let { AlertButton(it, Pc.Accent, Color.White, Modifier.weight(1f)) { if (value != null) onExtra(kept) } }
-                    AlertButton(action, if (destructive) AlertDestroyFill else Pc.Accent, Color.White, Modifier.weight(1f)) { if (value != null) onAction(kept) }
+                    AlertButton(action, if (destructive) AlertDestroyFill else Pc.Accent, Color.White, Modifier.weight(1f), appeared[0]) {
+                        if (value != null) onAction(kept)
+                    }
                 }
             }
         }
@@ -348,8 +361,9 @@ private fun ProgressCard(shown: CardShown?, title: String, glyph: ImageVector, o
 }
 
 @Composable
-private fun AlertButton(label: String, fill: Color, ink: Color, modifier: Modifier, onClick: () -> Unit) {
-    Box(modifier.height(48.dp).clip(CircleShape).background(fill).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+private fun AlertButton(label: String, fill: Color, ink: Color, modifier: Modifier, armedAt: Long = 0L, onClick: () -> Unit) {
+    val tap = if (armedAt != 0L) Modifier.deliberateTap(armedAt, onClick = onClick) else Modifier.clickable(onClick = onClick)
+    Box(modifier.height(48.dp).clip(CircleShape).background(fill).then(tap), contentAlignment = Alignment.Center) {
         Text(label, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }

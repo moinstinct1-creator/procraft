@@ -2196,15 +2196,12 @@ private const val RECOVERY_DONE_MS = 900L
 private fun TrashScreen(vm: CanvasViewModel, onClose: () -> Unit) {
     var asking by remember { mutableStateOf<GalleryEntry?>(null) }
     var emptying by remember { mutableStateOf(false) }
-    // the screen arrives under the finger that opened it, on the very spot this screen's Empty button
-    // takes: its buttons do nothing until that finger is off the glass, so nothing goes for good on
-    // the tap that came in
-    var settled by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        vm.refreshTrash()
-        kotlinx.coroutines.delay(400)
-        settled = true
-    }
+    // the screen comes up under the finger that opened it, or under the finger that was on the
+    // gallery's own Trash button a moment before: what takes anything away here acts only on a tap
+    // whose finger went down after the screen had settled (OpeningTap.kt), so the gesture that came
+    // in can never be the one that empties the trash or deletes an artwork
+    val openedAt = rememberOpenedAt()
+    LaunchedEffect(Unit) { vm.refreshTrash() }
     BackHandler { onClose() }
     BoxWithConstraints(
         contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
@@ -2235,11 +2232,27 @@ private fun TrashScreen(vm: CanvasViewModel, onClose: () -> Unit) {
                         softWrap = false,
                     )
                 }
-                val any = vm.trashEntries.isNotEmpty()
+            }
+            // the way to empty it, on a row of its own under the title: the gallery's own Trash
+            // button comes in at the corner this used to take, and the finger that pressed it is on
+            // that spot as this screen arrives
+            val any = vm.trashEntries.isNotEmpty()
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp).height(45.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Box(
-                    Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 20.dp).height(45.dp).clip(CircleShape)
+                    Modifier.height(45.dp).clip(CircleShape)
                         .background(Pc.Capsule).border(1.dp, Pc.CapsuleEdge, CircleShape)
-                        .clickable(enabled = any && settled) { emptying = true }.padding(horizontal = 18.dp),
+                        .then(
+                            if (any) {
+                                Modifier.deliberateTap(openedAt) { emptying = true }
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .padding(horizontal = 18.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -2281,8 +2294,9 @@ private fun TrashScreen(vm: CanvasViewModel, onClose: () -> Unit) {
                         TrashRow(
                             e,
                             vm.galleryVersion,
-                            onRestore = { if (settled) vm.restoreFromTrash(e) },
-                            onDelete = { if (settled) asking = e },
+                            onRestore = { vm.restoreFromTrash(e) },
+                            onDelete = { asking = e },
+                            openedAt = openedAt,
                         )
                     }
                 }
@@ -2319,7 +2333,7 @@ private fun TrashScreen(vm: CanvasViewModel, onClose: () -> Unit) {
 
 /** One deleted artwork or stack: what it is, and the way to put it back or to take it away. */
 @Composable
-private fun TrashRow(e: GalleryEntry, version: Int, onRestore: () -> Unit, onDelete: () -> Unit) {
+private fun TrashRow(e: GalleryEntry, version: Int, openedAt: Long, onRestore: () -> Unit, onDelete: () -> Unit) {
     val top = when (e) {
         is Artwork -> e
         is io.github.artcraftandroid.procraft.gallery.Stack -> e.artworks.firstOrNull()
@@ -2345,7 +2359,7 @@ private fun TrashRow(e: GalleryEntry, version: Int, onRestore: () -> Unit, onDel
         }
         TrashButton(t("Restore"), false, onRestore)
         Spacer(Modifier.width(8.dp))
-        TrashButton(t("Delete Permanently"), true, onDelete)
+        TrashButton(t("Delete Permanently"), true, onDelete, openedAt)
     }
 }
 
@@ -2370,11 +2384,14 @@ private fun TrashThumb(a: Artwork?, version: Int) {
 
 /** A deleted artwork's choice: put it back, or take it away for good (red, as the gallery's Delete). */
 @Composable
-private fun TrashButton(label: String, destructive: Boolean, onClick: () -> Unit) {
+private fun TrashButton(label: String, destructive: Boolean, openedAt: Long, onClick: () -> Unit) {
     Box(
         Modifier.height(34.dp).clip(RoundedCornerShape(10.dp))
             .background(if (destructive) SwipeDeleteFill else Pc.CapsuleEdge)
-            .clickable(onClick = onClick).padding(horizontal = 12.dp),
+            // what takes an artwork away for good waits for the screen's own tap; putting one back
+            // is not destructive and answers at once
+            .then(if (destructive) Modifier.deliberateTap(openedAt, onClick = onClick) else Modifier.clickable(onClick = onClick))
+            .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
