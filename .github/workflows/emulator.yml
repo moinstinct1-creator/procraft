@@ -42,11 +42,15 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
       - uses: gradle/actions/setup-gradle@v4
       # the emulator's own acceleration, which the runner has and allows
+      # the runner's own user is not in the kvm group, and the device is 660 root:kvm: opened here,
+      # which is what the emulator needs and all it needs (it says so itself when it can't)
       - name: Enable KVM
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTION+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          sudo chmod 666 /dev/kvm
+          ls -l /dev/kvm
       - name: What the runner can accelerate
         run: |
           ls -l /dev/kvm || echo "no /dev/kvm"
@@ -67,6 +71,7 @@ jobs:
           emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
             cd android
+            ./gradlew --no-daemon :app:testDebugUnitTest -Pprocraft.abis=x86_64
             ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pprocraft.abis=x86_64
       - name: The screenshots
         if: always()
