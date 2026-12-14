@@ -1,9 +1,9 @@
 package io.github.artcraftandroid.procraft.ui
 
 import android.os.SystemClock
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -18,21 +18,29 @@ internal fun rememberOpenedAt(): Long = remember { nowMs() }
 
 /**
  * A tap that does something only when it is the screen's own: the finger must have gone down at
- * least [settleMs] after [openedAt] (see [tapIsDeliberate]). Everything else is swallowed here, so a
- * gesture carried over from before the screen came up reaches nothing behind it either.
+ * least [settleMs] after [openedAt] (see [tapIsDeliberate]). A gesture carried over from before the
+ * screen came up is swallowed here, so it reaches neither this control nor anything behind it.
+ *
+ * It stays a [clickable]: the same semantics and role as every other button, so a screen reader's
+ * activation, a switch or a keyboard still works it, and the ripple shows as it always did. Only the
+ * touch that began too early is refused.
  */
 internal fun Modifier.deliberateTap(
     openedAt: Long,
     settleMs: Long = OPENING_SETTLE_MS,
     onClick: () -> Unit,
-): Modifier = pointerInput(openedAt, settleMs) {
+): Modifier = clickable(onClick = onClick).pointerInput(openedAt, settleMs) {
     awaitEachGesture {
-        val down = awaitFirstDown()
+        // (the inner of the two: this sees the down before the clickable outside it does)
+        val down = awaitFirstDown(requireUnconsumed = false)
+        if (tapIsDeliberate(down.uptimeMillis, openedAt, settleMs)) return@awaitEachGesture
+        // a finger that was on the glass before this control was: nothing of the gesture counts
         down.consume()
-        val up = waitForUpOrCancellation()
-        if (up != null) {
-            up.consume()
-            if (tapIsDeliberate(down.uptimeMillis, openedAt, settleMs)) onClick()
+        var pressed = true
+        while (pressed) {
+            val event = awaitPointerEvent()
+            event.changes.forEach { it.consume() }
+            pressed = event.changes.any { it.pressed }
         }
     }
 }
