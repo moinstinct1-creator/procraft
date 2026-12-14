@@ -93,4 +93,6 @@ jobs:
           path: |
             shots
             android/app/build/reports/androidTests
+            android/app/build/test-results/testDebugUnitTest
+            android/app/build/reports/tests/testDebugUnitTest
           if-no-files-found: warn
