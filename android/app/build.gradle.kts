@@ -149,6 +149,7 @@ android {
     defaultConfig {
         applicationId = "io.github.artcraftandroid.procraft"
         minSdk = minApi
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersion
@@ -231,4 +232,8 @@ dependencies {
     implementation(libs.androidx.input.motionprediction)
     implementation(libs.jna) { artifact { type = "aar" } }
     testImplementation(libs.junit)
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.uiautomator)
 }
