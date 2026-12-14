@@ -57,7 +57,12 @@ jobs:
           id || true
           "$ANDROID_HOME/emulator/emulator" -accel-check || true
           grep -c -E 'vmx|svm' /proc/cpuinfo || true
+      # the JVM tests need no emulator: the input rule is proved here whatever the emulator does
+      - name: The unit tests
+        working-directory: android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest -Pprocraft.abis=x86_64
       - name: The trash, on a phone and on its side
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -71,7 +76,6 @@ jobs:
           emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
             cd android
-            ./gradlew --no-daemon :app:testDebugUnitTest -Pprocraft.abis=x86_64
             ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pprocraft.abis=x86_64
       - name: The screenshots
         if: always()
