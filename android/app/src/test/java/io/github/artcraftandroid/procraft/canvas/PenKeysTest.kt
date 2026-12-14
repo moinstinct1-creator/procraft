@@ -6,6 +6,7 @@ import android.view.MotionEvent
 import io.github.artcraftandroid.procraft.core.GestureAction
 import io.github.artcraftandroid.procraft.core.PointerKind
 import io.github.artcraftandroid.procraft.core.QuickAction
+import io.github.artcraftandroid.procraft.core.ThreeDragTarget
 import io.github.artcraftandroid.procraft.core.TouchSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -253,6 +254,9 @@ class PenKeysTest {
         fingerPaint = fingerPaint, oneFingerPan = oneFingerPan, undoTaps = true, rotate = true, modelFingerPaint = modelFingerPaint,
         drawAndHold = true, touch = null, pen = null, hold = GestureAction.EYEDROPPER, modifyTouch = null, modifyPen = null,
         fourTap = null, threeSwipe = null, penButton = null, penSecondButton = null, scrub = true, hoverTouch = false,
+        // as the app ships them: three fingers dragged change nothing until he says what (touch.rs's
+        // own defaults), which is what these settings are a copy of
+        threeDrag = false, threeDragTarget = ThreeDragTarget.OPACITY,
         holdMs = 400.0, quickshapeMs = 650.0, rapidUndoMs = 650.0, liquifyRoll = true,
     )
 
