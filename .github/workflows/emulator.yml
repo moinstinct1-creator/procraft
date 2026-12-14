@@ -61,7 +61,9 @@ jobs:
       - name: The unit tests
         working-directory: android
         run: ./gradlew --no-daemon :app:testDebugUnitTest -Pprocraft.abis=x86_64
+      # by hand only: a push here runs the unit tests, and the emulator is not tried again
       - name: The trash, on a phone and on its side
+        if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
