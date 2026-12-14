@@ -2384,7 +2384,7 @@ private fun TrashThumb(a: Artwork?, version: Int) {
 
 /** A deleted artwork's choice: put it back, or take it away for good (red, as the gallery's Delete). */
 @Composable
-private fun TrashButton(label: String, destructive: Boolean, openedAt: Long, onClick: () -> Unit) {
+private fun TrashButton(label: String, destructive: Boolean, onClick: () -> Unit, openedAt: Long = 0L) {
     Box(
         Modifier.height(34.dp).clip(RoundedCornerShape(10.dp))
             .background(if (destructive) SwipeDeleteFill else Pc.CapsuleEdge)
