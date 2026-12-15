@@ -198,6 +198,8 @@ android {
     }
     buildFeatures {
         compose = true
+        // the test build's own name on the screen: «ProCraft (تجربة)» in resValue below
+        resValues = true
     }
 }
 
