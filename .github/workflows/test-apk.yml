@@ -1,0 +1,66 @@
+name: Test APK
+
+# A build for one disposable check: the Trash candidate, carrying its own package id so it can sit
+# beside the installed المرسم. No tag, no release, no signing key: it is signed with the throwaway
+# debug key, and the file stays inside this run's artifacts.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['check-30a0118a']
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_VERSION: "1.99.0"
+  NDK_VERSION: "29.0.14206865"
+
+jobs:
+  apk:
+    name: The test build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo-ndk
+        run: cargo install cargo-ndk --version "^4" --locked
+      - name: NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        working-directory: android
+        run: ./gradlew --no-daemon :app:assembleSideTest -Pprocraft.abis=arm64-v8a
+      - name: Read the package back out of the file
+        run: |
+          set -euo pipefail
+          apk="$(find android/app/build/outputs/apk -name '*.apk' | head -1)"
+          echo "apk: $apk"
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$tools/aapt2" dump badging "$apk" | grep -E "^package|sdkVersion|targetSdkVersion|native-code" > "$RUNNER_TEMP/badging.txt" || true
+          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/certs.txt" || true
+          "$tools/aapt2" dump xmltree "$apk" --file AndroidManifest.xml | grep -E "provider|authorities" > "$RUNNER_TEMP/providers.txt" || true
+          cat "$RUNNER_TEMP/badging.txt" "$RUNNER_TEMP/certs.txt" "$RUNNER_TEMP/providers.txt"
+          version="$(sed -n 's/^procraft\.version=//p' android/gradle.properties | head -1)"
+          mkdir -p dist
+          cp "$apk" "dist/procraft-$version-test-arm64.apk"
+          sha256sum dist/*.apk > dist/SHA256SUMS.txt
+          cat "$RUNNER_TEMP/badging.txt" "$RUNNER_TEMP/certs.txt" "$RUNNER_TEMP/providers.txt" > dist/readback.txt
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: procraft-test-apk
+          path: dist/*
+          if-no-files-found: error

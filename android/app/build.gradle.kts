@@ -171,6 +171,15 @@ android {
         debug {
             applicationIdSuffix = ".debug"
         }
+        // A build for one disposable check: its own package id, so it sits beside the installed
+        // المرسم and shares neither its artwork folder nor its provider authorities. Signed with
+        // the throwaway debug key on purpose, and never published anywhere.
+        create("sideTest") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".test"
+            signingConfig = signingConfigs.getByName("debug")
+            resValue("string", "app_name", "ProCraft (تجربة)")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
