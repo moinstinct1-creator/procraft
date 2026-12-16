@@ -39,6 +39,12 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
       - uses: gradle/actions/setup-gradle@v4
+      - name: The SDK the checks run on, kept between runs
+        # (a big download, and Maven Central rate-limits this runner's shared address: once is enough)
+        uses: actions/cache@v4
+        with:
+          path: android/app/build/robolectric
+          key: robolectric-sdk-14-10818077-15-12650502
       - name: The SDK the checks run on
         # (once, with retries: Maven Central rate-limits this runner's shared address, and the checks
         # can't begin without it; Robolectric is told to run offline from here)
