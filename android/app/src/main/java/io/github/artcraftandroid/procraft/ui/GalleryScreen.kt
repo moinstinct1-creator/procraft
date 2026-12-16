@@ -2205,7 +2205,10 @@ private fun TrashScreen(vm: CanvasViewModel, onClose: () -> Unit) {
     BackHandler { onClose() }
     BoxWithConstraints(
         contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
-        modifier = Modifier.fillMaxSize().background(Pc.GalleryBackground),
+        // the first gesture after this screen appears is taken whole (OpeningTap.kt): the finger
+        // that opened it, and a second tap in the same place before the screen has been read, can
+        // never reach the controls that arrived under it
+        modifier = Modifier.fillMaxSize().background(Pc.GalleryBackground).swallowOpeningGesture(),
     ) {
         // the band kept clear of the status bar and camera, as the gallery's is
         ClearBandShows(Pc.GalleryBackground)
@@ -2228,37 +2231,6 @@ private fun TrashScreen(vm: CanvasViewModel, onClose: () -> Unit) {
                         color = Pc.GalleryTitle,
                         fontSize = GalleryTitleSize,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
-            }
-            // the way to empty it, on a row of its own under the title: the gallery's own Trash
-            // button comes in at the corner this used to take, and the finger that pressed it is on
-            // that spot as this screen arrives
-            val any = vm.trashEntries.isNotEmpty()
-            Row(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp).height(45.dp),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier.height(45.dp).clip(CircleShape)
-                        .background(Pc.Capsule).border(1.dp, Pc.CapsuleEdge, CircleShape)
-                        .then(
-                            if (any) {
-                                Modifier.deliberateTap(openedAt) { emptying = true }
-                            } else {
-                                Modifier
-                            },
-                        )
-                        .padding(horizontal = 18.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        t("Empty the Trash"),
-                        color = if (any) Pc.GalleryTitle else Pc.GallerySize,
-                        fontSize = 16.sp,
                         maxLines = 1,
                         softWrap = false,
                     )
@@ -2298,6 +2270,26 @@ private fun TrashScreen(vm: CanvasViewModel, onClose: () -> Unit) {
                             onDelete = { asking = e },
                             openedAt = openedAt,
                         )
+                    }
+                    // the way to empty it, under the last one: it can never sit where the entry
+                    // that opened this screen was tapped, and the first gesture of the screen is
+                    // taken whole above (OpeningTap.kt), so nothing here is emptied by accident
+                    Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.height(45.dp).clip(CircleShape)
+                                .background(Pc.Capsule).border(1.dp, Pc.CapsuleEdge, CircleShape)
+                                .deliberateTap(openedAt) { emptying = true }
+                                .padding(horizontal = 18.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                t("Empty the Trash"),
+                                color = Pc.GalleryTitle,
+                                fontSize = 16.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
                     }
                 }
             }

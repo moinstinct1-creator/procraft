@@ -20,6 +20,8 @@ val minApi = 26
 // release before the next version's pre-releases; times ten plus the ABI of a one-ABI build
 // (armeabi-v7a 1, arm64-v8a 2, x86_64 3; 0 for several), so each APK of a release has its own code.
 val appVersion: String = providers.gradleProperty("procraft.version").get()
+// only a test build passes this: it lifts the test package's code above the build it replaces
+val testCodeOffset: Int = providers.gradleProperty("procraft.testCodeOffset").orNull?.toIntOrNull() ?: 0
 val appVersionCode: Int = run {
     val m = requireNotNull(Regex("""(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z-]+?(\.(\d+))?)?""").matchEntire(appVersion)) {
         "procraft.version $appVersion is not a version like 1.2.3, 1.2.3-beta or 1.2.3-beta.4"
@@ -151,7 +153,7 @@ android {
         minSdk = minApi
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         targetSdk = 36
-        versionCode = appVersionCode
+        versionCode = appVersionCode + testCodeOffset
         versionName = appVersion
         ndk { abiFilters.addAll(rustAbis) }
     }
@@ -177,6 +179,8 @@ android {
         create("sideTest") {
             initWith(getByName("release"))
             applicationIdSuffix = ".test"
+            // «حول» and Android's app info read this, so the test app can be told from the real one
+            versionNameSuffix = "-test"
             signingConfig = signingConfigs.getByName("debug")
             resValue("string", "app_name", "ProCraft (تجربة)")
         }
@@ -191,6 +195,14 @@ android {
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false
+    }
+    // The native library is stored, not compressed, so the download carries it whole. Only a test
+    // build asks for it to be compressed: it is unpacked at install and loaded as before, and the
+    // download is some 15 MB smaller. Nothing else about the app changes.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = providers.gradleProperty("procraft.deflateNativeLibs").orNull == "true"
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

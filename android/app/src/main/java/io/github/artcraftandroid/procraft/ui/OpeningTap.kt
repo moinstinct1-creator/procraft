@@ -5,8 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 
 /** The moment now, for [rememberOpenedAt]. */
@@ -41,6 +43,35 @@ internal fun Modifier.deliberateTap(
             val event = awaitPointerEvent()
             event.changes.forEach { it.consume() }
             pressed = event.changes.any { it.pressed }
+        }
+    }
+}
+
+/**
+ * A screen that comes up under the finger that opened it: the first complete gesture after it
+ * appears is taken whole — its down and its up — so a finger that is already on the glass, or a
+ * second tap in the same place before the screen has been read, can never land on anything the new
+ * screen has put there. Every gesture after that first one is answered as usual.
+ *
+ * [deliberateTap] covers the finger that went down before the screen existed; this covers the one
+ * that goes down again too soon, on the very spot the control arrived at.
+ */
+@Composable
+internal fun Modifier.swallowOpeningGesture(enabled: Boolean = true): Modifier {
+    val done = remember { mutableStateOf(false) }
+    if (!enabled || done.value) return this
+    return this.pointerInput(done.value) {
+        // the restart this state causes must not take a second gesture
+        if (done.value) return@pointerInput
+        awaitEachGesture {
+            // taken on the Initial pass, before anything under this point sees it
+            var pressed = true
+            while (pressed) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                event.changes.forEach { it.consume() }
+                pressed = event.changes.any { it.pressed }
+            }
+            done.value = true
         }
     }
 }

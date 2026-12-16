@@ -1,8 +1,8 @@
 name: Test APK
 
 # A build for one disposable check: the Trash candidate, carrying its own package id so it can sit
-# beside the installed المرسم. No tag, no release, no signing key: it is signed with the throwaway
-# debug key, and the file stays inside this run's artifacts.
+# beside the installed المرسم. No tag, no release, no production key: it is signed with a test key
+# kept between runs, and the file stays inside this run's artifacts.
 
 on:
   workflow_dispatch:
@@ -40,9 +40,19 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
       - uses: gradle/actions/setup-gradle@v4
+      # the same test key every run, so the next test build installs over the one before it
+      - name: The test signing key, kept between runs
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: procraft-test-debug-keystore-v1
       - name: Build
         working-directory: android
-        run: ./gradlew --no-daemon :app:assembleSideTest -Pprocraft.abis=arm64-v8a
+        run: >-
+          ./gradlew --no-daemon :app:assembleSideTest
+          -Pprocraft.abis=arm64-v8a
+          -Pprocraft.testCodeOffset=1000
+          -Pprocraft.deflateNativeLibs=true
       - name: Read the package back out of the file
         run: |
           set -euo pipefail
@@ -51,13 +61,34 @@ jobs:
           tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           "$tools/aapt2" dump badging "$apk" | grep -E "^package|sdkVersion|targetSdkVersion|native-code" > "$RUNNER_TEMP/badging.txt" || true
           "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/certs.txt" || true
-          "$tools/aapt2" dump xmltree "$apk" --file AndroidManifest.xml | grep -E "provider|authorities" > "$RUNNER_TEMP/providers.txt" || true
+          "$tools/aapt2" dump xmltree "$apk" --file AndroidManifest.xml | grep -E "authorities" > "$RUNNER_TEMP/providers.txt" || true
           cat "$RUNNER_TEMP/badging.txt" "$RUNNER_TEMP/certs.txt" "$RUNNER_TEMP/providers.txt"
+          # what is in the bytes: the new guard, the moved control, one ABI and one native set
+          python3 - "$apk" > "$RUNNER_TEMP/inside.txt" <<'PY'
+          import sys, zipfile, collections
+          apk = zipfile.ZipFile(sys.argv[1])
+          dex = b"".join(apk.read(n) for n in apk.namelist() if n.endswith(".dex"))
+          for sym in [b"swallowOpeningGesture", b"deliberateTap", b"tapIsDeliberate", b"TrashScreen"]:
+              print(f"{sym.decode()}: {dex.count(sym)}")
+          libs = [i for i in apk.infolist() if i.filename.startswith("lib/")]
+          print("abis:", sorted({i.filename.split("/")[1] for i in libs}))
+          for i in libs:
+              print(f"  {i.filename} raw {i.file_size} stored {i.compress_size} method {i.compress_type}")
+          by = collections.Counter()
+          for i in apk.infolist():
+              n = i.filename
+              k = ("lib" if n.startswith("lib/") else "dex" if n.endswith(".dex") else
+                   "assets" if n.startswith("assets/") else "res" if n.startswith("res/") else
+                   "arsc" if n == "resources.arsc" else "other")
+              by[k] += i.compress_size
+          print("total:", sum(by.values()), {k: v for k, v in sorted(by.items())})
+          PY
+          cat "$RUNNER_TEMP/inside.txt"
           version="$(sed -n 's/^procraft\.version=//p' android/gradle.properties | head -1)"
           mkdir -p dist
           cp "$apk" "dist/procraft-$version-test-arm64.apk"
           sha256sum dist/*.apk > dist/SHA256SUMS.txt
-          cat "$RUNNER_TEMP/badging.txt" "$RUNNER_TEMP/certs.txt" "$RUNNER_TEMP/providers.txt" > dist/readback.txt
+          cat "$RUNNER_TEMP/badging.txt" "$RUNNER_TEMP/certs.txt" "$RUNNER_TEMP/providers.txt" "$RUNNER_TEMP/inside.txt" > dist/readback.txt
           ls -l dist
       - uses: actions/upload-artifact@v4
         with:
