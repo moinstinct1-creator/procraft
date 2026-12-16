@@ -389,3 +389,31 @@ fun PdfQualityAlert(open: Boolean, onCancel: () -> Unit, onPick: (PdfQuality) ->
         first = { onPick(PdfQuality.GOOD) },
     )
 }
+
+/** What Delete would take, as the gallery asks about it: its question, and what it says goes. */
+internal data class DeleteQuestion(val title: String, val message: String)
+
+/**
+ * The gallery's one question before a drawing goes for good: «إلغاء» leaves it as it is, Delete takes
+ * it away (and only it). A modal window owns every touch while it is up (Type.kt, PcModal), so the
+ * answer reaches it rather than the gallery underneath.
+ */
+@Composable
+internal fun GalleryDeleteConfirm(
+    asking: DeleteQuestion?,
+    onCancel: () -> Unit,
+    onDelete: () -> Unit,
+    // (the gallery's bin; the checks draw the question without it, its icon being no part of what
+    // they ask: the native path parser that draws one needs the app's own library)
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = PcIcons.Trash,
+) {
+    Alert(
+        asking,
+        title = { q -> q.title },
+        message = { q -> q.message },
+        action = t("Delete"),
+        icon = icon,
+        onCancel = onCancel,
+        onAction = { onDelete() },
+    )
+}
