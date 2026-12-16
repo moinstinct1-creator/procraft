@@ -45,12 +45,15 @@ jobs:
         run: |
           set -e
           mkdir -p android/app/build/robolectric
-          jar=android/app/build/robolectric/android-all-instrumented-14-robolectric-10818077-i7.jar
-          if [ ! -s "$jar" ]; then
-            curl -fL --retry 8 --retry-all-errors --retry-delay 15 -o "$jar" \
-              "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/14-robolectric-10818077-i7/android-all-instrumented-14-robolectric-10818077-i7.jar"
-          fi
-          ls -l "$jar"
+          # (the checks ask for API 34's, and Robolectric may ask for the newest it knows, 35's)
+          for name in 14-robolectric-10818077-i7 15-robolectric-12650502-i7; do
+            jar="android/app/build/robolectric/android-all-instrumented-$name.jar"
+            if [ ! -s "$jar" ]; then
+              curl -fL --retry 8 --retry-all-errors --retry-delay 15 -o "$jar" \
+                "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$name/android-all-instrumented-$name.jar"
+            fi
+          done
+          ls -l android/app/build/robolectric
       - name: The checks
         working-directory: android
         run: >-
