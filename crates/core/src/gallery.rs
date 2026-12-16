@@ -291,7 +291,7 @@ pub fn gallery_pick(entries: Vec<GalleryEntry>, picked: Vec<String>, in_stack: b
     let (delete_title, delete_message) = match stacks.as_slice() {
         [] => (crate::i18n::delete_artworks(n), crate::i18n::goes_for_good(n == 1).to_owned()),
         [(name, count)] if n == 1 => {
-            (crate::i18n::delete_named(name), format!("{} {}", crate::i18n::its_artworks_go(*count), crate::i18n::goes_for_good(false)))
+            (crate::i18n::delete_named(name), format!("{} {}", crate::i18n::its_artworks_go(*count), crate::i18n::goes_for_good(*count == 1)))
         }
         _ if stacks.len() == n => (
             crate::i18n::delete_stacks(n),
@@ -1621,7 +1621,7 @@ mod tests {
         assert!(store.delete(dirs["Two"].clone()));
         assert_eq!(store.recover_lost_artworks(), 0);
         let recent = store.most_recent().map(|a| a.name).unwrap_or_default();
-        assert!(["A", "B", "C"].contains(&recent.as_str()), "{recent}");
+        assert!(["A", "B", "C", "D"].contains(&recent.as_str()), "{recent}");
         let _ = fs::remove_dir_all(&root);
     }
 

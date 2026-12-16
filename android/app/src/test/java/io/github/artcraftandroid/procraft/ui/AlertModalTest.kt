@@ -18,6 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 
 /**
@@ -32,6 +33,9 @@ import org.robolectric.shadows.ShadowDialog
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+// (the question draws its bin icon, and the native path parser that draws vectors needs a library
+// only the app has: these checks are about the window and its answers, not its pixels)
+@GraphicsMode(GraphicsMode.Mode.LEGACY)
 class AlertModalTest {
 
     @get:Rule

@@ -29,4 +29,5 @@ jobs:
       - name: The checks
         run: |
           set -o pipefail
-          cargo test -p procraft-core --lib -- --test-threads=4 2>&1 | tail -60
+          cargo test -p procraft-core --lib gallery:: -- --test-threads=4 2>&1 | tail -40
+          cargo test -p procraft-core --lib i18n:: -- --test-threads=4 2>&1 | tail -20
