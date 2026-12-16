@@ -775,6 +775,36 @@ impl ArtworkStore {
         dir.to_string_lossy().into_owned()
     }
 
+    /// What the gallery's removed trash left on the storage taken away: the `.trash` folder a
+    /// deleted artwork used to wait in (with everything in it), and any `trash.json` a delete or a
+    /// putting-back left behind in the gallery's own folders. Nothing else is touched: not an
+    /// artwork, not a stack, not anything the app still reads. Returns how many it took away; none
+    /// where there was nothing left (the usual case), so it is safe to ask every time the gallery
+    /// opens.
+    pub fn remove_trash_leftovers(&self) -> u32 {
+        let _keeping = keeping();
+        let mut gone = 0;
+        let old = self.root.join(".trash");
+        if old.is_dir() {
+            match fs::remove_dir_all(&old) {
+                Ok(()) => gone += 1,
+                Err(e) => log::warn!("taking away the old trash {}: {e}", old.display()),
+            }
+        }
+        // (the note a delete kept in the deleted folder, and the one a putting-back left in a
+        // restored folder: only that feature ever wrote one)
+        let mut notes = vec![self.root.join("trash.json")];
+        for dir in folders(&self.root) {
+            notes.push(dir.join("trash.json"));
+        }
+        for note in notes {
+            if note.is_file() && fs::remove_file(&note).is_ok() {
+                gone += 1;
+            }
+        }
+        gone
+    }
+
     /// Deletes the artwork or stack in `dir` (a stack's every artwork with it): it goes for good,
     /// there is no trash to bring it back from. False where it is still there (the storage refused,
     /// say), which the gallery tells him rather than showing it gone when it isn't.
@@ -1496,6 +1526,37 @@ mod tests {
     }
 
     use std::collections::HashMap;
+
+    #[test]
+    fn what_the_removed_trash_left_behind_is_taken_away_and_nothing_else() {
+        let (root, store, dirs) = mixed_gallery();
+        // what an older version left: a trash folder holding a deleted artwork, and the note a
+        // putting-back left in one of the gallery's own folders
+        let old = root.join(".trash");
+        let waited = old.join("Gone");
+        fs::create_dir_all(&waited).unwrap();
+        fs::write(waited.join(ARTWORK_FILE), b"{}").unwrap();
+        fs::write(waited.join("trash.json"), b"{}").unwrap();
+        fs::write(root.join("trash.json"), b"{}").unwrap();
+        fs::write(Path::new(&dirs["D"]).join("trash.json"), b"{}").unwrap();
+        let before = shown(&store, None);
+        assert_eq!(before, names(&["A", "One[B,C]", "D", "Two[E]"]));
+        assert!(old.is_dir());
+        // taken away, with the notes, and no artwork or stack of the gallery's touched
+        assert_eq!(store.remove_trash_leftovers(), 3);
+        assert!(!old.exists());
+        assert!(!root.join("trash.json").exists());
+        assert!(!Path::new(&dirs["D"]).join("trash.json").exists());
+        assert_eq!(shown(&store, None), before);
+        for dir in ["A", "D"] {
+            assert!(Path::new(&dirs[dir]).join(ARTWORK_FILE).is_file(), "{dir} is still whole");
+        }
+        assert_eq!(shown(&store, Some(dirs["One"].clone())), names(&["B", "C"]));
+        // and asked again, with nothing left, it takes nothing and says so
+        assert_eq!(store.remove_trash_leftovers(), 0);
+        assert_eq!(shown(&store, None), before);
+        let _ = fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn a_deleted_artwork_goes_for_good() {

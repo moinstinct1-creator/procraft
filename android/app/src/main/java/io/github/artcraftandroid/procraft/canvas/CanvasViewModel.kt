@@ -2362,8 +2362,19 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         brought.notice?.let { message = it }
     }
 
+    /** Whether what the removed trash left behind has been taken away this run (it is asked once). */
+    private var trashLeftoversTaken = false
+
     fun refreshGallery() {
         viewModelScope.launch {
+            if (!trashLeftoversTaken) {
+                trashLeftoversTaken = true
+                // (what the trash feature left on the storage, once: nothing of his, nothing the app
+                // still reads, and nothing at all after the first time)
+                withContext(Dispatchers.IO) {
+                    runCatching { store.removeTrashLeftovers() }.onFailure { AppLog.e(TAG, "taking away the old trash", it) }
+                }
+            }
             val stack = openStack
             val entries = withContext(Dispatchers.IO) { store.list(stack?.dir ?: store.root) }
             galleryEntries = entries

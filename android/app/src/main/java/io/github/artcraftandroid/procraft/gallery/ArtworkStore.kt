@@ -65,6 +65,14 @@ class ArtworkStore(val root: File) {
 
     fun delete(a: Artwork) = core.delete(a.dir.path)
 
+    /**
+     * What the gallery's removed trash left on the storage taken away: the `.trash` folder a deleted
+     * artwork used to wait in, and any `trash.json` a delete or a putting-back left in the gallery's
+     * own folders. Nothing else: not an artwork, not a stack, not anything the app still reads.
+     * Returns how many it took away, none where there was nothing left (the usual case).
+     */
+    fun removeTrashLeftovers(): Int = core.removeTrashLeftovers().toInt()
+
     /** A copy under the same name, right after the original. */
     fun duplicate(a: Artwork): File = File(core.duplicate(a.dir.path))
 
