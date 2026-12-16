@@ -214,6 +214,16 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.isReturnDefaultValues = true
+        // the SDK jar Robolectric runs on is fetched into the build directory by the workflow that
+        // runs these checks: asking Maven for it every run got the runner rate-limited (429) and
+        // the checks failed before they began
+        unitTests.all { check ->
+            check.systemProperty("robolectric.offline", "true")
+            check.systemProperty(
+                "robolectric.dependency.dir",
+                layout.buildDirectory.dir("robolectric").get().asFile.absolutePath,
+            )
+        }
     }
     buildFeatures {
         compose = true

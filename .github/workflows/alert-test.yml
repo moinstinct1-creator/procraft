@@ -39,6 +39,18 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
       - uses: gradle/actions/setup-gradle@v4
+      - name: The SDK the checks run on
+        # (once, with retries: Maven Central rate-limits this runner's shared address, and the checks
+        # can't begin without it; Robolectric is told to run offline from here)
+        run: |
+          set -e
+          mkdir -p android/app/build/robolectric
+          jar=android/app/build/robolectric/android-all-instrumented-14-robolectric-10818077-i7.jar
+          if [ ! -s "$jar" ]; then
+            curl -fL --retry 8 --retry-all-errors --retry-delay 15 -o "$jar" \
+              "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/14-robolectric-10818077-i7/android-all-instrumented-14-robolectric-10818077-i7.jar"
+          fi
+          ls -l "$jar"
       - name: The checks
         working-directory: android
         run: >-
