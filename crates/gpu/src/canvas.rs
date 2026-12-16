@@ -166,6 +166,41 @@ const DRY_FRAME_MS: f64 = 26.0;
 /// The least work of a stroke's textures a render lays however slow the GPU seems: a few big
 /// stamps (see [`stamp_work`]).
 const DRY_LEAST: u64 = 16 << 20;
+
+/// A render's share of stamps in a stroke's textures, by `rate` the work a millisecond the GPU was
+/// seen to get through ([`DRY_FRAME_MS`] of it), [`DRY_LEAST`] at least. Raised in 1.0.30 with
+/// [`in_place_budget`]: a big brush on a big canvas asked more than a frame's share, so the ink fell
+/// behind the finger a little more every frame and only caught up as the pen lifted.
+fn dry_budget(rate: f64) -> u64 {
+    ((rate * DRY_FRAME_MS) as u64).max(DRY_LEAST)
+}
+
+/// A render's share of paint laid in place, by `rate` the work a millisecond the GPU was seen to get
+/// through ([`IN_PLACE_FRAME_MS`] of it), [`IN_PLACE_LEAST`] at least (see [`dry_budget`]).
+fn in_place_budget(rate: f64) -> u64 {
+    ((rate * IN_PLACE_FRAME_MS) as u64).max(IN_PLACE_LEAST)
+}
+
+#[cfg(test)]
+mod budget_tests {
+    use super::*;
+
+    /// A GPU seen to get through 4M of work a millisecond: a fast one, so that a frame's share is
+    /// its time and not the least of each.
+    const FAST: f64 = 4_000_000.0;
+
+    #[test]
+    fn a_frame_lays_a_third_more_than_it_did_before_1_0_30() {
+        // (what the budgets were: 20 ms of a stroke's textures, 33 ms of paint laid in place)
+        assert!(dry_budget(FAST) > (FAST * 20.0) as u64, "a frame lays more stamps than it did");
+        assert!(in_place_budget(FAST) > (FAST * 33.0) as u64, "and more paint laid in place");
+        assert_eq!(dry_budget(FAST), (FAST * DRY_FRAME_MS) as u64);
+        assert_eq!(in_place_budget(FAST), (FAST * IN_PLACE_FRAME_MS) as u64);
+        // and a GPU too slow to be believed still lays the least of each, as it always did
+        assert_eq!(dry_budget(1.0), DRY_LEAST);
+        assert_eq!(in_place_budget(1.0), IN_PLACE_LEAST);
+    }
+}
 /// What a stamp counts for besides the pixels it covers; and a stamp painted in place, a compute
 /// pass for each, for each pixel and for itself.
 const STAMP_WORK: u64 = 1 << 10;
@@ -4884,12 +4919,15 @@ impl Canvas {
     /// never into the layer. Only painting strokes show them.
     pub fn set_prediction(&mut self, stamps: &[Stamp]) {
         self.prediction.clear();
-        // (every brush shows one, so the ink follows the finger whatever is being laid: a stroke
-        // laid in place, or a dual brush's, used to show nothing ahead of the pen until it was
-        // laid. Drawn over the canvas, one of those shows none of what it is laid on and a dual
-        // brush's isn't cut by its second, so it reads as a flat block of colour while the pen is
-        // down, and the stroke itself replaces it as it is laid.)
-        let Some(style) = self.active.map(|a| a.style).filter(|s| s.tool == StrokeTool::Paint) else {
+        // (a dual brush's not: drawn over the canvas, it couldn't be cut by its second; nor paint
+        // laid in place: drawn over every layer, its stamps show none of what it is laid on, a
+        // block of colour that the stroke then isn't)
+        let Some(style) = self
+            .active
+            .filter(|a| a.second.is_none())
+            .map(|a| a.style)
+            .filter(|s| s.tool == StrokeTool::Paint && !s.paints_in_place())
+        else {
             return;
         };
         self.prediction.extend(
@@ -5301,7 +5339,7 @@ impl Canvas {
             }
         }
         match self.in_place_rate {
-            Some(rate) if shown && self.in_place_paced => ((rate * IN_PLACE_FRAME_MS) as u64).max(IN_PLACE_LEAST),
+            Some(rate) if shown && self.in_place_paced => in_place_budget(rate),
             _ => u64::MAX,
         }
     }
@@ -5324,7 +5362,7 @@ impl Canvas {
             }
         }
         match self.dry_rate_set.or(self.dry_rate) {
-            Some(rate) if shown && self.dry_paced => ((rate * DRY_FRAME_MS) as u64).max(DRY_LEAST),
+            Some(rate) if shown && self.dry_paced => dry_budget(rate),
             _ => u64::MAX,
         }
     }

@@ -1561,11 +1561,6 @@ fn draw_samples(
     if smudge_holds_end(canvas, builder) {
         let laid = builder.add_short_of_end(samples);
         canvas.add_stamps(&guide::mirrored(guide, &laid));
-        // (and what runs ahead of it, so the ink follows the finger while the paint is laid: a
-        // smudge whose end taper reaches back lays none of its last stretch until it is known)
-        if !ahead_later {
-            show_ahead(canvas, builder, &[], guide);
-        }
         return !laid.is_empty();
     }
     if canvas.shows_tip() && builder.shows_tip() {
