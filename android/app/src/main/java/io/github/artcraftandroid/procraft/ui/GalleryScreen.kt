@@ -856,13 +856,20 @@ internal data class DeleteQuestion(val title: String, val message: String)
  * answer reaches it rather than the gallery underneath.
  */
 @Composable
-internal fun GalleryDeleteConfirm(asking: DeleteQuestion?, onCancel: () -> Unit, onDelete: () -> Unit) {
+internal fun GalleryDeleteConfirm(
+    asking: DeleteQuestion?,
+    onCancel: () -> Unit,
+    onDelete: () -> Unit,
+    // (the gallery's bin; the checks draw the question without it, its icon being no part of what
+    // they ask: the native path parser that draws one needs the app's own library)
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = PcIcons.Trash,
+) {
     Alert(
         asking,
         title = { q -> q.title },
         message = { q -> q.message },
         action = t("Delete"),
-        icon = PcIcons.Trash,
+        icon = icon,
         onCancel = onCancel,
         onAction = { onDelete() },
     )
