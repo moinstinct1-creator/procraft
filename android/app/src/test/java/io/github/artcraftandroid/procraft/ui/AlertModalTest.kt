@@ -5,7 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import io.github.artcraftandroid.procraft.i18n.t
@@ -79,7 +79,7 @@ class AlertModalTest {
     @Test
     fun aTapBesideThePanelClosesItAndTakesNothingAway() {
         showTheTrashQuestion()
-        compose.onRoot().performTouchInput { click(Offset(6f, 6f)) }
+        compose.onNodeWithTag("alert-scrim").performTouchInput { click(Offset(6f, 6f)) }
         compose.waitForIdle()
         assertEquals("a tap beside the panel cancels", 1, cancels)
         assertEquals("nothing is emptied", 0, actions)

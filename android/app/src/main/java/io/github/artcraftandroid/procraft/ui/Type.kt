@@ -324,6 +324,36 @@ fun PcPopup(
     }
 }
 
+/**
+ * A window of the app's own that owns every touch while it is shown: a dialog, not a popup drawn
+ * inside the screen. Nothing under it is reached, no tap falls through to the screen that opened
+ * it, and the back button comes here first. [content] is laid out over the whole screen.
+ *
+ * This is what every confirmation uses (AlertUi.kt): a popup whose window is only as big as the
+ * panel it holds left the dimmed area and the panel's buttons outside the window that took the
+ * touches, so on a phone the question could not be answered at all.
+ */
+@Composable
+fun PcModal(
+    onDismissRequest: () -> Unit,
+    textScale: Float = 1f,
+    content: @Composable () -> Unit,
+) {
+    val density = popupDensity(textScale)
+    val menus = Pc.partScale(io.github.artcraftandroid.procraft.core.InterfacePart.MENUS)
+    val screen = LocalConfiguration.current
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = androidx.compose.ui.window.DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+        ),
+    ) {
+        CompositionLocalProvider(LocalDensity provides density, LocalPartScale provides menus, LocalConfiguration provides screen, content = content)
+    }
+}
+
 /** [PcPopup] placed by a [popupPositionProvider]. */
 @Composable
 fun PcPopup(

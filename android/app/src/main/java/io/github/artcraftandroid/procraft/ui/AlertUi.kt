@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -109,16 +110,17 @@ fun <T : Any> Alert(
         if (value == null) appeared[0] = 0L
         return
     }
-    PcPopup(
+    // a window of its own that owns every touch while it is up (Type.kt, PcModal): the dimmed area
+    // and the panel are inside the window that takes the taps, so «إلغاء» and a tap beside the
+    // panel both reach it and nothing falls through to the screen underneath
+    PcModal(
         textScale = MATCHED_POPUP_TEXT,
-        alignment = Alignment.Center,
         onDismissRequest = { if (value != null) onCancel() },
-        // focusable until it is gone, not only while its value stands: through the fade-out it still
-        // takes the taps, so a finger lifting where its button was cannot reach the screen under it
-        properties = PopupProperties(focusable = shown > 0f, clippingEnabled = false),
     ) {
         Box(
             Modifier.fillMaxSize().background(Color.Black.copy(alpha = ALERT_DIM * shown))
+                // (a name for the checks: the dimmed area, which is what a tap beside the panel hits)
+                .testTag("alert-scrim")
                 // (asking for a name, above the keyboard as it comes up, and high in the screen)
                 .then(if (field != null) Modifier.imePadding() else Modifier)
                 // nothing under it is touched while it is up, and a tap beside the panel cancels
@@ -270,11 +272,9 @@ private fun ProgressCard(shown: CardShown?, title: String, glyph: ImageVector, o
     val kept = last[0] ?: return
     val check by animateFloatAsState(if (kept.done) 1f else 0f, tween(EXPORT_CHECK_DRAW_MS), label = "export check")
     if (appear <= 0f) return
-    PcPopup(
+    PcModal(
         textScale = MATCHED_POPUP_TEXT,
-        alignment = Alignment.Center,
         onDismissRequest = {},
-        properties = PopupProperties(focusable = shown != null, clippingEnabled = false),
     ) {
         Box(
             Modifier.fillMaxSize().background(Color.Black.copy(alpha = ALERT_DIM * appear))
