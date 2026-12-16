@@ -587,14 +587,14 @@ pub fn stacks_artworks_go(n: usize) -> String {
     }
 }
 
-/// `You can get it back from the trash.`: that what goes can come back (or them).
-/// (his word for it: إرجاع, not استرجاع)
-pub fn back_from_trash(one: bool) -> &'static str {
+/// `It goes for good.`: that what goes does not come back (or them). There is no trash to bring it
+/// back from.
+pub fn goes_for_good(one: bool) -> &'static str {
     match (arabic(), one) {
-        (true, true) => "يمكن إرجاعه من «المحذوفات».",
-        (true, false) => "يمكن إرجاعها من «المحذوفات».",
-        (false, true) => "You can get it back from the trash.",
-        (false, false) => "You can get them back from the trash.",
+        (true, true) => "يُحذف نهائيًا.",
+        (true, false) => "تُحذف نهائيًا.",
+        (false, true) => "It goes for good.",
+        (false, false) => "They go for good.",
     }
 }
 

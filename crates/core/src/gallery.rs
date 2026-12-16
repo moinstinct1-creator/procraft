@@ -12,12 +12,6 @@ const ARTWORK_FILE: &str = "artwork.json";
 const STACK_FILE: &str = "stack.json";
 /// The folders' order, one name a line, first first.
 const ORDER_FILE: &str = "order.txt";
-/// The folder the gallery's deleted artworks and stacks wait in, inside the gallery's own folder
-/// and out of its sight (its name starts with a dot, which no artwork's folder does): deleting
-/// moves one here rather than taking it away, so it can come back.
-const TRASH_DIR: &str = ".trash";
-/// In a deleted folder, where it was and when it went: what putting it back needs.
-const TRASH_FILE: &str = "trash.json";
 /// A file an import keeps in the folder it is making an artwork in until it is done, saying which
 /// run of the app (its process) makes it: the folder isn't an artwork until it goes, and one left by
 /// a run that has ended (the app stopped mid-import) is taken away when the gallery next opens.
@@ -99,8 +93,6 @@ pub enum GalleryAction {
     Share,
     Duplicate,
     Delete,
-    /// The gallery's deleted artworks and stacks, to put back or take away for good.
-    Trash,
     /// The rest, in a list under it.
     More,
 }
@@ -151,7 +143,6 @@ fn button(action: GalleryAction) -> GalleryButton {
         GalleryAction::Share => ("Share", 65.0),
         GalleryAction::Duplicate => ("Duplicate", 91.0),
         GalleryAction::Delete => ("Delete", 70.0),
-        GalleryAction::Trash => ("Trash", 84.0),
         GalleryAction::More => ("More", 61.0),
     };
     GalleryButton { action, label: label.to_owned(), width }
@@ -173,7 +164,7 @@ pub fn gallery_header_fit(
     use GalleryAction::*;
     let room = width - (title_x + title_width) - HEADER_ROUND;
     let all: Vec<GalleryAction> = if !selecting {
-        vec![Select, Import, Photo, Trash]
+        vec![Select, Import, Photo]
     } else if in_stack {
         vec![Preview, Share, Duplicate, Delete]
     } else {
@@ -188,7 +179,7 @@ pub fn gallery_header_fit(
         let more = if in_stack { vec![Preview, Duplicate] } else { vec![Preview, Stack, Duplicate] };
         (vec![Share, Delete, More], more)
     } else {
-        (vec![Select, More], vec![Import, Photo, Trash])
+        (vec![Select, More], vec![Import, Photo])
     };
     let mut buttons: Vec<GalleryButton> = shown.into_iter().map(button).collect();
     if let [alone] = buttons.as_mut_slice()
@@ -296,16 +287,15 @@ pub fn gallery_pick(entries: Vec<GalleryEntry>, picked: Vec<String>, in_stack: b
         })
         .collect();
     let n = chosen.len();
-    // what goes, and that it can come back from the trash (the app keeps it there)
-    let back = crate::i18n::back_from_trash;
+    // what goes, and that it goes for good (there is no trash to bring it back from)
     let (delete_title, delete_message) = match stacks.as_slice() {
-        [] => (crate::i18n::delete_artworks(n), back(n == 1).to_owned()),
+        [] => (crate::i18n::delete_artworks(n), crate::i18n::goes_for_good(n == 1).to_owned()),
         [(name, count)] if n == 1 => {
-            (crate::i18n::delete_named(name), format!("{} {}", crate::i18n::its_artworks_go(*count), back(false)))
+            (crate::i18n::delete_named(name), format!("{} {}", crate::i18n::its_artworks_go(*count), crate::i18n::goes_for_good(false)))
         }
         _ if stacks.len() == n => (
             crate::i18n::delete_stacks(n),
-            format!("{} {}", crate::i18n::their_artworks_go(artworks.len()), back(false)),
+            format!("{} {}", crate::i18n::their_artworks_go(artworks.len()), crate::i18n::goes_for_good(false)),
         ),
         _ => (
             crate::i18n::delete_items(n),
@@ -412,7 +402,7 @@ fn folders(at: &Path) -> Vec<PathBuf> {
             entries
                 .filter_map(Result::ok)
                 .map(|e| e.path())
-                // (the trash, and anything else kept out of the gallery's sight, stays out of it)
+                // (anything kept out of the gallery's sight stays out of it)
                 .filter(|p| p.is_dir() && !name_of(p).starts_with('.'))
                 .collect()
         },
@@ -485,37 +475,6 @@ fn copy_artwork(from: &Path, to: &Path) -> std::io::Result<()> {
     }
     making.done();
     Ok(())
-}
-
-/// Where a deleted artwork or stack was in the gallery, kept in its folder while it is in the trash.
-#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
-struct TrashNote {
-    /// The folder it was in: the gallery's, or a stack's.
-    #[serde(default)]
-    parent: String,
-    /// Its place in that folder's order, from the front.
-    #[serde(default)]
-    place: Option<usize>,
-    /// When it went (milliseconds since 1970).
-    #[serde(default)]
-    deleted_ms: i64,
-}
-
-fn read_trash_note(dir: &Path) -> TrashNote {
-    fs::read(dir.join(TRASH_FILE)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
-}
-
-/// Keeps the note in the deleted folder `dir` (whole or not at all); one that can't be kept leaves
-/// the artwork in the trash all the same, back in the gallery's front when it comes back.
-fn write_trash_note(dir: &Path, note: &TrashNote) {
-    let text = serde_json::to_string(note).unwrap_or_default();
-    let kept = crate::project::write_atomically(&dir.join(TRASH_FILE), |p| {
-        crate::storage::write(p, &text)
-            .map_err(|e| crate::project::file_error("keeping where a deleted artwork was", e))
-    });
-    if let Err(e) = kept {
-        log::warn!("{e}");
-    }
 }
 
 fn read_artwork(dir: &Path) -> Option<GalleryArtwork> {
@@ -628,13 +587,8 @@ impl ArtworkStore {
         dir.parent().map_or_else(|| self.root.clone(), Path::to_path_buf)
     }
 
-    /// The folder deleted artworks wait in (made when one is deleted).
-    fn trash_root(&self) -> PathBuf {
-        self.root.join(TRASH_DIR)
-    }
-
     /// The folder `dir` is in, when the gallery may delete it (a stack's, or the gallery itself):
-    /// none where it is elsewhere (the trash's own, or another app's).
+    /// none where it is elsewhere (another app's).
     fn deletable_parent(&self, dir: &Path) -> Option<PathBuf> {
         let parent = self.parent_of(dir);
         (parent == self.root || parent.join(STACK_FILE).is_file()).then_some(parent)
@@ -672,7 +626,7 @@ impl ArtworkStore {
     /// it was written, and a stack whose name file went.
     fn entries(&self, at: &Path) -> Vec<GalleryEntry> {
         let dirs = folders(at);
-        let top = at == self.root || at == self.trash_root().as_path();
+        let top = at == self.root;
         let read: Vec<GalleryEntry> = dirs
             .iter()
             .filter_map(|d| {
@@ -821,10 +775,9 @@ impl ArtworkStore {
         dir.to_string_lossy().into_owned()
     }
 
-    /// Deletes the artwork or stack in `dir` (a stack's every artwork with it): it goes to the
-    /// trash, where [`ArtworkStore::restore`] brings it back from, rather than away. False where it
-    /// is still there (the storage refused, say), which the gallery tells him rather than showing
-    /// it gone when it isn't.
+    /// Deletes the artwork or stack in `dir` (a stack's every artwork with it): it goes for good,
+    /// there is no trash to bring it back from. False where it is still there (the storage refused,
+    /// say), which the gallery tells him rather than showing it gone when it isn't.
     pub fn delete(&self, dir: String) -> bool {
         let _keeping = keeping();
         let dir = PathBuf::from(&dir);
@@ -832,24 +785,8 @@ impl ArtworkStore {
             log::warn!("deleting {}: not in the gallery", dir.display());
             return false;
         };
-        let place = self.order(&parent).iter().position(|n| *n == name_of(&dir));
-        let trash = self.trash_root();
-        if fs::create_dir_all(&trash).is_err() {
-            log::warn!("deleting {}: the trash can't be made", dir.display());
-            return false;
-        }
-        // it keeps its own name in the trash, so it comes back to it: a name the trash already holds
-        // (a second delete of a folder named the same) takes a fresh one instead
-        let name = name_of(&dir);
-        let entry = if trash.join(&name).exists() { trash.join(fresh_name()) } else { trash.join(&name) };
-        match fs::rename(&dir, &entry) {
+        match fs::remove_dir_all(&dir) {
             Ok(()) => {
-                let note = TrashNote {
-                    parent: parent.to_string_lossy().into_owned(),
-                    place,
-                    deleted_ms: millis(SystemTime::now()),
-                };
-                write_trash_note(&entry, &note);
                 // a stack its last artwork left is a stack no more: the emptied folder goes, and its
                 // name with it out of the gallery's order
                 if parent != self.root && folders(&parent).is_empty() {
@@ -868,88 +805,6 @@ impl ArtworkStore {
                 false
             }
         }
-    }
-
-    /// What is in the trash, the one deleted last first: the artworks and stacks taken out of the
-    /// gallery.
-    pub fn trash(&self) -> Vec<GalleryEntry> {
-        let _keeping = keeping();
-        let mut entries: Vec<(i64, GalleryEntry)> = folders(&self.trash_root())
-            .iter()
-            .filter_map(|dir| {
-                let when = read_trash_note(dir).deleted_ms;
-                let entry = match read_artwork(dir) {
-                    Some(artwork) => GalleryEntry::Artwork { artwork },
-                    None => self.read_stack(dir)?,
-                };
-                Some((when, entry))
-            })
-            .collect();
-        entries.sort_by_key(|(when, _)| std::cmp::Reverse(*when));
-        entries.into_iter().map(|(_, entry)| entry).collect()
-    }
-
-    /// Puts the deleted artwork or stack in `dir` (one of [`ArtworkStore::trash`]'s) back where it
-    /// was, in its place, and returns its folder; "" where it can't come back (not in the trash,
-    /// or the storage refused).
-    pub fn restore(&self, dir: String) -> String {
-        let _keeping = keeping();
-        let dir = PathBuf::from(&dir);
-        if !dir.starts_with(self.trash_root()) {
-            log::warn!("restoring {}: not in the trash", dir.display());
-            return String::new();
-        }
-        let note = read_trash_note(&dir);
-        // back where it was, if that folder is still there (a stack it was in goes with its last
-        // artwork); else in the gallery
-        let was = PathBuf::from(&note.parent);
-        let parent = if was == self.root || (was.starts_with(&self.root) && was.join(STACK_FILE).is_file()) {
-            was
-        } else {
-            self.root.clone()
-        };
-        let name = name_of(&dir);
-        let to = if parent.join(&name).exists() { parent.join(fresh_name()) } else { parent.join(&name) };
-        if let Err(e) = fs::rename(&dir, &to) {
-            log::warn!("restoring {}: {e}", dir.display());
-            return String::new();
-        }
-        // (where it was is the gallery's own again, not the trash's to keep)
-        let _ = fs::remove_file(to.join(TRASH_FILE));
-        let order = self.order(&parent);
-        let place = note.place.map_or(0, |p| p as i64);
-        write_order(&parent, &moved(&order, &name_of(&to), place));
-        to.to_string_lossy().into_owned()
-    }
-
-    /// Takes the deleted artwork or stack in `dir` (one of [`ArtworkStore::trash`]'s) away for
-    /// good; false where it is still there (the storage refused).
-    pub fn delete_permanently(&self, dir: String) -> bool {
-        let _keeping = keeping();
-        let dir = PathBuf::from(&dir);
-        if !dir.starts_with(self.trash_root()) {
-            log::warn!("deleting {} for good: not in the trash", dir.display());
-            return false;
-        }
-        match fs::remove_dir_all(&dir) {
-            Ok(()) => true,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
-            Err(e) => {
-                log::warn!("deleting {} for good: {e}", dir.display());
-                false
-            }
-        }
-    }
-
-    /// The trash emptied, every deleted artwork and stack in it taken away for good: how many
-    /// there were.
-    pub fn empty_trash(&self) -> u32 {
-        let _keeping = keeping();
-        let trash = self.trash_root();
-        let gone = folders(&trash).iter().filter(|dir| fs::remove_dir_all(dir).is_ok()).count();
-        // the trash itself, and the order it kept, with them
-        let _ = fs::remove_dir_all(&trash);
-        gone as u32
     }
 
     /// A copy of the artwork in `dir`, under the same name, right after it; a stack's copy holds
@@ -1643,59 +1498,43 @@ mod tests {
     use std::collections::HashMap;
 
     #[test]
-    fn a_deleted_artwork_waits_in_the_trash_and_comes_back_to_its_place() {
+    fn a_deleted_artwork_goes_for_good() {
         let (root, store, dirs) = mixed_gallery();
         assert!(store.delete(dirs["D"].clone()));
-        // out of the gallery, and still whole in the trash
+        // out of the gallery, and off the storage: no folder kept aside to come back from
         assert_eq!(shown(&store, None), names(&["A", "One[B,C]", "Two[E]"]));
         assert!(!Path::new(&dirs["D"]).exists());
-        assert!(root.join(TRASH_DIR).is_dir());
-        let trash = store.trash();
-        assert_eq!(trash.len(), 1);
-        let waited = trash[0].dir().to_owned();
-        assert_eq!(name_of(Path::new(&waited)), name_of(Path::new(&dirs["D"])));
-        assert!(Path::new(&waited).join(ARTWORK_FILE).is_file());
-        // back where it was, in its place, and no note left in it
-        let back = store.restore(waited);
-        assert_eq!(Path::new(&back), Path::new(&dirs["D"]));
-        assert_eq!(shown(&store, None), names(&["A", "One[B,C]", "D", "Two[E]"]));
-        assert!(store.trash().is_empty());
-        assert!(!Path::new(&back).join(TRASH_FILE).exists());
+        assert!(!root.join(".trash").exists());
+        let order = fs::read_to_string(root.join(ORDER_FILE)).unwrap();
+        assert!(!order.contains("D"), "{order}");
+        // deleting one already gone is not a failure to tell him about
+        assert!(store.delete(dirs["D"].clone()));
         let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
-    fn a_deleted_stack_comes_back_whole_where_it_was() {
+    fn a_deleted_stack_goes_whole() {
         let (root, store, dirs) = mixed_gallery();
         assert!(store.delete(dirs["One"].clone()));
         assert_eq!(shown(&store, None), names(&["A", "D", "Two[E]"]));
-        let trash = store.trash();
-        assert_eq!(trash.len(), 1);
-        // a stack in the trash, its artworks with it
-        let waited = trash[0].dir().to_owned();
-        assert_eq!(shown(&store, Some(waited.clone())), names(&["B", "C"]));
-        let back = store.restore(waited);
-        assert_eq!(Path::new(&back), Path::new(&dirs["One"]));
-        assert_eq!(shown(&store, None), names(&["A", "One[B,C]", "D", "Two[E]"]));
+        assert!(!Path::new(&dirs["One"]).exists());
+        assert!(!root.join(".trash").exists());
         let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
-    fn an_artwork_deleted_inside_a_stack_comes_back_into_it() {
+    fn an_artwork_deleted_inside_a_stack_leaves_the_rest_of_it() {
         let (root, store, dirs) = mixed_gallery();
         let inside = store.list(Some(dirs["One"].clone()));
         let b = inside.iter().find(|e| name_in(e.dir()) == "B").unwrap().dir().to_owned();
-        assert!(store.delete(b));
+        assert!(store.delete(b.clone()));
+        assert!(!Path::new(&b).exists());
         assert_eq!(shown(&store, None), names(&["A", "One[C]", "D", "Two[E]"]));
-        let back = store.restore(store.trash()[0].dir().to_owned());
-        // back in its stack, before C as it was
-        assert_eq!(shown(&store, None), names(&["A", "One[B,C]", "D", "Two[E]"]));
-        assert_eq!(Path::new(&back).parent(), Some(Path::new(&dirs["One"])));
         let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
-    fn the_last_artwork_of_a_stack_comes_back_to_the_gallery_that_took_its_stack() {
+    fn the_last_artwork_of_a_stack_takes_the_emptied_stack_with_it() {
         let (root, store, _dirs) = mixed_gallery();
         let alone = artwork(&store, "Alone", None);
         let stack = store.stack(vec![alone]);
@@ -1704,65 +1543,24 @@ mod tests {
         assert!(store.delete(inside));
         // the emptied stack went with it
         assert!(!Path::new(&stack).exists());
-        let back = store.restore(store.trash()[0].dir().to_owned());
-        assert_eq!(Path::new(&back).parent(), Some(root.as_path()));
-        assert_eq!(name_in(&back), "Alone");
+        assert_eq!(shown(&store, None), names(&["A", "One[B,C]", "D", "Two[E]"]));
         let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
-    fn the_trash_is_out_of_the_gallery_and_out_of_its_recovery() {
+    fn deleting_takes_only_what_the_gallery_holds() {
         let (root, store, dirs) = mixed_gallery();
-        assert!(store.delete(dirs["D"].clone()));
-        assert!(store.delete(dirs["Two"].clone()));
-        // not shown, not counted, and not something recovery takes for a lost artwork
-        assert_eq!(shown(&store, None), names(&["A", "One[B,C]"]));
-        assert_eq!(store.recover_lost_artworks(), 0);
-        assert_eq!(shown(&store, None), names(&["A", "One[B,C]"]));
-        let order = fs::read_to_string(root.join(ORDER_FILE)).unwrap();
-        assert!(!order.contains(TRASH_DIR), "{order}");
-        // the artwork worked on last is one in the gallery, not one in the trash
-        let recent = store.most_recent().map(|a| a.name).unwrap_or_default();
-        assert!(["A", "B", "C"].contains(&recent.as_str()), "{recent}");
-        let _ = fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn a_deleted_artwork_can_go_for_good_and_the_trash_can_be_emptied() {
-        let (root, store, dirs) = mixed_gallery();
-        assert!(store.delete(dirs["D"].clone()));
-        assert!(store.delete(dirs["Two"].clone()));
-        assert_eq!(store.trash().len(), 2);
-        // one for good
-        let one = store.trash()[0].dir().to_owned();
-        assert!(store.delete_permanently(one));
-        assert_eq!(store.trash().len(), 1);
-        // the rest with the whole trash
-        assert_eq!(store.empty_trash(), 1);
-        assert!(store.trash().is_empty());
-        assert_eq!(shown(&store, None), names(&["A", "One[B,C]"]));
-        // and the gallery's own artworks are not the trash's to take
-        assert!(!store.delete_permanently(dirs["A"].clone()));
-        assert!(Path::new(&dirs["A"]).join(ARTWORK_FILE).is_file());
-        let _ = fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn the_trash_takes_only_what_the_gallery_holds() {
-        let (root, store, dirs) = mixed_gallery();
-        assert!(store.delete(dirs["D"].clone()));
-        let waited = store.trash()[0].dir().to_owned();
-        // one in the trash is not deleted again (it comes back from there, or goes for good)
-        assert!(!store.delete(waited.clone()));
-        assert_eq!(store.trash().len(), 1);
-        // nor is a folder of another app's
+        // a folder of another app's is not the gallery's to take
         let elsewhere = std::env::temp_dir().join(format!("procraft-elsewhere-{}", fresh_name()));
         fs::create_dir_all(&elsewhere).unwrap();
         assert!(!store.delete(elsewhere.to_string_lossy().into_owned()));
         assert!(elsewhere.is_dir());
-        assert_eq!(store.restore(elsewhere.to_string_lossy().into_owned()), "");
-        assert!(elsewhere.is_dir());
         let _ = fs::remove_dir_all(&elsewhere);
+        // and what is deleted is off the gallery's recovery too
+        assert!(store.delete(dirs["Two"].clone()));
+        assert_eq!(store.recover_lost_artworks(), 0);
+        let recent = store.most_recent().map(|a| a.name).unwrap_or_default();
+        assert!(["A", "B", "C"].contains(&recent.as_str()), "{recent}");
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -1783,7 +1581,7 @@ mod tests {
         assert_eq!(both.delete_title, "Delete 3 items?");
         assert_eq!(
             both.delete_message,
-            "The stacks' artworks go with them, 4 artworks in all. You can get them back from the trash."
+            "The stacks' artworks go with them, 4 artworks in all. They go for good."
         );
         // a stack and an artwork can be stacked; one alone can't, nor anything inside a stack
         assert!(pick(&["One", "D"], false).can_stack);
@@ -1793,14 +1591,14 @@ mod tests {
         let one = pick(&["One"], false);
         assert_eq!(
             (one.delete_title.as_str(), one.delete_message.as_str()),
-            ("Delete \u{201c}One\u{201d}?", "Its 2 artworks go with it. You can get them back from the trash.")
+            ("Delete \u{201c}One\u{201d}?", "Its 2 artworks go with it. They go for good.")
         );
         let two = pick(&["Two"], false);
-        assert_eq!(two.delete_message, "Its 1 artwork goes with it. You can get them back from the trash.");
+        assert_eq!(two.delete_message, "Its 1 artwork goes with it. It goes for good.");
         let stacks = pick(&["One", "Two"], false);
         assert_eq!(
             (stacks.delete_title.as_str(), stacks.delete_message.as_str()),
-            ("Delete 2 stacks?", "Their 3 artworks go with them. You can get them back from the trash.")
+            ("Delete 2 stacks?", "Their 3 artworks go with them. They go for good.")
         );
         assert_eq!(pick(&["D"], false).delete_title, "Delete 1 artwork?");
         assert_eq!(pick(&["A", "D"], false).delete_title, "Delete 2 artworks?");
@@ -1923,9 +1721,9 @@ mod tests {
         // capsule 12 left of + (44, 20 in)
         for (width, landscape) in [(640.0, false), (744.0, false), (800.0, false), (1024.0, true), (1280.0, true)] {
             let fit = gallery_header_fit(width, 32.0, TITLE, false, landscape, false);
-            assert_eq!(actions(&fit), [Select, Import, Photo, Trash], "{width}");
+            assert_eq!(actions(&fit), [Select, Import, Photo], "{width}");
             assert!(fit.more.is_empty());
-            assert_eq!(fit.capsule_width, 69.0 + 71.0 + 66.0 + 84.0);
+            assert_eq!(fit.capsule_width, 69.0 + 71.0 + 66.0);
             assert_eq!(fit.capsule_left, width - 20.0 - 44.0 - 12.0 - fit.capsule_width);
             assert_eq!(fit.title_scale, 1.0, "{width}");
             // selecting: on its side Stack, Preview, Share, Duplicate and Delete; upright Share,
@@ -1954,17 +1752,17 @@ mod tests {
         // a phone upright (411 wide): More alone holds them all; the title fits at its size
         let fit = gallery_header_fit(411.0, 32.0, TITLE, false, false, false);
         assert_eq!(actions(&fit), [More]);
-        assert_eq!(fit.more, [Select, Import, Photo, Trash]);
+        assert_eq!(fit.more, [Select, Import, Photo]);
         assert_eq!(fit.capsule_width, GALLERY_MORE_ALONE);
         assert_eq!(fit.title_scale, 1.0);
         assert!(32.0 + TITLE + 12.0 <= fit.capsule_left);
         let picking = gallery_header_fit(411.0, 32.0, TITLE, true, false, false);
         assert_eq!(actions(&picking), [More]);
         assert_eq!(picking.more, [Stack, Preview, Share, Duplicate, Delete]);
-        // a window too narrow to give the room 384: Select and More (Import, Photo, Trash)
+        // a window too narrow to give the room 384: Select and More (Import, Photo)
         let fit = gallery_header_fit(500.0, 32.0, TITLE, false, false, false);
         assert_eq!(actions(&fit), [Select, More]);
-        assert_eq!(fit.more, [Import, Photo, Trash]);
+        assert_eq!(fit.more, [Import, Photo]);
         assert!(fit.title_room >= TITLE);
         // on its side but not 560 of room: Share, Delete and More
         let picking = gallery_header_fit(700.0, 32.0, TITLE, true, true, false);

@@ -1,7 +1,7 @@
 name: Alert test
 
-# The confirmation's own window, its Cancel, and a tap beside it — run without a phone. No build is
-# published here and no APK is kept.
+# The one delete question's own window, its Cancel, a tap beside it and its Delete, and that nothing
+# of the gallery's trash is left — run without a phone. No build is published here and no APK is kept.
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ env:
 
 jobs:
   test:
-    name: The confirmation closes
+    name: The delete question and what is left of the trash
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -44,6 +44,7 @@ jobs:
         run: >-
           ./gradlew --no-daemon :app:testDebugUnitTest
           --tests 'io.github.artcraftandroid.procraft.ui.AlertModalTest'
+          --tests 'io.github.artcraftandroid.procraft.ui.NoTrashRouteTest'
           -Pprocraft.abis=arm64-v8a
       - name: Keep the report
         if: always()

@@ -1,48 +1,32 @@
-# Runs the core crate's unit tests on a machine with enough memory to compile them. The source is
-# not touched; this workflow file is the only addition on this throwaway branch.
-name: Core test
+name: Core tests
+
+# The gallery's delete (it takes the drawing away, there is no trash to come back from) and the
+# drawing path's checks, run on the host without a phone or a build: no APK is kept here.
 
 on:
   workflow_dispatch:
   push:
-    branches: ['core-test']
+    branches: ['check-30a0118a']
 
 permissions:
   contents: read
 
 env:
   CARGO_TERM_COLOR: always
-  CARGO_INCREMENTAL: 0
   RUST_VERSION: "1.99.0"
 
 jobs:
-  core-test:
-    name: Core test
-    runs-on: ubuntu-latest
+  test:
+    name: The core's own tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_VERSION }}
-
       - uses: Swatinem/rust-cache@v2
-        with:
-          key: core-test
-
-      - name: Install a software Vulkan driver (lavapipe)
+      - name: The checks
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 vulkan-tools
-          vulkaninfo --summary | head -40 || true
-
-      - name: Run the hooks tests
-        run: cargo test -p procraft-core --lib hooks::tests -- --test-threads=1 --nocapture
-
-      - name: Run the gallery tests for the bin (delete, restore, empty)
-        if: always()
-        run: cargo test -p procraft-core --lib gallery::tests -- --test-threads=1 --nocapture
-
-      - name: Run the crop tests (a quarter turn and a crop)
-        if: always()
-        run: cargo test -p procraft-core --lib crop::tests -- --test-threads=1 --nocapture
+          set -o pipefail
+          cargo test -p procraft-core --lib -- --test-threads=4 2>&1 | tail -60

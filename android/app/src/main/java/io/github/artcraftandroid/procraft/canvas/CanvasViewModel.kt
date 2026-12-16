@@ -3820,47 +3820,6 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** What is in the trash, the one deleted last first; empty until it is read (see [refreshTrash]). */
-    var trashEntries by mutableStateOf<List<io.github.artcraftandroid.procraft.gallery.GalleryEntry>>(emptyList())
-        private set
-
-    /** The trash read again, for its screen to show. */
-    fun refreshTrash() {
-        viewModelScope.launch {
-            trashEntries = withContext(Dispatchers.IO) {
-                runCatching { store.trash() }.onFailure { AppLog.e(TAG, "reading the trash", it) }.getOrDefault(emptyList())
-            }
-        }
-    }
-
-    /** [e] (one in the trash) put back where it was, in its place. */
-    fun restoreFromTrash(e: io.github.artcraftandroid.procraft.gallery.GalleryEntry) {
-        viewModelScope.launch {
-            // (the storage may refuse: it stays in the trash, and he is told rather than left to think it came back)
-            val back = withContext(Dispatchers.IO) { store.restore(e) }
-            if (back.path.isEmpty()) message = t("It was not put back. Try again.")
-            refreshTrash()
-            refreshGallery()
-        }
-    }
-
-    /** [e] (one in the trash) taken away for good (Delete asks first). */
-    fun deleteFromTrashForGood(e: io.github.artcraftandroid.procraft.gallery.GalleryEntry) {
-        viewModelScope.launch {
-            val gone = withContext(Dispatchers.IO) { store.deleteForGood(e) }
-            if (!gone) message = t("It was not deleted. Try again.")
-            refreshTrash()
-        }
-    }
-
-    /** The trash emptied, everything in it away for good (Empty asks first). */
-    fun emptyTrash() {
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { store.emptyTrash() }
-            refreshTrash()
-        }
-    }
-
     /** [e] dragged to [to] in the gallery or stack showing (its place in the list without it), out of its stack if it was in one. */
     fun moveInGallery(e: io.github.artcraftandroid.procraft.gallery.GalleryEntry, to: Int) {
         // at once, so the cells move as the finger lifts

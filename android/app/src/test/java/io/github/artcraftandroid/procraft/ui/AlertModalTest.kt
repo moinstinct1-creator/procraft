@@ -21,12 +21,14 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 
 /**
- * The Trash confirmation, as every confirmation in the app is built: an [Alert].
+ * The one question the gallery asks before a drawing goes for good ([GalleryDeleteConfirm]), as every
+ * confirmation in the app is built: an [Alert].
  *
- * What it holds: the confirmation owns a window of its own that takes every touch while it is up
- * (a dialog, not a popup drawn inside the screen), «إلغاء» closes it and takes nothing away, and a
- * tap beside the panel does the same. The first of the three is the one that was broken on a phone
- * in 1.0.28: the panel was drawn but the taps went past it to the screen underneath.
+ * What it holds: the confirmation owns a window of its own that takes every touch while it is up (a
+ * dialog, not a popup drawn inside the screen), «إلغاء» closes it and leaves the drawing untouched, a
+ * tap beside the panel does the same, and Delete takes exactly the one drawing it asked about. The
+ * first and the last are the ones that were broken on a phone in 1.0.28 and 1.0.29: the panel was
+ * drawn but the taps went past it to the screen underneath.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
@@ -39,20 +41,19 @@ class AlertModalTest {
     private var cancels = 0
     private var actions = 0
 
-    /** The Trash screen's own emptying question, wired as the screen wires it. */
-    private fun showTheTrashQuestion() {
+    /** The gallery's own question before one drawing goes, wired as the gallery wires it. */
+    private fun askAboutADrawing() {
         compose.setContent {
-            Alert(
-                if (open.value) Unit else null,
-                title = { t("Empty the Trash?") },
-                message = { t("What is in the Trash goes for good.") },
-                action = t("Empty the Trash"),
-                icon = null,
+            GalleryDeleteConfirm(
+                if (open.value) DeleteQuestion("Delete \u201cSketch\u201d?", t("It goes for good.")) else null,
                 onCancel = {
                     cancels++
                     open.value = false
                 },
-                onAction = { actions++ },
+                onDelete = {
+                    actions++
+                    open.value = false
+                },
             )
         }
         compose.waitForIdle()
@@ -60,7 +61,7 @@ class AlertModalTest {
 
     @Test
     fun theConfirmationOwnsAWindowOfItsOwn() {
-        showTheTrashQuestion()
+        askAboutADrawing()
         val dialog = ShadowDialog.getLatestDialog()
         assertNotNull("the confirmation must be a window of its own, not drawn inside the screen", dialog)
         assertTrue("and it must be showing", dialog!!.isShowing)
@@ -68,21 +69,35 @@ class AlertModalTest {
 
     @Test
     fun cancelClosesItAndTakesNothingAway() {
-        showTheTrashQuestion()
+        askAboutADrawing()
         compose.onNodeWithText(t("Cancel")).performClick()
         compose.waitForIdle()
         assertEquals("cancel is asked for once", 1, cancels)
-        assertEquals("nothing is emptied", 0, actions)
+        assertEquals("the drawing is left as it is", 0, actions)
         assertFalse("and the question is gone", open.value)
     }
 
     @Test
     fun aTapBesideThePanelClosesItAndTakesNothingAway() {
-        showTheTrashQuestion()
+        askAboutADrawing()
         compose.onNodeWithTag("alert-scrim").performTouchInput { click(Offset(6f, 6f)) }
         compose.waitForIdle()
         assertEquals("a tap beside the panel cancels", 1, cancels)
-        assertEquals("nothing is emptied", 0, actions)
+        assertEquals("the drawing is left as it is", 0, actions)
+        assertFalse("and the question is gone", open.value)
+    }
+
+    @Test
+    fun deleteTakesTheOneDrawingItAskedAbout() {
+        askAboutADrawing()
+        // (Delete answers only a finger that went down after the question had settled, so that the
+        // tap that opened it can never be the one that takes the drawing: the clock moves on first)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(OPENING_SETTLE_MS + 100))
+        compose.waitForIdle()
+        compose.onNodeWithText(t("Delete")).performClick()
+        compose.waitForIdle()
+        assertEquals("Delete takes exactly the one drawing", 1, actions)
+        assertEquals("and no cancel", 0, cancels)
         assertFalse("and the question is gone", open.value)
     }
 }
