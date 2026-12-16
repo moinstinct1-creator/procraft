@@ -93,7 +93,7 @@ class AlertModalTest {
         askAboutADrawing()
         // (Delete answers only a finger that went down after the question had settled, so that the
         // tap that opened it can never be the one that takes the drawing: the clock moves on first)
-        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(OPENING_SETTLE_MS + 100))
+        compose.mainClock.advanceTimeBy(OPENING_SETTLE_MS + 100)
         compose.waitForIdle()
         compose.onNodeWithText(t("Delete")).performClick()
         compose.waitForIdle()
