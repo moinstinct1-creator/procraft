@@ -299,7 +299,7 @@ pub fn gallery_pick(entries: Vec<GalleryEntry>, picked: Vec<String>, in_stack: b
         ),
         _ => (
             crate::i18n::delete_items(n),
-            format!("{} {}", crate::i18n::stacks_artworks_go(artworks.len()), back(false)),
+            format!("{} {}", crate::i18n::stacks_artworks_go(artworks.len()), crate::i18n::goes_for_good(false)),
         ),
     };
     GalleryPick {
