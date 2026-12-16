@@ -146,7 +146,8 @@ const RELAY_SEND_EVERY: std::time::Duration = std::time::Duration::from_micros(1
 /// all at once, a stroke whose GPU fell behind the pen laid more in each frame, so each frame took
 /// longer and laid more again, until one held the GPU past its timeout (the device lost, the app
 /// gone) or the canvas for seconds: now it falls behind the pen evenly instead, and catches up.
-const IN_PLACE_FRAME_MS: f64 = 33.0;
+/// (33 until 1.0.30, raised with [`DRY_FRAME_MS`], for the same reason.)
+const IN_PLACE_FRAME_MS: f64 = 42.0;
 /// The least work of paint laid in place a render lays however slow the GPU seems (see
 /// [`WORK_AT_ONCE`]): a few stamps of a big wet brush (a GPU's speed seen late, or with other work,
 /// can seem slower than it is).
@@ -157,7 +158,11 @@ const IN_PLACE_LEAST: u64 = WORK_AT_ONCE;
 /// again from scratch, as it was until all of it is). Laid all at once, a big dual brush's second
 /// laid again as its start turned, or coming while its paint laid in place caught up, took a
 /// laptop's GPU 0.5 to 2 s a frame, and one past two seconds took the device with it.
-const DRY_FRAME_MS: f64 = 20.0;
+/// (20 until 1.0.30, raised with [`IN_PLACE_FRAME_MS`]: with a big brush on a big canvas the pen
+/// laid more than a frame's share, so the ink fell further behind the finger every frame and only
+/// caught up as the pen lifted; a third more a frame brings it back within a frame or two, short of
+/// what took a device with it.)
+const DRY_FRAME_MS: f64 = 26.0;
 /// The least work of a stroke's textures a render lays however slow the GPU seems: a few big
 /// stamps (see [`stamp_work`]).
 const DRY_LEAST: u64 = 16 << 20;
@@ -4879,15 +4884,12 @@ impl Canvas {
     /// never into the layer. Only painting strokes show them.
     pub fn set_prediction(&mut self, stamps: &[Stamp]) {
         self.prediction.clear();
-        // (a dual brush's not: drawn over the canvas, it couldn't be cut by its second; nor paint
-        // laid in place: drawn over every layer, its stamps show none of what it is laid on, a
-        // block of colour that the stroke then isn't)
-        let Some(style) = self
-            .active
-            .filter(|a| a.second.is_none())
-            .map(|a| a.style)
-            .filter(|s| s.tool == StrokeTool::Paint && !s.paints_in_place())
-        else {
+        // (every brush shows one, so the ink follows the finger whatever is being laid: a stroke
+        // laid in place, or a dual brush's, used to show nothing ahead of the pen until it was
+        // laid. Drawn over the canvas, one of those shows none of what it is laid on and a dual
+        // brush's isn't cut by its second, so it reads as a flat block of colour while the pen is
+        // down, and the stroke itself replaces it as it is laid.)
+        let Some(style) = self.active.map(|a| a.style).filter(|s| s.tool == StrokeTool::Paint) else {
             return;
         };
         self.prediction.extend(
