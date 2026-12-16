@@ -55,8 +55,11 @@ jobs:
           for name in 14-robolectric-10818077-i7 15-robolectric-12650502-i7; do
             jar="android/app/build/robolectric/android-all-instrumented-$name.jar"
             if [ ! -s "$jar" ]; then
-              curl -fL --retry 8 --retry-all-errors --retry-delay 15 -o "$jar" \
-                "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$name/android-all-instrumented-$name.jar"
+              # (Google's mirror of Maven Central first: repo1 rate-limits this runner's address)
+              curl -fL --retry 6 --retry-all-errors --retry-delay 10 -o "$jar" \
+                  "https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/android-all-instrumented/$name/android-all-instrumented-$name.jar" \
+                || curl -fL --retry 4 --retry-all-errors --retry-delay 15 -o "$jar" \
+                  "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$name/android-all-instrumented-$name.jar"
             fi
           done
           ls -l android/app/build/robolectric
