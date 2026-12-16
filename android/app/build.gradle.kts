@@ -185,8 +185,11 @@ android {
             resValue("string", "app_name", "ProCraft (تجربة)")
         }
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // asked for by hand for 1.0.28: the Trash fix ships without shrinking, so a failure can
+            // only be the fix itself. Put back to true (and isShrinkResources with it) for a build
+            // that is meant to be small.
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = if (unsignedRelease) null else signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             vcsInfo { include = false }
