@@ -146,8 +146,10 @@ const RELAY_SEND_EVERY: std::time::Duration = std::time::Duration::from_micros(1
 /// all at once, a stroke whose GPU fell behind the pen laid more in each frame, so each frame took
 /// longer and laid more again, until one held the GPU past its timeout (the device lost, the app
 /// gone) or the canvas for seconds: now it falls behind the pen evenly instead, and catches up.
-/// (33 until 1.0.30, raised with [`DRY_FRAME_MS`], for the same reason.)
-const IN_PLACE_FRAME_MS: f64 = 42.0;
+/// (Raised a third in 1.0.30 and taken back in 1.0.31: on a phone it made the pen fall further
+/// behind, not less — each frame laid more and so took longer, and the ink arrived only as the pen
+/// lifted. What 1.0.31 adds instead is a preview ahead of the pen, see `set_prediction`.)
+const IN_PLACE_FRAME_MS: f64 = 33.0;
 /// The least work of paint laid in place a render lays however slow the GPU seems (see
 /// [`WORK_AT_ONCE`]): a few stamps of a big wet brush (a GPU's speed seen late, or with other work,
 /// can seem slower than it is).
@@ -158,19 +160,16 @@ const IN_PLACE_LEAST: u64 = WORK_AT_ONCE;
 /// again from scratch, as it was until all of it is). Laid all at once, a big dual brush's second
 /// laid again as its start turned, or coming while its paint laid in place caught up, took a
 /// laptop's GPU 0.5 to 2 s a frame, and one past two seconds took the device with it.
-/// (20 until 1.0.30, raised with [`IN_PLACE_FRAME_MS`]: with a big brush on a big canvas the pen
-/// laid more than a frame's share, so the ink fell further behind the finger every frame and only
-/// caught up as the pen lifted; a third more a frame brings it back within a frame or two, short of
-/// what took a device with it.)
-const DRY_FRAME_MS: f64 = 26.0;
+/// (Raised a third in 1.0.30 and taken back in 1.0.31, with [`IN_PLACE_FRAME_MS`] and for the same
+/// reason: it was meant to keep the ink within a frame of the finger and on his phone it did the
+/// opposite.)
+const DRY_FRAME_MS: f64 = 20.0;
 /// The least work of a stroke's textures a render lays however slow the GPU seems: a few big
 /// stamps (see [`stamp_work`]).
 const DRY_LEAST: u64 = 16 << 20;
 
 /// A render's share of stamps in a stroke's textures, by `rate` the work a millisecond the GPU was
-/// seen to get through ([`DRY_FRAME_MS`] of it), [`DRY_LEAST`] at least. Raised in 1.0.30 with
-/// [`in_place_budget`]: a big brush on a big canvas asked more than a frame's share, so the ink fell
-/// behind the finger a little more every frame and only caught up as the pen lifted.
+/// seen to get through ([`DRY_FRAME_MS`] of it), [`DRY_LEAST`] at least.
 fn dry_budget(rate: f64) -> u64 {
     ((rate * DRY_FRAME_MS) as u64).max(DRY_LEAST)
 }
@@ -190,17 +189,56 @@ mod budget_tests {
     const FAST: f64 = 4_000_000.0;
 
     #[test]
-    fn a_frame_lays_a_third_more_than_it_did_before_1_0_30() {
-        // (what the budgets were: 20 ms of a stroke's textures, 33 ms of paint laid in place)
-        assert!(dry_budget(FAST) > (FAST * 20.0) as u64, "a frame lays more stamps than it did");
-        assert!(in_place_budget(FAST) > (FAST * 33.0) as u64, "and more paint laid in place");
-        assert_eq!(dry_budget(FAST), (FAST * DRY_FRAME_MS) as u64);
-        assert_eq!(in_place_budget(FAST), (FAST * IN_PLACE_FRAME_MS) as u64);
+    fn a_frame_lays_what_it_did_before_1_0_30_again() {
+        // (the raised budgets of 1.0.30 are taken back: 20 ms of a stroke's textures, 33 ms of
+        // paint laid in place, as it was before, because on his phone a frame that laid more took
+        // longer and the pen fell further behind)
+        assert_eq!(dry_budget(FAST), (FAST * 20.0) as u64, "a frame lays the stamps it did before");
+        assert_eq!(in_place_budget(FAST), (FAST * 33.0) as u64, "and the paint laid in place");
+        assert_eq!(DRY_FRAME_MS, 20.0);
+        assert_eq!(IN_PLACE_FRAME_MS, 33.0);
         // and a GPU too slow to be believed still lays the least of each, as it always did
         assert_eq!(dry_budget(1.0), DRY_LEAST);
         assert_eq!(in_place_budget(1.0), IN_PLACE_LEAST);
     }
 }
+
+/// Whether a brush shows the stretch from what is laid to the finger ahead of the pen (see
+/// [`Canvas::set_prediction`]): every painting brush does, but the wet ones and the smudge, whose
+/// paint would be drawn over what it should mix with. A dual brush's first shows it too.
+fn shows_ahead_of_the_pen(style: &StrokeStyle) -> bool {
+    style.tool == StrokeTool::Paint && style.wet_pull.is_none()
+}
+
+#[cfg(test)]
+mod ahead_tests {
+    use super::*;
+
+    /// A brush's style as the canvas holds it while it is open.
+    fn paint(wet: Option<f32>, laid_in_place: bool) -> StrokeStyle {
+        StrokeStyle {
+            tool: StrokeTool::Paint,
+            wet_pull: wet,
+            laid_in_place,
+            ..StrokeStyle::new(StrokeTool::Paint, [0.1, 0.1, 0.1], 1.0)
+        }
+    }
+
+    /// The brushes that showed nothing ahead of the pen until 1.0.31 show it now, and the ones whose
+    /// paint has to mix with what it is drawn over still do not.
+    #[test]
+    fn a_brush_that_lays_its_paint_in_place_shows_the_stretch_to_the_finger() {
+        assert!(shows_ahead_of_the_pen(&paint(None, false)), "an ordinary brush, as it always did");
+        assert!(shows_ahead_of_the_pen(&paint(None, true)), "one that builds itself up in place");
+        assert!(!shows_ahead_of_the_pen(&paint(Some(0.4), false)), "wet paint keeps none");
+        assert!(!shows_ahead_of_the_pen(&paint(Some(0.4), true)), "nor wet paint built up in place");
+        let smudge = StrokeStyle { tool: StrokeTool::Smudge, ..paint(None, false) };
+        assert!(!shows_ahead_of_the_pen(&smudge), "and the smudge keeps none");
+        let pencil = StrokeStyle { tool: StrokeTool::Erase, ..paint(None, false) };
+        assert!(!shows_ahead_of_the_pen(&pencil), "nor anything that is not a painting brush");
+    }
+}
+
 /// What a stamp counts for besides the pixels it covers; and a stamp painted in place, a compute
 /// pass for each, for each pixel and for itself.
 const STAMP_WORK: u64 = 1 << 10;
@@ -4919,17 +4957,14 @@ impl Canvas {
     /// never into the layer. Only painting strokes show them.
     pub fn set_prediction(&mut self, stamps: &[Stamp]) {
         self.prediction.clear();
-        // (a dual brush's not: drawn over the canvas, it couldn't be cut by its second; nor paint
-        // laid in place: drawn over every layer, its stamps show none of what it is laid on, a
-        // block of colour that the stroke then isn't)
-        let Some(style) = self
-            .active
-            .filter(|a| a.second.is_none())
-            .map(|a| a.style)
-            .filter(|s| s.tool == StrokeTool::Paint && !s.paints_in_place())
-        else {
-            return;
-        };
+        // (a brush that lays its paint in place, and a dual brush's first, used to show nothing
+        // ahead of the pen: the ink then arrived only as the pen lifted, which is what he saw as a
+        // blob at the start and the whole stroke after. They show the stretch from what is laid to
+        // the finger now, as every other brush does. Drawn over the canvas, a dual brush's isn't cut
+        // by its second and one laid in place shows none of what it is laid on, so it reads as a
+        // flat block of colour while the pen is down, and the stroke itself replaces it as it lays.
+        // Wet paint and the smudge keep none: their paint would not mix with what it is drawn over.)
+        let Some(style) = self.active.map(|a| a.style).filter(shows_ahead_of_the_pen) else { return; };
         self.prediction.extend(
             stamps.iter().filter(|s| s.center.is_finite() && s.radius.is_finite() && s.alpha.is_finite()).map(|s| {
                 // (drawn over the canvas a stamp at a time, by the overlay)
