@@ -32,6 +32,7 @@ pub use canvas::{
     Thumbnail, TipKind, VEIL_GRID, VeilCell, VeilCells, grey_levels, most_resident, read_texture, start_reading,
     textures_bytes,
 };
+pub use canvas::FrameStats;
 pub use canvas::{CanvasPaper, CarryFault, GREY_LOOK, ViewLook};
 pub use kept::keep_pipelines_in;
 pub use lighting::Lighting;

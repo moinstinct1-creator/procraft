@@ -203,6 +203,48 @@ mod budget_tests {
     }
 }
 
+/// A stroke's frames as they were drawn (see [`Canvas::frame_stats`]): how many, how long they
+/// took on average and at their longest, and the stamps the stroke asked for against the stamps
+/// laid. The last frame's own two numbers are there too, so a single slow frame shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FrameStats {
+    pub frames: u64,
+    /// Milliseconds a frame took, averaged over the stroke.
+    pub average_ms: f32,
+    /// The longest frame of the stroke, milliseconds.
+    pub most_ms: f32,
+    /// The frame drawn last, milliseconds.
+    pub last_ms: f32,
+    /// Stamps the stroke asked the canvas to lay.
+    pub queued: u64,
+    /// Stamps laid over the stroke's frames.
+    pub laid: u64,
+    /// Stamps the last frame laid.
+    pub last_laid: u64,
+}
+
+/// The most of a preview a frame draws, pixels: the stamps nearest the finger within it (see
+/// [`Canvas::set_prediction`]). A big brush's stamp covers millions of pixels and the preview is
+/// drawn over the canvas every frame, so a whole tail of them would cost more than the frame does.
+const PREVIEW_PIXELS: u64 = 4 << 20;
+
+/// The stamps of `stamps` a preview keeps: from the newest back, while their footprints fit in
+/// [`PREVIEW_PIXELS`] — one at least, however big it is.
+fn preview_tail(stamps: &[Stamp]) -> &[Stamp] {
+    let mut pixels = 0u64;
+    let mut from = stamps.len();
+    for (i, s) in stamps.iter().enumerate().rev() {
+        let half = f64::from(s.radius) * f64::from(s.roundness.max(1.0)) * std::f64::consts::SQRT_2;
+        let area = if half.is_finite() && half > 0.0 { ((2.0 * half) * (2.0 * half)) as u64 } else { 0 };
+        if from < stamps.len() && pixels.saturating_add(area) > PREVIEW_PIXELS {
+            break;
+        }
+        pixels = pixels.saturating_add(area);
+        from = i;
+    }
+    stamps.get(from..).unwrap_or_default()
+}
+
 /// Whether a brush shows the stretch from what is laid to the finger ahead of the pen (see
 /// [`Canvas::set_prediction`]): every painting brush does, but the wet ones and the smudge, whose
 /// paint would be drawn over what it should mix with. A dual brush's first shows it too.
@@ -236,6 +278,29 @@ mod ahead_tests {
         assert!(!shows_ahead_of_the_pen(&smudge), "and the smudge keeps none");
         let pencil = StrokeStyle { tool: StrokeTool::Erase, ..paint(None, false) };
         assert!(!shows_ahead_of_the_pen(&pencil), "nor anything that is not a painting brush");
+    }
+
+    /// A preview keeps the stamps nearest the finger that a frame can afford: the whole tail when
+    /// the brush is small, one or two stamps at the largest size — never a whole tail of millions
+    /// of pixels drawn over the canvas every frame.
+    #[test]
+    fn a_preview_keeps_only_the_stamps_a_frame_can_afford() {
+        use procraft_engine::geom::Vec2;
+        let stamps = |radius: f32, count: usize| -> Vec<Stamp> {
+            (0..count).map(|i| Stamp::round(Vec2::new(i as f32, 0.0), radius, 1.0)).collect()
+        };
+        // small stamps: all of them
+        assert_eq!(preview_tail(&stamps(4.0, 40)).len(), 40);
+        // the largest brush: one stamp is millions of pixels, so the newest one is what is kept
+        let big = stamps(500.0, 6);
+        let kept = preview_tail(&big);
+        assert!(kept.len() <= 2, "a big brush's tail is cut to what a frame can draw");
+        assert_eq!(kept.last().map(|s| s.center.x), Some(5.0), "and it ends at the finger");
+        // a middling brush: as many as fit, from the newest back
+        let middling = stamps(300.0, 30);
+        let kept = preview_tail(&middling);
+        assert!(kept.len() < 30, "cut to the budget");
+        assert_eq!(kept.last().map(|s| s.center.x), Some(29.0));
     }
 }
 
@@ -3554,6 +3619,16 @@ pub struct Canvas {
     smudge_tiles: Option<u32>,
     /// Stamps queued to be laid so far, for tests.
     stamps_queued: u64,
+    /// The last stroke's frames as they were drawn: how many, how long they took all told and the
+    /// longest of them, and the stamps it asked for and the stamps laid (see [`Canvas::frame_stats`]).
+    stroke_frames: u64,
+    stroke_ms_total: f64,
+    stroke_most_ms: f32,
+    stroke_queued_at_begin: u64,
+    stroke_laid: u64,
+    /// The frame drawn last: how long it took and how many stamps it laid.
+    frame_ms: f32,
+    frame_laid: u64,
     /// Where a dual brush's second was laid before its paint laid in place began (nothing to put
     /// together with yet), or reached before it was laid from scratch: put together there as the
     /// stroke ends.
@@ -4025,6 +4100,13 @@ impl Canvas {
             brush_across: None,
             smudge_tiles: None,
             stamps_queued: 0,
+            stroke_frames: 0,
+            stroke_ms_total: 0.0,
+            stroke_most_ms: 0.0,
+            stroke_queued_at_begin: 0,
+            stroke_laid: 0,
+            frame_ms: 0.0,
+            frame_laid: 0,
             second_unsynthesized: IRect::EMPTY,
             synthesis_due: IRect::EMPTY,
             joins_synthesis: true,
@@ -4563,6 +4645,15 @@ impl Canvas {
         self.second_may_lay_again = true;
         self.brush_across = None;
         self.prediction.clear();
+        // (what the readout shows is this stroke's own: a frame count, its slowest frame, and the
+        // stamps it asked for against the stamps laid)
+        self.stroke_frames = 0;
+        self.stroke_ms_total = 0.0;
+        self.stroke_most_ms = 0.0;
+        self.stroke_queued_at_begin = self.stamps_queued;
+        self.stroke_laid = 0;
+        self.frame_ms = 0.0;
+        self.frame_laid = 0;
         self.laid = Some(Vec::new());
         (self.laid_count, self.laid_second_count) = (0, 0);
         let within = self.lay_within;
@@ -4965,8 +5056,12 @@ impl Canvas {
         // flat block of colour while the pen is down, and the stroke itself replaces it as it lays.
         // Wet paint and the smudge keep none: their paint would not mix with what it is drawn over.)
         let Some(style) = self.active.map(|a| a.style).filter(shows_ahead_of_the_pen) else { return; };
+        // (the preview is drawn over the canvas once a frame, and a big brush's stamp covers
+        // millions of pixels: only the stamps nearest the finger are kept, as many as a frame can
+        // afford, and the tail goes on from where the ink is as the pen moves)
+        let kept = preview_tail(stamps);
         self.prediction.extend(
-            stamps.iter().filter(|s| s.center.is_finite() && s.radius.is_finite() && s.alpha.is_finite()).map(|s| {
+            kept.iter().filter(|s| s.center.is_finite() && s.radius.is_finite() && s.alpha.is_finite()).map(|s| {
                 // (drawn over the canvas a stamp at a time, by the overlay)
                 let (alpha, transfer) = capped_alpha(&style, false, s, false);
                 StampInstance {
@@ -7307,6 +7402,8 @@ impl Canvas {
         let in_place_rate = self.in_place_rate.filter(|_| target_shown && self.in_place_paced);
         let dry_rate = self.dry_rate_set.or(self.dry_rate).filter(|_| target_shown && self.dry_paced);
         let mut spent_ms = 0.0f64;
+        // the stamps this frame hands the GPU, for the readout (see `frame_stats`)
+        let mut laid_now = 0u64;
         self.catching_up = false;
         let full = self.full();
         let mut ops = ops.into_iter();
@@ -7420,6 +7517,11 @@ impl Canvas {
                 self.end_carried();
                 self.second_marks = None;
             }
+            // (what this frame lays, counted for the readout: every stamp an op hands the GPU)
+            laid_now = laid_now.saturating_add(match &op {
+                Op::Stamps { instances, .. } => u64::try_from(instances.len()).unwrap_or(u64::MAX),
+                _ => 0,
+            });
             match op {
                 Op::Stamps { instances, wet, picks, times, style, layer, clear, second: false, .. }
                     if style.in_place() =>
@@ -8532,10 +8634,41 @@ impl Canvas {
         self.renders = self.renders.wrapping_add(1);
         self.park_extra(gpu, doc);
         self.pack_history(gpu);
+        // what the frame cost and what it got through, for the readout he can open (a render made
+        // after this one, for work held back, is the same frame and is not counted again)
+        if !deferred {
+            self.frame_ms = started.elapsed().as_secs_f32() * 1000.0;
+            self.frame_laid = laid_now;
+            self.stroke_frames = self.stroke_frames.saturating_add(1);
+            self.stroke_ms_total += f64::from(self.frame_ms);
+            self.stroke_most_ms = self.stroke_most_ms.max(self.frame_ms);
+            self.stroke_laid = self.stroke_laid.saturating_add(laid_now);
+        }
         // the work held back, in a submission after this one's (a stroke being laid again goes on in
         // the next render that shows the canvas)
         if deferred && !self.relaying && !self.catching_up {
             self.render(gpu, doc, None);
+        }
+    }
+
+    /// The last stroke's frames as they were drawn, and the last frame: how long they took, the
+    /// longest of them, and the stamps it asked for against the stamps laid — what decides whether
+    /// the ink can follow the finger at the largest brush (see the readout in the app's canvas
+    /// information).
+    pub fn frame_stats(&self) -> FrameStats {
+        let average = if self.stroke_frames > 0 {
+            (self.stroke_ms_total / self.stroke_frames as f64) as f32
+        } else {
+            0.0
+        };
+        FrameStats {
+            frames: self.stroke_frames,
+            average_ms: average,
+            most_ms: self.stroke_most_ms,
+            last_ms: self.frame_ms,
+            queued: self.stamps_queued.saturating_sub(self.stroke_queued_at_begin),
+            laid: self.stroke_laid,
+            last_laid: self.frame_laid,
         }
     }
 
