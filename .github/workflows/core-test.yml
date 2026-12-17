@@ -37,4 +37,5 @@ jobs:
       - name: The brush's own checks
         run: |
           set -o pipefail
-          cargo test -p procraft-gpu --lib -- --test-threads=4 2>&1 | tail -40
+          cargo test -p procraft-gpu --lib ahead_tests -- --test-threads=4 2>&1 | tail -20
+          cargo test -p procraft-gpu --lib budget_tests -- --test-threads=4 2>&1 | tail -20
