@@ -629,7 +629,8 @@ fn projected_scale(target: Vec2, point: Vec2, anchor: Vec2) -> f32 {
 /// `v` kept to whole multiples of `step`, never below one step: a resize that goes 100% at a time
 /// can't shrink the box below its own size.
 fn stepped(v: f32, step: f32) -> f32 {
-    if !(step > 0.0) {
+    // (a step that is not a positive number — none, or not a number at all — leaves `v` as it is)
+    if step.is_nan() || step <= 0.0 {
         return v;
     }
     ((v / step).round() * step).max(step)

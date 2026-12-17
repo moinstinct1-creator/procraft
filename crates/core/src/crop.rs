@@ -538,7 +538,7 @@ impl CanvasSession {
         let Some(view) = st.view else { return };
         let fit = View::fit((st.doc.width(), st.doc.height()), st.window_size).to_screen().scale_factor();
         let now = view.to_screen().scale_factor();
-        if !(fit > 0.0) || !(now > 0.0) {
+        if fit.is_nan() || fit <= 0.0 || now.is_nan() || now <= 0.0 {
             return;
         }
         let want = (now * factor).clamp(fit * CROP_VIEW_LEAST, fit * CROP_VIEW_MOST);

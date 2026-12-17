@@ -5055,7 +5055,9 @@ impl Canvas {
         // by its second and one laid in place shows none of what it is laid on, so it reads as a
         // flat block of colour while the pen is down, and the stroke itself replaces it as it lays.
         // Wet paint and the smudge keep none: their paint would not mix with what it is drawn over.)
-        let Some(style) = self.active.map(|a| a.style).filter(shows_ahead_of_the_pen) else { return; };
+        let Some(style) = self.active.map(|a| a.style).filter(shows_ahead_of_the_pen) else {
+            return;
+        };
         // (the preview is drawn over the canvas once a frame, and a big brush's stamp covers
         // millions of pixels: only the stamps nearest the finger are kept, as many as a frame can
         // afford, and the tail goes on from where the ink is as the pen moves)
@@ -8656,11 +8658,8 @@ impl Canvas {
     /// the ink can follow the finger at the largest brush (see the readout in the app's canvas
     /// information).
     pub fn frame_stats(&self) -> FrameStats {
-        let average = if self.stroke_frames > 0 {
-            (self.stroke_ms_total / self.stroke_frames as f64) as f32
-        } else {
-            0.0
-        };
+        let average =
+            if self.stroke_frames > 0 { (self.stroke_ms_total / self.stroke_frames as f64) as f32 } else { 0.0 };
         FrameStats {
             frames: self.stroke_frames,
             average_ms: average,

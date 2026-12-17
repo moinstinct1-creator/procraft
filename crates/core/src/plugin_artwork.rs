@@ -342,7 +342,7 @@ impl CanvasSession {
     pub fn plugin_lattice(&self) -> Option<PluginLattice> {
         let mut st = self.shared.lock();
         let (_, _, module) = st.plugin_artwork.as_mut().and_then(|a| a.canvas.lattice())?;
-        if !(module > 0.0) {
+        if module.is_nan() || module <= 0.0 {
             return None;
         }
         let (width, height) = (st.doc.width() as f32, st.doc.height() as f32);

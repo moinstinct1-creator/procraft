@@ -290,9 +290,10 @@ pub fn gallery_pick(entries: Vec<GalleryEntry>, picked: Vec<String>, in_stack: b
     // what goes, and that it goes for good (there is no trash to bring it back from)
     let (delete_title, delete_message) = match stacks.as_slice() {
         [] => (crate::i18n::delete_artworks(n), crate::i18n::goes_for_good(n == 1).to_owned()),
-        [(name, count)] if n == 1 => {
-            (crate::i18n::delete_named(name), format!("{} {}", crate::i18n::its_artworks_go(*count), crate::i18n::goes_for_good(*count == 1)))
-        }
+        [(name, count)] if n == 1 => (
+            crate::i18n::delete_named(name),
+            format!("{} {}", crate::i18n::its_artworks_go(*count), crate::i18n::goes_for_good(*count == 1)),
+        ),
         _ if stacks.len() == n => (
             crate::i18n::delete_stacks(n),
             format!("{} {}", crate::i18n::their_artworks_go(artworks.len()), crate::i18n::goes_for_good(false)),
@@ -1640,10 +1641,7 @@ mod tests {
         assert_eq!(both.stacks, 2);
         assert!(both.can_stack);
         assert_eq!(both.delete_title, "Delete 3 items?");
-        assert_eq!(
-            both.delete_message,
-            "The stacks' artworks go with them, 4 artworks in all. They go for good."
-        );
+        assert_eq!(both.delete_message, "The stacks' artworks go with them, 4 artworks in all. They go for good.");
         // a stack and an artwork can be stacked; one alone can't, nor anything inside a stack
         assert!(pick(&["One", "D"], false).can_stack);
         assert!(!pick(&["One"], false).can_stack);
