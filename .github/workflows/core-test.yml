@@ -31,3 +31,10 @@ jobs:
           set -o pipefail
           cargo test -p procraft-core --lib gallery:: -- --test-threads=4 2>&1 | tail -40
           cargo test -p procraft-core --lib i18n:: -- --test-threads=4 2>&1 | tail -20
+      # The brush's own checks: the frame budgets 1.0.31 took back, and the stretch a preview shows
+      # ahead of the pen — with the classes that keep none. (The GPU tests skip themselves here: the
+      # runner has no GPU.)
+      - name: The brush's own checks
+        run: |
+          set -o pipefail
+          cargo test -p procraft-gpu --lib -- --test-threads=4 2>&1 | tail -40
