@@ -3514,6 +3514,10 @@ pub struct Canvas {
     dry_rate_set: Option<f64>,
     dry_paced: bool,
     dry_laid_most: u64,
+    /// What paint laid in place was left unlaid, laid with the frames after it as well as what a
+    /// frame lays: the ink catches up with the finger rather than falling further behind (see
+    /// [`Canvas::in_place_most`]).
+    in_place_debt: u64,
     /// The stamps the open stroke has been given (see [`Canvas::replace_stamps`]): for the
     /// measurement switch's end of a stroke.
     stroke_stamps: u32,
@@ -3977,6 +3981,7 @@ impl Canvas {
             dry_laid_most: 0,
             relay_swap: false,
             stroke_stamps: 0,
+            in_place_debt: 0,
             filter_run: None,
             composites: 0,
             active: None,
@@ -4506,6 +4511,7 @@ impl Canvas {
         // (a re-lay left by a stroke that never reached its commit: this stroke's own to lay)
         self.relay_swap = false;
         self.stroke_stamps = 0;
+        self.in_place_debt = 0;
         self.active = Some(ActiveStroke::new(layer, style, false, within));
     }
 
@@ -5330,10 +5336,13 @@ impl Canvas {
                 self.in_place_sent = Some((index, sent, work));
             }
         }
-        match self.in_place_rate {
+        let base = match self.in_place_rate {
             Some(rate) if shown && self.in_place_paced => ((rate * IN_PLACE_FRAME_MS) as u64).max(IN_PLACE_LEAST),
             _ => u64::MAX,
-        }
+        };
+        // behind the finger, a frame lays what was left unlaid as well as its own share, up to as
+        // much again: the ink catches up in a frame or two instead of never
+        base.saturating_add(self.in_place_debt.min(base))
     }
 
     /// The work the stamps in `ops` are (see [`stamp_work`]), for telling a stroke laid again whole
@@ -8511,6 +8520,13 @@ impl Canvas {
         self.renders = self.renders.wrapping_add(1);
         self.park_extra(gpu, doc);
         self.pack_history(gpu);
+        // what the frames could not lay is laid by the ones after: the debt grows while it stays
+        // behind and is let go the moment nothing is left (see `in_place_most`)
+        if self.ops.is_empty() {
+            self.in_place_debt = 0;
+        } else {
+            self.in_place_debt = self.in_place_debt.saturating_add(IN_PLACE_LEAST / 4).min(IN_PLACE_LEAST);
+        }
         // the work held back, in a submission after this one's (a stroke being laid again goes on in
         // the next render that shows the canvas)
         if deferred && !self.relaying && !self.catching_up {
