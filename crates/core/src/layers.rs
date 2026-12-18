@@ -1272,12 +1272,19 @@ impl CanvasSession {
         lapse.count() > before
     }
 
-    /// Takes a time-lapse frame asked for and not taken yet (the frames stopped before laying what
-    /// it waited for), laying that at once, and waits until every frame taken is kept (at most
-    /// [`crate::timelapse::KEEP_MOST`]): the app may make a video of them next.
+    /// Takes a time-lapse frame asked for and not taken yet: the frame being drawn takes it when
+    /// frames are drawn, and with none drawn lately it is taken here, laying at once what it waited
+    /// for, and waits until every frame taken is kept (at most [`crate::timelapse::KEEP_MOST`]).
     pub(crate) fn keep_time_lapse(&self) {
         let keeper = {
             let mut st = self.shared.lock();
+            // a frame being drawn takes the picture (see `State::take_lapse_picture`), so nothing
+            // holds the canvas for it: one is taken here, holding the canvas, only when no frame has
+            // been drawn lately (the app away, or the frames stopped)
+            if st.lapse_wanted.is_some() && st.frames_drawn() {
+                self.shared.frame(&mut st);
+                return;
+            }
             st.take_lapse_picture(true);
             st.lapse_keeper.clone()
         };

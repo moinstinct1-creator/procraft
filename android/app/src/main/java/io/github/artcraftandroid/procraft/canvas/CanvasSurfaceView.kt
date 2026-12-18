@@ -75,6 +75,8 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
     private var latencyGaps = 0.0
     private var latencyLastMs = 0L
     private var latencyArmed = false
+    private var latencyFrameMs = 0.0
+    private var latencyLifted = false
 
     private val pickSide get() = (CanvasViewModel.PICK_WINDOW_DP * vm.density).toInt() or 1
 
@@ -374,7 +376,8 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val s = session ?: return true
-        // the measurement, when it is on: the touch's own time against the time the canvas got it
+        // the measurement, when it is on: the touch's own time against the time the canvas got it,
+        // the moves it came in, and the frame that could first show it; written when it lifts
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> if (vm.touchLatencyOn()) {
                 latencyDownMs = e.eventTime
@@ -382,12 +385,18 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
                 latencyMoves = 0
                 latencyGaps = 0.0
                 latencyLastMs = 0L
+                latencyFrameMs = 0.0
+                latencyLifted = false
                 latencyArmed = true
             }
             MotionEvent.ACTION_MOVE -> if (latencyArmed) {
                 if (latencyLastMs != 0L) latencyGaps += (e.eventTime - latencyLastMs).toDouble()
                 latencyLastMs = e.eventTime
                 latencyMoves++
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (latencyArmed) {
+                latencyLifted = true
+                if (latencyFrameMs > 0.0) writeLatency()
             }
             else -> Unit
         }
@@ -466,24 +475,32 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
      * is on the glass (the canvas presents a frame behind), so that refresh is the `present` share.
      */
     private fun stampLatency() {
-        val down = latencyDownMs
-        val got = latencyGotMs
         Choreographer.getInstance().postFrameCallback { vsyncNs ->
             val nowUp = SystemClock.uptimeMillis()
             val nowNs = System.nanoTime()
             // the frame's vsync on the clock the touch's own time is kept on
-            val frameMs = nowUp + (vsyncNs - nowNs) / 1_000_000.0
-            val refresh = 1000.0 / (display?.refreshRate?.takeIf { it > 1f } ?: 60f)
-            val waitIn = (got - down).toDouble()
-            val waitFrame = frameMs - got
-            val gap = if (latencyMoves > 1) latencyGaps / (latencyMoves - 1) else 0.0
-            AppLog.i(
-                "PCTOUCH",
-                "in=%.1f frame=%.1f present=%.1f total=%.1f moves=%.1fms n=%d".format(
-                    waitIn, waitFrame, refresh, frameMs + refresh - down, gap, latencyMoves,
-                ),
-            )
+            latencyFrameMs = nowUp + (vsyncNs - nowNs) / 1_000_000.0
+            if (latencyLifted) writeLatency()
         }
+    }
+
+    /** The stroke's line, once it has lifted and its first frame is known: the wait for the touch,
+     * the wait for a frame, one refresh to the glass, and the moves it came in. */
+    private fun writeLatency() {
+        if (latencyFrameMs <= 0.0) return
+        val down = latencyDownMs
+        val refresh = 1000.0 / (display?.refreshRate?.takeIf { it > 1f } ?: 60f)
+        val gap = if (latencyMoves > 1) latencyGaps / (latencyMoves - 1) else 0.0
+        AppLog.i(
+            "PCTOUCH",
+            "in=%.1f frame=%.1f present=%.1f total=%.1f moves=%.1fms n=%d".format(
+                (latencyGotMs - down).toDouble(), latencyFrameMs - latencyGotMs, refresh,
+                latencyFrameMs + refresh - down, gap, latencyMoves,
+            ),
+        )
+        latencyArmed = false
+        latencyFrameMs = 0.0
+        latencyLifted = false
     }
 
     /** The touch went down where Continue filling takes no fill: the rest of it does nothing. */
