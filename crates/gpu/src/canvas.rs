@@ -3299,6 +3299,9 @@ pub struct Canvas {
     layers: HashMap<LayerId, LayerGpu>,
     stroke: wgpu::Texture,
     stroke_view: wgpu::TextureView,
+    /// Whether `stroke` is another canvas's, taken to draw in (see [`Canvas::for_drawn_strokes`] and
+    /// [`Canvas::draw_strokes_in`]): such a canvas never swaps it for its own.
+    stroke_shared: bool,
     /// Where the open stroke's tip is drawn (see [`Canvas::set_tip`]), and what it covered.
     tip: Option<IRect>,
     tip_backup: Option<wgpu::Texture>,
@@ -3511,6 +3514,10 @@ pub struct Canvas {
     dry_rate_set: Option<f64>,
     dry_paced: bool,
     dry_laid_most: u64,
+    /// Whether the open stroke's whole re-lay is being laid into its second texture while the screen
+    /// still shows the stroke as it was (see [`Canvas::replace_stamps`]): the one it was laid into
+    /// takes its place when it is committed, so nothing is cleared in view.
+    relay_swap: bool,
     /// How the last plugin filter's draw went, not yet asked for.
     filter_run: Option<plugin_filter::FilterRun>,
     /// How many times the composite has been redrawn.
@@ -3789,12 +3796,12 @@ impl Canvas {
             if pipelines.compute.is_some() { Canvas::smudge_room_for(device) } else { fragments::WINDOW_MOST };
         let smudge_room = if pipelines.compute.is_some() { Canvas::smudge_room_for(device) } else { u64::MAX };
         let fits = stroke.filter(|s| (s.texture.width(), s.texture.height()) == (width, height));
-        let (stroke_texture, stroke_view) = match fits {
-            Some(s) => (s.texture.clone(), s.view.clone()),
+        let (stroke_texture, stroke_view, stroke_shared) = match fits {
+            Some(s) => (s.texture.clone(), s.view.clone(), true),
             None => {
                 let t = texture(gpu, "stroke", width, height, stroke_format);
                 let v = t.create_view(&wgpu::TextureViewDescriptor::default());
-                (t, v)
+                (t, v, false)
             }
         };
         let composite = texture(gpu, "composite", width, height, LAYER_FORMAT);
@@ -3865,6 +3872,7 @@ impl Canvas {
             layers: HashMap::new(),
             stroke: stroke_texture,
             stroke_view,
+            stroke_shared,
             tip: None,
             tip_backup: None,
             rule_out: None,
@@ -3964,6 +3972,7 @@ impl Canvas {
             dry_rate_set: None,
             dry_paced: true,
             dry_laid_most: 0,
+            relay_swap: false,
             filter_run: None,
             composites: 0,
             active: None,
@@ -4365,6 +4374,7 @@ impl Canvas {
         }
         self.stroke = stroke.texture.clone();
         self.stroke_view = stroke.view.clone();
+        self.stroke_shared = true;
         self.bind_brush_images(&gpu.device);
         true
     }
@@ -4489,6 +4499,8 @@ impl Canvas {
         (self.laid_count, self.laid_second_count) = (0, 0);
         let within = self.lay_within;
         self.laid_second = None;
+        // (a re-lay left by a stroke that never reached its commit: this stroke's own to lay)
+        self.relay_swap = false;
         self.active = Some(ActiveStroke::new(layer, style, false, within));
     }
 
@@ -4675,6 +4687,13 @@ impl Canvas {
             return;
         }
         self.tip = None;
+        // laid whole again into the stroke's second, which the screen does not show, and swapped in
+        // when it is committed: cleared in the stroke itself, the stroke went out of view for as long
+        // as laying it again took. A dual brush's second and a pencil's mask are the stroke's own
+        // textures: those lay as they always have.
+        self.relay_swap = !self.stroke_shared
+            && self.pencil.is_none()
+            && self.active.as_ref().is_none_or(|a| a.second.is_none());
         self.push_stamps(stamps, true);
         if self.laid.is_some() {
             self.laid = (stamps.len() <= LAID_KEPT_MOST).then(|| stamps.to_vec());
@@ -6752,6 +6771,7 @@ impl Canvas {
         self.end_stroke();
         self.prediction.clear();
         (self.laid_count, self.laid_second_count) = (0, 0);
+        self.relay_swap = false;
         self.active = Some(ActiveStroke::new(layer, style, true, None));
     }
 
@@ -7432,6 +7452,8 @@ impl Canvas {
                     let (texture, target) = match (&self.pencil, pencil) {
                         _ if second => self.second_stroke.get(gpu),
                         (Some(mask), true) => (&mask.texture, &mask.view),
+                        // a whole re-lay, while the stroke as it was is still what shows
+                        _ if self.relay_swap => self.second_stroke.get(gpu),
                         _ => (&self.stroke, &self.stroke_view),
                     };
                     let (texture, target) = (texture.clone(), target.clone());
@@ -7579,6 +7601,9 @@ impl Canvas {
                     }
                 }
                 Op::Commit(stroke) => {
+                    // the whole re-lay is done: what it was laid into is the stroke now, and what the
+                    // screen showed until this frame is let go
+                    self.swap_relaid(gpu);
                     self.commit(gpu, &mut encoder, &mut uniforms, *stroke);
                     history_changed = true;
                 }
@@ -7586,6 +7611,7 @@ impl Canvas {
                     self.finish_smudge(gpu, &mut encoder, IRect::EMPTY, true);
                 }
                 Op::Cancel => {
+                    self.relay_swap = false;
                     drop(render_pass(
                         &mut encoder,
                         "cancel",
@@ -9240,6 +9266,19 @@ impl Canvas {
         pixels.extend(also.into_iter().map(|(id, texture)| Snapshot::on_gpu(id, rect, texture)));
         let stores = smudge.store.and_then(|s| s.made).map(|before| (smudge.layer, before)).into_iter().collect();
         self.push_step(Step { made: 0, name: None, doc: None, pixels, selection: None, flip: None, stores });
+    }
+
+    /// The stroke's whole re-lay is done (see [`Canvas::replace_stamps`]): the texture it was laid
+    /// into takes the stroke's place, its bindings are made again for it, and the one the screen
+    /// showed until now is let go. Nothing at all when no such re-lay is under way.
+    fn swap_relaid(&mut self, gpu: &Gpu) {
+        if !std::mem::take(&mut self.relay_swap) {
+            return;
+        }
+        let (texture, view) = self.second_stroke.take(gpu);
+        self.stroke = texture;
+        self.stroke_view = view;
+        self.bind_brush_images(&gpu.device);
     }
 
     fn commit(
@@ -14352,6 +14391,17 @@ impl OnDemand {
     /// The texture, if it has been made.
     fn made(&self) -> Option<&wgpu::Texture> {
         self.made.get().map(|(t, _)| t)
+    }
+
+    /// Takes the texture out, made if it was not: it is the caller's now, and this makes another
+    /// when next wanted.
+    fn take(&mut self, gpu: &Gpu) -> (wgpu::Texture, wgpu::TextureView) {
+        self.get(gpu);
+        self.made.take().unwrap_or_else(|| {
+            let t = texture(gpu, self.label, self.width, self.height, self.format);
+            let v = t.create_view(&wgpu::TextureViewDescriptor::default());
+            (t, v)
+        })
     }
 
     /// Lets the texture go, to be made again when next wanted.
