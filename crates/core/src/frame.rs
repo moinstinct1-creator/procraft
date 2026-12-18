@@ -24,6 +24,8 @@ pub struct StrokeEnd {
     /// to the frame that laid the last of them.
     pub unlaid: u32,
     pub after_lift_ms: u32,
+    /// Whether the stroke was laid again into a texture of its own and swapped in.
+    pub swap: bool,
 }
 
 #[uniffi::export]
@@ -137,9 +139,11 @@ impl State {
             if canvas.relaying() {
                 self.stroke_relay_frames = self.stroke_relay_frames.saturating_add(1);
             }
-            let ended = canvas.strokes_ended();
-            if ended != self.strokes_seen {
-                self.strokes_seen = ended;
+            // (the stroke is in its layer here, not merely queued: the commit laid, and the lift
+            // is timed to this frame, not to the one that noticed the finger had left)
+            let committed = canvas.strokes_committed();
+            if committed != self.strokes_committed_seen {
+                self.strokes_committed_seen = committed;
                 let frames = self.frames.saturating_sub(self.stroke_frames_start);
                 let after_lift = self.lift_at.map_or(0, |at| at.elapsed().as_millis());
                 self.last_stroke_end = Some(StrokeEnd {
@@ -148,6 +152,7 @@ impl State {
                     relay: u32::try_from(self.stroke_relay_frames).unwrap_or(u32::MAX),
                     unlaid: self.unlaid_at_lift,
                     after_lift_ms: u32::try_from(after_lift).unwrap_or(u32::MAX),
+                    swap: canvas.swapped(),
                 });
             }
         }

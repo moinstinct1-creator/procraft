@@ -769,6 +769,7 @@ pub(crate) struct State {
     pub(crate) stroke_relay_frames: u64,
     /// The strokes put into their layer as last seen, and how the last of them ended.
     pub(crate) strokes_seen: u64,
+    pub(crate) strokes_committed_seen: u64,
     pub(crate) last_stroke_end: Option<crate::frame::StrokeEnd>,
     /// When the finger left the screen, and the stamps still unlaid then: for the measurement
     /// switch's end of a stroke.
@@ -2323,6 +2324,7 @@ impl CanvasSession {
             stroke_frames_start: 0,
             stroke_relay_frames: 0,
             strokes_seen: 0,
+            strokes_committed_seen: 0,
             last_stroke_end: None,
             lift_at: None,
             unlaid_at_lift: 0,

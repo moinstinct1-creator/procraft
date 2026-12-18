@@ -3521,6 +3521,14 @@ pub struct Canvas {
     /// frame lays: the ink catches up with the finger rather than falling further behind (see
     /// [`Canvas::in_place_most`]).
     in_place_debt: u64,
+    /// How many strokes have been put into their layer (a commit laid, not merely queued), and
+    /// whether the last of them was laid again into its own texture and swapped in (for the
+    /// measurement switch's end of a stroke).
+    strokes_committed: u64,
+    last_swap: bool,
+    /// The stroke texture this canvas shares with others, given back after a re-lay laid in a
+    /// texture of its own (see [`Canvas::swap_relaid`]).
+    shared_stroke_taken: Option<(wgpu::Texture, wgpu::TextureView)>,
     /// The stamps the open stroke has been given (see [`Canvas::replace_stamps`]): for the
     /// measurement switch's end of a stroke.
     stroke_stamps: u32,
@@ -3985,6 +3993,9 @@ impl Canvas {
             relay_swap: false,
             stroke_stamps: 0,
             in_place_debt: 0,
+            strokes_committed: 0,
+            last_swap: false,
+            shared_stroke_taken: None,
             filter_run: None,
             composites: 0,
             active: None,
@@ -4515,6 +4526,7 @@ impl Canvas {
         self.relay_swap = false;
         self.stroke_stamps = 0;
         self.in_place_debt = 0;
+        self.last_swap = false;
         self.active = Some(ActiveStroke::new(layer, style, false, within));
     }
 
@@ -4725,9 +4737,10 @@ impl Canvas {
         // as laying it again took. A dual brush's second and a pencil's mask are the stroke's own
         // textures: those lay as they always have.
         self.stroke_stamps = self.stroke_stamps.max(u32::try_from(stamps.len()).unwrap_or(u32::MAX));
-        self.relay_swap = !self.stroke_shared
-            && self.pencil.is_none()
-            && self.active.as_ref().is_none_or(|a| a.second.is_none());
+        // a stroke drawn in a texture other canvases share is laid again in a texture of its own
+        // and swapped in all the same: the shared one keeps showing the stroke until it is
+        // committed, and is given back cleared after (see `swap_relaid`)
+        self.relay_swap = self.pencil.is_none() && self.active.as_ref().is_none_or(|a| a.second.is_none());
         self.push_stamps(stamps, true);
         if self.laid.is_some() {
             self.laid = (stamps.len() <= LAID_KEPT_MOST).then(|| stamps.to_vec());
@@ -4988,6 +5001,18 @@ impl Canvas {
     /// How many strokes have ended here: the last one's number, for [`Canvas::step_of_stroke`].
     pub fn strokes_ended(&self) -> u64 {
         self.strokes_ended
+    }
+
+    /// How many strokes have been put into their layer: a commit laid, not one queued (for the
+    /// measurement switch's end of a stroke).
+    pub fn strokes_committed(&self) -> u64 {
+        self.strokes_committed
+    }
+
+    /// Whether the last stroke laid again was laid into a texture of its own and swapped in (see
+    /// [`Canvas::swap_relaid`]).
+    pub fn swapped(&self) -> bool {
+        self.last_swap
     }
 
     /// The undo step stroke `number` (see [`Canvas::strokes_ended`]) made, once it has been put
@@ -7419,6 +7444,8 @@ impl Canvas {
             }
             if let Op::Commit(stroke) = &op {
                 committed.push(stroke.layer);
+                // (the measurement switch: the stroke is in its layer now, not merely queued)
+                self.strokes_committed = self.strokes_committed.saturating_add(1);
             }
             // the step a stroke put into its layer makes, noted for `step_of_stroke`
             let ending = match &op {
@@ -7673,6 +7700,9 @@ impl Canvas {
                     // screen showed until this frame is let go
                     self.swap_relaid(gpu);
                     self.commit(gpu, &mut encoder, &mut uniforms, *stroke);
+                    // and a texture other canvases share is given back, cleared, once the stroke is
+                    // in its layer: the frames after this one draw in it as they did before
+                    self.hand_back_shared(gpu, &mut encoder);
                     history_changed = true;
                 }
                 Op::Cancel if self.smudge.is_some() => {
@@ -9350,9 +9380,28 @@ impl Canvas {
         if !std::mem::take(&mut self.relay_swap) {
             return;
         }
+        // the texture the screen showed until now: given back once the stroke is committed
+        if self.stroke_shared {
+            self.shared_stroke_taken = Some((self.stroke.clone(), self.stroke_view.clone()));
+        }
         let (texture, view) = self.second_stroke.take(gpu);
         self.stroke = texture;
         self.stroke_view = view;
+        self.last_swap = true;
+        self.bind_brush_images(&gpu.device);
+    }
+
+    /// The stroke's texture was one other canvases share, and the re-lay was laid in one of its
+    /// own: the shared one is cleared and given back, so the next stroke (and the next canvas) find
+    /// it as they left it. Nothing at all when no such swap took place.
+    fn hand_back_shared(&mut self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder) {
+        let Some((texture, view)) = self.shared_stroke_taken.take() else {
+            return;
+        };
+        drop(render_pass(encoder, "shared stroke clear", &view, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)));
+        self.stroke = texture;
+        self.stroke_view = view;
+        self.stroke_shared = true;
         self.bind_brush_images(&gpu.device);
     }
 
