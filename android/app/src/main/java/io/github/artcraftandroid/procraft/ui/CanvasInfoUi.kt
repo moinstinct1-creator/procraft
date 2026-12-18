@@ -324,7 +324,6 @@ fun CanvasInfo(vm: CanvasViewModel) {
                         ),
                     )
                 }
-}
                 else -> {
                     val minutes = (info?.trackedMs?.toLong() ?: 0L) / 60_000L
                     Rows(
@@ -371,6 +370,7 @@ fun CanvasInfo(vm: CanvasViewModel) {
             done(asked = true)
         },
     )
+}
 
 /** One of the header capsule's words, a button. */
 @Composable
