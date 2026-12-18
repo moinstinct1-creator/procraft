@@ -27,7 +27,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,9 +65,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.artcraftandroid.procraft.i18n.Lang
 import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.procraft.canvas.CanvasViewModel
 import io.github.artcraftandroid.procraft.canvas.TimeLapse
@@ -70,6 +77,7 @@ import io.github.artcraftandroid.procraft.i18n.t
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
+import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -87,9 +95,6 @@ private val CapsuleEdge get() = if (Pc.light) Color(0xFFE0E0E0) else Color(0xFF3
 private val DoneBlue get() = Pc.tinted(Color(0xFF0190FF))
 private val CardCorner = 25.dp
 
-/** Where a wide screen's page starts and ends, beside the pages' card. */
-private val WideContentStart = 358.dp
-private val WideContentEnd = 28.dp
 private val CardEdge get() = if (Pc.light) Color(0xFFDADADA) else Color(0xFF373737)
 private val PageInk get() = if (Pc.light) Color(0xFF3E3E3E) else Color(0xFF797979)
 // "Sign here" and its clear button: the photo's glyph in dark, darker greys on light
@@ -102,7 +107,14 @@ private fun InfoPagesCard(page: Int, onPage: (Int) -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     Column(Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp).width(320.dp).fillMaxHeight().clip(shape).background(RailFill).border(1.dp, CardEdge, shape)) {
         Text(t("Canvas Info"), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 24.dp, top = 19.dp))
-        Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 17.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        // (the names scroll when the window is shorter than they are, so the last page is never cut
+        // off by the bottom of the screen)
+        Column(
+            Modifier
+                .padding(start = 8.dp, end = 8.dp, top = 17.dp, bottom = 10.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
             InfoTabs.forEachIndexed { i, tab ->
                 val chosen = i == page
                 Row(
@@ -187,43 +199,32 @@ fun CanvasInfo(vm: CanvasViewModel) {
     // on a wide screen the pages are named on a card, the page and the name to its right
     val screen = androidx.compose.ui.platform.LocalConfiguration.current
     val wide = screen.screenWidthDp > screen.screenHeightDp
-    Box(
-        contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
-        modifier = Modifier.fillMaxSize().background(ScreenFill).pointerInput(Unit) { detectTapGestures { } },
+    // The page fills the window inside the system's own edges, so nothing of it lies under a
+    // status bar, a camera cutout or the navigation bar, in either way up.
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(ScreenFill)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .pointerInput(Unit) { detectTapGestures { } },
     ) {
-        if (wide) {
-            InfoPagesCard(page) { page = it }
-        } else {
-            // the rail of pages
-            Column(Modifier.width(81.dp).fillMaxHeight().background(RailFill).padding(start = 8.dp, top = 46.dp)) {
-                InfoTabs.forEachIndexed { i, tab ->
-                    val chosen = i == page
-                    Box(
-                        Modifier.size(65.dp, 53.dp).clip(CircleShape).background(if (chosen) Pc.Accent else Color.Transparent).clickable { page = i },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(tab.icon, contentDescription = tab.label, tint = if (chosen) Color.White else RailIdle, modifier = Modifier.requiredSize(tab.size))
-                    }
-                    Spacer(Modifier.height(3.dp))
-                }
-            }
-        }
-        // the name (centred over the page when wide), Cancel and Done
-        BasicTextField(
-            name,
-            { name = it.take(256) },
-            singleLine = true,
-            textStyle = TextStyle(color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = if (wide) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start),
-            cursorBrush = SolidColor(Color.White),
-            modifier = if (wide) {
-                Modifier.padding(start = WideContentStart, end = WideContentEnd).offset(y = 30.dp).fillMaxWidth()
-            } else {
-                Modifier.absoluteOffset(x = 101.dp, y = 30.dp).width(400.dp)
-            },
-        )
-        Row(Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            // Cancel, with Import before it on the colour profile page
+        // The header is one row that flows with the window's width: the artwork's name takes what
+        // room is left, and Cancel and Done keep their places at its end. No place on the screen is
+        // written down, so a status bar or a short landscape window cannot push it off the top.
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicTextField(
+                name,
+                { name = it.take(256) },
+                singleLine = true,
+                textStyle = TextStyle(color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = if (wide) TextAlign.Center else TextAlign.Start),
+                cursorBrush = SolidColor(Color.White),
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+            )
             Row(Modifier.height(43.dp).clip(CircleShape).background(CapsuleFill).border(1.dp, CapsuleEdge, CircleShape), verticalAlignment = Alignment.CenterVertically) {
+                // Import goes before Cancel on the colour profile page
                 if (page == 3) CapsuleText(t("Import")) { importer.launch(arrayOf("*/*")) }
                 CapsuleText(t("Cancel")) { close() }
             }
@@ -232,7 +233,40 @@ fun CanvasInfo(vm: CanvasViewModel) {
                 Icon(PcIcons.DoneTick, contentDescription = t("Done"), tint = Color.White, modifier = Modifier.requiredSize(40.dp))
             }
         }
-        Column(Modifier.padding(start = if (wide) WideContentStart else 105.dp, end = if (wide) WideContentEnd else 24.dp, top = 100.dp).verticalScroll(rememberScrollState())) {
+        // The pages' names beside the page itself: a card on a wide window, a rail on a narrow one.
+        // Both scroll when the window is shorter than the names, so the last of them is never cut
+        // off by the bottom of the screen.
+        Row(Modifier.fillMaxWidth().weight(1f)) {
+            if (wide) {
+                InfoPagesCard(page) { page = it }
+            } else {
+                Column(
+                    Modifier
+                        .width(81.dp)
+                        .fillMaxHeight()
+                        .background(RailFill)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 8.dp, top = 6.dp, bottom = 12.dp),
+                ) {
+                    InfoTabs.forEachIndexed { i, tab ->
+                        val chosen = i == page
+                        Box(
+                            Modifier.size(65.dp, 53.dp).clip(CircleShape).background(if (chosen) Pc.Accent else Color.Transparent).clickable { page = i },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(tab.icon, contentDescription = tab.label, tint = if (chosen) Color.White else RailIdle, modifier = Modifier.requiredSize(tab.size))
+                        }
+                        Spacer(Modifier.height(3.dp))
+                    }
+                }
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = if (wide) 24.dp else 14.dp, end = 20.dp, top = 6.dp, bottom = 24.dp),
+            ) {
             when (page) {
                 0 -> {
                     AboutCard(photo, author, { author = it.take(256) }, { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, signature)
@@ -290,6 +324,7 @@ fun CanvasInfo(vm: CanvasViewModel) {
                         ),
                     )
                 }
+}
                 else -> {
                     val minutes = (info?.trackedMs?.toLong() ?: 0L) / 60_000L
                     Rows(
@@ -314,27 +349,28 @@ fun CanvasInfo(vm: CanvasViewModel) {
                     )
                 }
             }
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(24.dp))
+            }
         }
-        Alert(
-            if (askProfile) Unit else null,
-            title = { t("Change color profile?") },
-            message = { t("Its colours keep their values and look as the new profile shows them, in the time-lapse recording too.") },
-            action = t("Change"),
-            destructive = false,
-            cancel = t("Don't change"),
-            onCancel = {
-                askProfile = false
-                profile = session.profile()
-                done(asked = true)
-            },
-            onAction = {
-                askProfile = false
-                done(asked = true)
-            },
-        )
     }
-}
+
+    Alert(
+        if (askProfile) Unit else null,
+        title = { t("Change color profile?") },
+        message = { t("Its colours keep their values and look as the new profile shows them, in the time-lapse recording too.") },
+        action = t("Change"),
+        destructive = false,
+        cancel = t("Don't change"),
+        onCancel = {
+            askProfile = false
+            profile = session.profile()
+            done(asked = true)
+        },
+        onAction = {
+            askProfile = false
+            done(asked = true)
+        },
+    )
 
 /** One of the header capsule's words, a button. */
 @Composable
@@ -387,22 +423,34 @@ private fun AboutCard(photo: ImageBitmap?, author: String, onAuthor: (String) ->
             if (photo != null) Image(photo, contentDescription = t("Author photo"), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             else Icon(PcIcons.Person, contentDescription = t("Add a photo"), tint = PhotoGlyph, modifier = Modifier.size(48.dp))
         }
-        Row(Modifier.align(Alignment.TopCenter).padding(top = 146.dp), verticalAlignment = Alignment.Bottom) {
-            Text(t("Made by") + " ", color = Ink, fontSize = 21.sp)
-            Box {
-                if (author.isEmpty()) Text(t("Name"), color = Placeholder, fontSize = 21.sp)
-                BasicTextField(
-                    author,
-                    onAuthor,
-                    singleLine = true,
-                    textStyle = TextStyle(color = Ink, fontSize = 21.sp),
-                    cursorBrush = SolidColor(Color.White),
-                    modifier = Modifier.width(if (author.isEmpty()) 60.dp else (author.length * 12 + 16).coerceAtMost(260).dp),
-                )
-            }
+        // «صنعه» and the name are one row that flows: the label keeps its width and the field takes
+        // what is left, its own placeholder drawn inside it — so the two can never be written over
+        // one another, whatever the language or the width of the window
+        Row(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 24.dp).padding(top = 146.dp),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Text(t("Made by") + " ", color = Ink, fontSize = 21.sp, maxLines = 1)
+            BasicTextField(
+                author,
+                onAuthor,
+                singleLine = true,
+                textStyle = TextStyle(color = Ink, fontSize = 21.sp),
+                cursorBrush = SolidColor(Color.White),
+                modifier = Modifier.weight(1f, fill = false).widthIn(min = 90.dp, max = 260.dp),
+                decorationBox = { field ->
+                    Box {
+                        if (author.isEmpty()) Text(t("Name"), color = Placeholder, fontSize = 21.sp, maxLines = 1)
+                        field()
+                    }
+                },
+            )
         }
-        // the signature: drawn with a finger or pen over the dashed line
-        Box(Modifier.align(Alignment.TopCenter).padding(top = 180.dp).size(401.dp, 121.dp)) {
+        // the signature: drawn with a finger or pen over the dashed line. The line spans the card
+        // (less a margin), and the clear button and the word are placed from it — at its end and
+        // under its start — so nothing stands at a place written down for one width of window.
+        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 24.dp).padding(top = 180.dp).height(121.dp)) {
             Canvas(
                 Modifier.fillMaxSize().pointerInput(Unit) {
                     awaitEachGesture {
@@ -421,25 +469,33 @@ private fun AboutCard(photo: ImageBitmap?, author: String, onAuthor: (String) ->
                 },
             ) {
                 val lineY = 82.dp.toPx()
-                val from = (size.width - 305.dp.toPx()) / 2f
-                drawLine(SignLine, Offset(from, lineY), Offset(from + 305.dp.toPx(), lineY), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx())))
+                drawLine(SignLine, Offset(0f, lineY), Offset(size.width, lineY), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx())))
                 for (stroke in signature) {
                     val path = Path()
                     stroke.forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x * size.width, p.y * size.height) else path.lineTo(p.x * size.width, p.y * size.height) }
                     drawPath(path, Ink, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
             }
-            Text(t("Sign here"), color = SignInk, fontSize = 11.sp, modifier = Modifier.offset(x = 50.dp, y = 90.dp))
+            Text(t("Sign here"), color = SignInk, fontSize = 11.sp, maxLines = 1, modifier = Modifier.align(Alignment.TopStart).offset(y = 90.dp))
             // always there, at the line's end
-            Box(Modifier.offset(x = 330.dp, y = 58.dp).size(22.dp).clip(CircleShape).background(SignClear).clickable { signature.clear() }, contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.align(Alignment.TopEnd).offset(y = 58.dp).size(22.dp).clip(CircleShape).background(SignClear).clickable { signature.clear() },
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(PcIcons.Cross, contentDescription = t("Clear the signature"), tint = CardFill, modifier = Modifier.size(14.dp))
             }
         }
     }
 }
 
-private fun dateText(ms: Long): String =
-    DateFormat.getDateInstance(DateFormat.LONG).format(Date(ms)) + " at " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(ms))
+private fun dateText(ms: Long): String {
+    // (the interface's own language, and its own digits: an Arabic page reads «١٢ ديسمبر ٢٠٢٦
+    // الساعة ٩:٤١ ص», never an English "at" with Latin figures in the middle of it)
+    val locale = if (Lang.arabic) Locale("ar", "EG") else Locale.getDefault()
+    val date = DateFormat.getDateInstance(DateFormat.LONG, locale).format(Date(ms))
+    val time = DateFormat.getTimeInstance(DateFormat.SHORT, locale).format(Date(ms))
+    return if (Lang.arabic) "$date الساعة $time" else "$date at $time"
+}
 
 private fun megabytes(bytes: Long) = "%.2f MB".format(bytes / 1_000_000.0)
 

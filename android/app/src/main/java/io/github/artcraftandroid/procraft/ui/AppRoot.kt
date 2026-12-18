@@ -170,7 +170,7 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
             val slidersShown = androidx.compose.animation.core.animateFloatAsState(if (vm.brushSlidersShown) 1f else 0f, Motion.bars(), label = "sliders").value
             val sideShown = barsShown * slidersShown
             // with the interface hidden, a button in the top left brings it back
-            if (barsShown < 1f) {
+            if (barsShown < 1f && !vm.canvasInfoOpen && !vm.gestureControlsOpen) {
                 Box(
                     Modifier.offset(x = 20.dp).size(44.dp).graphicsLayer { alpha = 1f - barsShown }
                         .pointerInput(Unit) { detectTapGestures { if (vm.barsHidden) vm.toggleBars() } },
@@ -186,7 +186,9 @@ private fun ScreensShown(vm: CanvasViewModel, keptClear: Clearance) {
                     )
                 }
             }
-            if (barsShown > 0f) {
+            // (a full-screen page over the canvas has the window to itself: the bars are not drawn
+            // over it, and the side bar's handle cannot float on top of its panel)
+            if (barsShown > 0f && !vm.canvasInfoOpen && !vm.gestureControlsOpen) {
                 // the top bar slides up off the screen and the side bar out to its side as they fade
                 val fade = Modifier.graphicsLayer { alpha = barsShown }
                 val up = Modifier.graphicsLayer { translationY = -size.height * (1f - barsShown) }
