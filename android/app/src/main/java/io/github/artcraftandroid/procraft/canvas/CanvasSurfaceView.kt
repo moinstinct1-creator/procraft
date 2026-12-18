@@ -74,7 +74,8 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
     private var latencyMoves = 0
     private var latencyGaps = 0.0
     private var latencyLastMs = 0L
-    private var latencyArmed = false
+    private var latencyOn = false
+    private var latencyWritten = false
     private var latencyFrameMs = 0.0
     private var latencyLifted = false
 
@@ -377,24 +378,29 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val s = session ?: return true
         // the measurement, when it is on: the touch's own time against the time the canvas got it,
-        // the moves it came in, and the frame that could first show it; written when it lifts
+        // the moves it came in, and the frame that could first show it; one line for every stroke
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> if (vm.touchLatencyOn()) {
-                latencyDownMs = e.eventTime
-                latencyGotMs = SystemClock.uptimeMillis()
-                latencyMoves = 0
-                latencyGaps = 0.0
-                latencyLastMs = 0L
-                latencyFrameMs = 0.0
-                latencyLifted = false
-                latencyArmed = true
+            MotionEvent.ACTION_DOWN -> {
+                // a stroke whose lift never came still says its line, before this one starts
+                writeLatency()
+                latencyOn = vm.touchLatencyOn()
+                if (latencyOn) {
+                    latencyDownMs = e.eventTime
+                    latencyGotMs = SystemClock.uptimeMillis()
+                    latencyMoves = 0
+                    latencyGaps = 0.0
+                    latencyLastMs = 0L
+                    latencyFrameMs = 0.0
+                    latencyLifted = false
+                    latencyWritten = false
+                }
             }
-            MotionEvent.ACTION_MOVE -> if (latencyArmed) {
+            MotionEvent.ACTION_MOVE -> if (latencyOn && !latencyWritten) {
                 if (latencyLastMs != 0L) latencyGaps += (e.eventTime - latencyLastMs).toDouble()
                 latencyLastMs = e.eventTime
                 latencyMoves++
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (latencyArmed) {
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (latencyOn) {
                 latencyLifted = true
                 if (latencyFrameMs > 0.0) writeLatency()
             }
@@ -459,10 +465,7 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
             io.github.artcraftandroid.procraft.AppLog.e("touch", "a touch failed in the core; its touches let go", fault)
             runCatching { s.touchCancel() }
         }
-        if (latencyArmed && e.actionMasked == MotionEvent.ACTION_DOWN) {
-            latencyArmed = false
-            stampLatency()
-        }
+        if (latencyOn && e.actionMasked == MotionEvent.ACTION_DOWN) stampLatency()
         // Layer opacity: the shared touches drag it; the band shows it as they go
         if (vm.opacityLayer != null) vm.layerOpacityTouched(e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL)
         return true
@@ -476,31 +479,36 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
      */
     private fun stampLatency() {
         Choreographer.getInstance().postFrameCallback { vsyncNs ->
+            if (!latencyOn || latencyWritten) return@postFrameCallback
             val nowUp = SystemClock.uptimeMillis()
             val nowNs = System.nanoTime()
             // the frame's vsync on the clock the touch's own time is kept on
             latencyFrameMs = nowUp + (vsyncNs - nowNs) / 1_000_000.0
+            // the stroke lifted before its first frame came: its line waits for this frame
             if (latencyLifted) writeLatency()
         }
     }
 
-    /** The stroke's line, once it has lifted and its first frame is known: the wait for the touch,
-     * the wait for a frame, one refresh to the glass, and the moves it came in. */
+    /**
+     * The stroke's line, once and once only: the wait for the touch, the wait for a frame, one
+     * refresh to the glass, and the moves it came in. Written at lift, or at the frame after it, or
+     * when the next stroke begins if neither came; a stroke is never left unmeasured and never
+     * measured twice. Where no frame came, `frame` and `total` are -1.
+     */
     private fun writeLatency() {
-        if (latencyFrameMs <= 0.0) return
+        if (!latencyOn || latencyWritten) return
+        latencyWritten = true
         val down = latencyDownMs
         val refresh = 1000.0 / (display?.refreshRate?.takeIf { it > 1f } ?: 60f)
         val gap = if (latencyMoves > 1) latencyGaps / (latencyMoves - 1) else 0.0
+        val frame = if (latencyFrameMs > 0.0) latencyFrameMs - latencyGotMs else -1.0
+        val total = if (latencyFrameMs > 0.0) latencyFrameMs + refresh - down else -1.0
         AppLog.i(
             "PCTOUCH",
             "in=%.1f frame=%.1f present=%.1f total=%.1f moves=%.1fms n=%d".format(
-                (latencyGotMs - down).toDouble(), latencyFrameMs - latencyGotMs, refresh,
-                latencyFrameMs + refresh - down, gap, latencyMoves,
+                (latencyGotMs - down).toDouble(), frame, refresh, total, gap, latencyMoves,
             ),
         )
-        latencyArmed = false
-        latencyFrameMs = 0.0
-        latencyLifted = false
     }
 
     /** The touch went down where Continue filling takes no fill: the rest of it does nothing. */
