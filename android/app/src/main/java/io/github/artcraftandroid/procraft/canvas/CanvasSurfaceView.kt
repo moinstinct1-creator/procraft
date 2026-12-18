@@ -468,11 +468,11 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
     private fun stampLatency() {
         val down = latencyDownMs
         val got = latencyGotMs
-        Choreographer.getInstance().postFrameCallback { frame ->
+        Choreographer.getInstance().postFrameCallback { vsyncNs ->
             val nowUp = SystemClock.uptimeMillis()
             val nowNs = System.nanoTime()
             // the frame's vsync on the clock the touch's own time is kept on
-            val frameMs = nowUp + (frame.frameTimeNanos - nowNs) / 1_000_000.0
+            val frameMs = nowUp + (vsyncNs - nowNs) / 1_000_000.0
             val refresh = 1000.0 / (display?.refreshRate?.takeIf { it > 1f } ?: 60f)
             val waitIn = (got - down).toDouble()
             val waitFrame = frameMs - got
