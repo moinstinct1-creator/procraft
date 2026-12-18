@@ -840,7 +840,7 @@ impl CanvasSession {
                     (canvas, doc)
                 }
             };
-            let rgba = self.draw_preview(&brush, hooks.as_ref(), &gpu, &mut canvas, &mut doc);
+            let rgba = self.draw_preview(&brush, hooks.as_ref(), &gpu, &mut canvas, &mut doc, at);
             let whole = !canvas.take_work_left_out();
             let stamps = canvas.stroke_stamps();
             Some((rgba, whole, canvas, doc, stamps))
@@ -909,6 +909,7 @@ impl CanvasSession {
         gpu: &procraft_gpu::Gpu,
         canvas: &mut Canvas,
         doc: &mut Document,
+        at: Option<(u32, u32)>,
     ) -> Option<Vec<u8>> {
         let (cw, ch) = (preview::CANVAS.0 as u32, preview::CANVAS.1 as u32);
         let layer = doc.current();
@@ -984,9 +985,27 @@ impl CanvasSession {
             canvas.replace_stamps(&stroke.finish());
         }
         canvas.end_stroke();
-        canvas.render(gpu, doc, None);
+        // every piece laid before it is read: a render that shows nothing lays a share of its work
+        // and leaves the rest (see `QUIET_SHARE`), so a stroke of thousands of stamps read after one
+        // render came back empty, and the library showed a blank row for a brush that drew fine
+        canvas.render_finished(gpu, doc);
         canvas.forget_history();
-        canvas.read_composite(gpu).ok()
+        let pixels = canvas.read_composite(gpu).ok();
+        if let Some(rgba) = pixels.as_deref() {
+            let (px, _) = rgba.as_chunks::<4>();
+            let lit = px.iter().filter(|p| p[3] > 8).count();
+            if lit == 0 {
+                let (set, index) = at.map_or((-1, -1), |(s, i)| (s as i64, i as i64));
+                log::warn!(
+                    "brush preview read back empty: set {set} index {index} \"{}\": {} x {}, {} pixels, none lit",
+                    brush.name,
+                    cw,
+                    ch,
+                    px.len(),
+                );
+            }
+        }
+        pixels
     }
 
     /// `brush`'s sample stroke drawn by the brush engine that made it, white, at its preview size,

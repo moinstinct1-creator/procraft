@@ -7234,8 +7234,10 @@ impl Canvas {
         let relay_whole = relays && self.work_in(&ops) <= dry_most;
         let most = self.work_at_once.min(relay_most);
         let ops = in_pieces(ops, self.full(), (self.work_at_once, most, most.min(dry_most)), most_stamps);
-        if self.relay_swap {
-            self.relay_pieces = u32::try_from(ops.len()).unwrap_or(u32::MAX);
+        // (the pieces the stroke is laid in, a re-lay's or a live stroke's cut across frames: the
+        // measurement switch's, so a stroke that bands names where it was cut)
+        if self.active.is_some() || self.relay_swap {
+            self.relay_pieces = self.relay_pieces.saturating_add(u32::try_from(ops.len()).unwrap_or(u32::MAX));
         }
         let (ops, held_back) = {
             let (mut taken, mut count) = (Vec::with_capacity(ops.len()), 0u64);
