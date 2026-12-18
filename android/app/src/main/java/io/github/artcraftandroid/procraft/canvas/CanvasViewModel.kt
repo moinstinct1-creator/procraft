@@ -2638,6 +2638,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     var tapAssistance = interfacePrefs.getBoolean(TAP_ASSISTANCE, false)
         private set
 
+    /** Whether the touch latency measurement is on (Settings: «قياس زمن اللمس»). */
+    fun touchLatencyOn(): Boolean = interfacePrefs.getBoolean(TOUCH_LATENCY, false)
+
     /** The companion's one-finger mode: a finger dragged on the canvas zooms it, or moves it. */
     enum class CompanionMode { NONE, ZOOM, MOVE }
 
@@ -10773,6 +10776,9 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
         const val FEEDBACK_SOUNDS = "feedback_sounds"
         const val SINGLE_TOUCH_COMPANION = "single_touch_companion"
         const val TAP_ASSISTANCE = "tap_assistance"
+
+    /** Touch latency measurement (Settings): one line in the log per stroke, nothing while off. */
+    const val TOUCH_LATENCY = "touch_latency"
 
         /** Wide Color: Display P3 canvases show in wide colour where the screen takes it (see [wideColorByDefault]). */
         const val WIDE_COLOR = "wide_color"

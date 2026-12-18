@@ -2,6 +2,8 @@ package io.github.artcraftandroid.procraft.canvas
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.SystemClock
+import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.Surface
 import android.view.SurfaceHolder
@@ -63,6 +65,16 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
 
     /** Whether the pointer drawing now is a finger (its brush cursor shows as a pen's does). */
     private var fingerPainting = false
+
+    // The touch latency measurement (Settings: «قياس زمن اللمس»): the touch's own time, when the
+    // canvas got it, and the first frame it could be shown in; one line a stroke, and nothing at all
+    // while it is off. No counter goes near the drawing itself.
+    private var latencyDownMs = 0L
+    private var latencyGotMs = 0L
+    private var latencyMoves = 0
+    private var latencyGaps = 0.0
+    private var latencyLastMs = 0L
+    private var latencyArmed = false
 
     private val pickSide get() = (CanvasViewModel.PICK_WINDOW_DP * vm.density).toInt() or 1
 
@@ -362,6 +374,23 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val s = session ?: return true
+        // the measurement, when it is on: the touch's own time against the time the canvas got it
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> if (vm.touchLatencyOn()) {
+                latencyDownMs = e.eventTime
+                latencyGotMs = SystemClock.uptimeMillis()
+                latencyMoves = 0
+                latencyGaps = 0.0
+                latencyLastMs = 0L
+                latencyArmed = true
+            }
+            MotionEvent.ACTION_MOVE -> if (latencyArmed) {
+                if (latencyLastMs != 0L) latencyGaps += (e.eventTime - latencyLastMs).toDouble()
+                latencyLastMs = e.eventTime
+                latencyMoves++
+            }
+            else -> Unit
+        }
         // Edit Layout moves the bars: the canvas takes no touch (no colour picked, nothing painted)
         if (vm.editingLayout) return true
         if (penButton(e)) return true
@@ -421,9 +450,40 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
             io.github.artcraftandroid.procraft.AppLog.e("touch", "a touch failed in the core; its touches let go", fault)
             runCatching { s.touchCancel() }
         }
+        if (latencyArmed && e.actionMasked == MotionEvent.ACTION_DOWN) {
+            latencyArmed = false
+            stampLatency()
+        }
         // Layer opacity: the shared touches drag it; the band shows it as they go
         if (vm.opacityLayer != null) vm.layerOpacityTouched(e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL)
         return true
+    }
+
+    /**
+     * The first frame this touch can be shown in, as one line in the log: the wait for the touch
+     * (the input queue), the wait for a frame (this app), and the total to the frame on the screen.
+     * The frame's own time is the next display vsync, and one refresh of it passes before the frame
+     * is on the glass (the canvas presents a frame behind), so that refresh is the `present` share.
+     */
+    private fun stampLatency() {
+        val down = latencyDownMs
+        val got = latencyGotMs
+        Choreographer.getInstance().postFrameCallback { frame ->
+            val nowUp = SystemClock.uptimeMillis()
+            val nowNs = System.nanoTime()
+            // the frame's vsync on the clock the touch's own time is kept on
+            val frameMs = nowUp + (frame.frameTimeNanos - nowNs) / 1_000_000.0
+            val refresh = 1000.0 / (display?.refreshRate?.takeIf { it > 1f } ?: 60f)
+            val waitIn = (got - down).toDouble()
+            val waitFrame = frameMs - got
+            val gap = if (latencyMoves > 1) latencyGaps / (latencyMoves - 1) else 0.0
+            AppLog.i(
+                "PCTOUCH",
+                "in=%.1f frame=%.1f present=%.1f total=%.1f moves=%.1fms n=%d".format(
+                    waitIn, waitFrame, refresh, frameMs + refresh - down, gap, latencyMoves,
+                ),
+            )
+        }
     }
 
     /** The touch went down where Continue filling takes no fill: the rest of it does nothing. */

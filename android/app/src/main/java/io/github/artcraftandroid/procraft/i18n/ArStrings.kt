@@ -733,6 +733,8 @@ internal object ArStrings {
         into["Metallic Editor"] = "محرر المعدن"
         into["Metallic Source"] = "مصدر معدني"
         into["Midtones"] = "الدرجات المتوسطة"
+        into["Measure Touch Latency"] = "قياس زمن اللمس"
+        into["Writes one line to the log for each stroke: the wait for the touch, the wait for a frame, and the total, in milliseconds. Nothing is measured while it is off."] = "بيكتب سطر واحد في السجل لكل شطبة: وقت انتظار اللمسة، ووقت انتظار الإطار، والإجمالي، بالمللي ثانية. ولما تكون مقفولة مفيش أي قياس."
         into["Millimeters"] = "ملليمترات"
         into["Min"] = "الأدنى"
         into["Minimum opacity"] = "أدنى عتامة"

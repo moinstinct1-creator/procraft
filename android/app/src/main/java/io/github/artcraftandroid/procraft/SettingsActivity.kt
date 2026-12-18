@@ -118,6 +118,11 @@ private val Groups: List<Pair<String, List<Setting>>> get() = listOf(
     t("Accessibility") to listOf(
         Toggle(CanvasViewModel.SINGLE_TOUCH_COMPANION, t("Single Touch Gestures Companion"), t("A floating bar of undo, redo, zoom, move and fit for one finger."), false),
         Toggle(CanvasViewModel.COLOR_NAMES, t("Color Description Notifications"), t("A message names the colour once it stops changing."), false),
+        Toggle(
+            CanvasViewModel.TOUCH_LATENCY, t("Measure Touch Latency"),
+            t("Writes one line to the log for each stroke: the wait for the touch, the wait for a frame, and the total, in milliseconds. Nothing is measured while it is off."),
+            false,
+        ),
         Toggle(CanvasViewModel.FEEDBACK_SOUNDS, t("Feedback Sounds"), t("Undo, redo, tools and panels click as they are used."), false),
         Toggle(
             CanvasViewModel.TAP_ASSISTANCE, t("Tap Assistance - Initial Touch Location Support"),
