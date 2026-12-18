@@ -9,8 +9,27 @@ use procraft_gpu::{Backdrop, Gpu, SelectionLook, Stripes, Target, wgpu};
 
 use crate::selection::SelectionDisplay;
 use crate::{
-    BACKDROP_SIGMA_PT, SELECTION_FILL, SELECTION_TINT, STRIPE_COVERAGE, STRIPE_PERIOD_PT, STRIPE_SPEED_PT, State,
+    BACKDROP_SIGMA_PT, CanvasSession, SELECTION_FILL, SELECTION_TINT, STRIPE_COVERAGE, STRIPE_PERIOD_PT, STRIPE_SPEED_PT, State,
 };
+
+/// How the last stroke ended: its stamps, the frames it took from its first to its commit, and how
+/// many of those laid it again (see the measurement switch, `CanvasSession::set_frame_timing`'s
+/// sibling in the app). Read after a stroke; none before any.
+#[derive(uniffi::Record, Clone, Copy)]
+pub struct StrokeEnd {
+    pub stamps: u32,
+    pub frames: u32,
+    pub relay: u32,
+}
+
+#[uniffi::export]
+impl CanvasSession {
+    /// How the last stroke ended, once it is in its layer: its stamps, the frames it took, and the
+    /// frames that laid it again.
+    pub fn stroke_end_stats(&self) -> Option<StrokeEnd> {
+        self.shared.lock().last_stroke_end
+    }
+}
 
 impl State {
     /// Where the canvas stops smoothing between its pixels: from this zoom on (window pixels to a
@@ -109,6 +128,22 @@ impl State {
         started: Instant,
     ) {
         self.lay_frame(view, format, size, screen, started);
+        // how the stroke that ended went: the frames it took and those that laid it again
+        if let Some(canvas) = self.canvas.as_mut() {
+            if canvas.relaying() {
+                self.stroke_relay_frames = self.stroke_relay_frames.saturating_add(1);
+            }
+            let ended = canvas.strokes_ended();
+            if ended != self.strokes_seen {
+                self.strokes_seen = ended;
+                let frames = self.frames.saturating_sub(self.stroke_frames_start);
+                self.last_stroke_end = Some(StrokeEnd {
+                    stamps: canvas.stroke_stamps(),
+                    frames: u32::try_from(frames).unwrap_or(u32::MAX),
+                    relay: u32::try_from(self.stroke_relay_frames).unwrap_or(u32::MAX),
+                });
+            }
+        }
         // and when it ends: a frame that took long (a weak GPU's, a third of a second) still counts
         // as one being drawn, so a read beside the frames keeps leaving them what they lay
         self.frame_drawn_at = Some(Instant::now());

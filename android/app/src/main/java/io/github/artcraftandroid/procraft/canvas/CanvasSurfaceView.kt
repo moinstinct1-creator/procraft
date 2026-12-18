@@ -78,8 +78,15 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
     private var latencyWritten = false
     private var latencyFrameMs = 0.0
     private var latencyLifted = false
+    private var latencyEndStamps = -1
+    private var latencyEndFrames = -1
+    private var latencyEndRelay = -1
+    private var latencyEndWaits = 0
 
     private val pickSide get() = (CanvasViewModel.PICK_WINDOW_DP * vm.density).toInt() or 1
+
+    /** How many frames a stroke's line waits for the canvas to say how it ended. */
+    private val END_WAITS_MOST = 120
 
     init {
         holder.addCallback(this)
@@ -393,6 +400,11 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
                     latencyFrameMs = 0.0
                     latencyLifted = false
                     latencyWritten = false
+                    latencyEndWaits = 0
+                    val ended = s.strokeEndStats()
+                    latencyEndStamps = ended?.stamps?.toInt() ?: -1
+                    latencyEndFrames = ended?.frames?.toInt() ?: -1
+                    latencyEndRelay = ended?.relay?.toInt() ?: -1
                 }
             }
             MotionEvent.ACTION_MOVE -> if (latencyOn && !latencyWritten) {
@@ -402,7 +414,7 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (latencyOn) {
                 latencyLifted = true
-                if (latencyFrameMs > 0.0) writeLatency()
+                awaitEnd()
             }
             else -> Unit
         }
@@ -484,8 +496,34 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
             val nowNs = System.nanoTime()
             // the frame's vsync on the clock the touch's own time is kept on
             latencyFrameMs = nowUp + (vsyncNs - nowNs) / 1_000_000.0
-            // the stroke lifted before its first frame came: its line waits for this frame
-            if (latencyLifted) writeLatency()
+        }
+    }
+
+    /**
+     * The stroke's line waits for the canvas to say how the stroke ended: its stamps, the frames it
+     * took from the first to the commit, and the frames that laid it again. A frame at a time, and a
+     * bound so a stroke that never commits still says its line.
+     */
+    private fun awaitEnd() {
+        if (latencyWritten) return
+        if (latencyEndWaits >= END_WAITS_MOST) {
+            writeLatency()
+            return
+        }
+        latencyEndWaits++
+        Choreographer.getInstance().postFrameCallback {
+            if (!latencyOn || latencyWritten) return@postFrameCallback
+            val ended = session?.strokeEndStats()
+            val fresh = ended != null &&
+                (ended.frames.toInt() != latencyEndFrames || ended.stamps.toInt() != latencyEndStamps)
+            if (fresh) {
+                latencyEndStamps = ended.stamps.toInt()
+                latencyEndFrames = ended.frames.toInt()
+                latencyEndRelay = ended.relay.toInt()
+                writeLatency()
+            } else {
+                awaitEnd()
+            }
         }
     }
 
@@ -505,8 +543,9 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
         val total = if (latencyFrameMs > 0.0) latencyFrameMs + refresh - down else -1.0
         AppLog.i(
             "PCTOUCH",
-            "in=%.1f frame=%.1f present=%.1f total=%.1f moves=%.1fms n=%d".format(
+            "in=%.1f frame=%.1f present=%.1f total=%.1f moves=%.1fms n=%d stamps=%d relay=%d frames=%d".format(
                 (latencyGotMs - down).toDouble(), frame, refresh, total, gap, latencyMoves,
+                latencyEndStamps, latencyEndRelay, latencyEndFrames,
             ),
         )
     }

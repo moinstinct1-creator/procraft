@@ -763,6 +763,13 @@ pub(crate) struct State {
     /// When a frame was last drawn: a read beside the frames waits for them to lay what they lay a
     /// share at a time only while they are being drawn (see [`Shared::await_frames_laid`]).
     pub(crate) frame_drawn_at: Option<std::time::Instant>,
+    /// The frames drawn when the open stroke began, and the frames that laid it again since: for the
+    /// measurement switch's end of a stroke (see [`crate::frame::StrokeEnd`]).
+    pub(crate) stroke_frames_start: u64,
+    pub(crate) stroke_relay_frames: u64,
+    /// The strokes put into their layer as last seen, and how the last of them ended.
+    pub(crate) strokes_seen: u64,
+    pub(crate) last_stroke_end: Option<crate::frame::StrokeEnd>,
     /// A time-lapse frame asked for while frames are drawn, for this time-lapse: the frame that
     /// has laid what the frames lay a share at a time takes its picture (see
     /// [`State::take_lapse_picture`]).
@@ -2309,6 +2316,10 @@ impl CanvasSession {
             projection_stop: false,
             frames: 0,
             frame_drawn_at: None,
+            stroke_frames_start: 0,
+            stroke_relay_frames: 0,
+            strokes_seen: 0,
+            last_stroke_end: None,
             lapse_wanted: None,
             lapse_keeper: crate::timelapse::FrameKeeper::default(),
             pad_strokes: None,
@@ -2536,6 +2547,9 @@ impl CanvasSession {
         let mut guard = self.shared.lock();
         let st = &mut *guard;
         self.shared.forget_painted_turn();
+        // the measurement switch's end of a stroke starts counting here
+        st.stroke_frames_start = st.frames;
+        st.stroke_relay_frames = 0;
         // (input left waiting by a stroke that has gone is for no stroke now)
         self.shared.drop_queued_input();
         // pressed as plugins say, before anything takes them

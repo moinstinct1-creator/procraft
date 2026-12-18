@@ -3514,6 +3514,9 @@ pub struct Canvas {
     dry_rate_set: Option<f64>,
     dry_paced: bool,
     dry_laid_most: u64,
+    /// The stamps the open stroke has been given (see [`Canvas::replace_stamps`]): for the
+    /// measurement switch's end of a stroke.
+    stroke_stamps: u32,
     /// Whether the open stroke's whole re-lay is being laid into its second texture while the screen
     /// still shows the stroke as it was (see [`Canvas::replace_stamps`]): the one it was laid into
     /// takes its place when it is committed, so nothing is cleared in view.
@@ -3973,6 +3976,7 @@ impl Canvas {
             dry_paced: true,
             dry_laid_most: 0,
             relay_swap: false,
+            stroke_stamps: 0,
             filter_run: None,
             composites: 0,
             active: None,
@@ -4501,6 +4505,7 @@ impl Canvas {
         self.laid_second = None;
         // (a re-lay left by a stroke that never reached its commit: this stroke's own to lay)
         self.relay_swap = false;
+        self.stroke_stamps = 0;
         self.active = Some(ActiveStroke::new(layer, style, false, within));
     }
 
@@ -4654,9 +4659,16 @@ impl Canvas {
     /// Draws more of the open stroke.
     pub fn add_stamps(&mut self, stamps: &[Stamp]) {
         self.untip();
+        self.stroke_stamps = self.stroke_stamps.saturating_add(u32::try_from(stamps.len()).unwrap_or(u32::MAX));
         self.push_stamps(stamps, false);
         keep_laid(&mut self.laid, stamps);
         self.laid_count += stamps.len();
+    }
+
+    /// The stamps the open stroke has been given, its whole re-lay's among them: for the measurement
+    /// switch's end of a stroke.
+    pub fn stroke_stamps(&self) -> u32 {
+        self.stroke_stamps
     }
 
     /// Whether the open stroke keeps the stamps it has laid (all but a very long one's), so that
@@ -4691,6 +4703,7 @@ impl Canvas {
         // when it is committed: cleared in the stroke itself, the stroke went out of view for as long
         // as laying it again took. A dual brush's second and a pencil's mask are the stroke's own
         // textures: those lay as they always have.
+        self.stroke_stamps = self.stroke_stamps.max(u32::try_from(stamps.len()).unwrap_or(u32::MAX));
         self.relay_swap = !self.stroke_shared
             && self.pencil.is_none()
             && self.active.as_ref().is_none_or(|a| a.second.is_none());
@@ -5321,6 +5334,18 @@ impl Canvas {
             Some(rate) if shown && self.in_place_paced => ((rate * IN_PLACE_FRAME_MS) as u64).max(IN_PLACE_LEAST),
             _ => u64::MAX,
         }
+    }
+
+    /// The work the stamps in `ops` are (see [`stamp_work`]), for telling a stroke laid again whole
+    /// that fits a frame from one that does not.
+    fn work_in(&self, ops: &[Op]) -> u64 {
+        let full = self.full();
+        ops.iter()
+            .map(|op| match op {
+                Op::Stamps { instances, .. } => stamps_work(instances, full, false),
+                _ => 0,
+            })
+            .fold(0u64, u64::saturating_add)
     }
 
     /// The most work of stamps in a stroke's textures a render lays (see [`DRY_FRAME_MS`]): as
@@ -7137,6 +7162,9 @@ impl Canvas {
         // as it always is)
         let target_shown = target.is_some();
         let dry_most = self.dry_most(gpu, target_shown);
+        // a stroke laid again whole whose every stamp fits the work a frame lays is laid in that
+        // frame: the relay is for the strokes that cannot, not for every stroke
+        let relay_whole = relays && self.work_in(&ops) <= dry_most;
         let most = self.work_at_once.min(relay_most);
         let ops = in_pieces(ops, self.full(), (self.work_at_once, most, most.min(dry_most)), most_stamps);
         let (ops, held_back) = {
@@ -7234,7 +7262,7 @@ impl Canvas {
         let mut deferred = held_back;
         // stamps' work recorded and not sent yet
         let mut recorded = 0u64;
-        let mut relay_until = relays.then(|| started + self.relay_at_once);
+        let mut relay_until = (relays && !relay_whole).then(|| started + self.relay_at_once);
         let mut relaid = false;
         let mut relay_laid = 0u64;
         // when what was recorded was last sent, laying a stroke again (see `RELAY_SEND_EVERY`)
