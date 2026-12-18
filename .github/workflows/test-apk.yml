@@ -1,6 +1,6 @@
 name: Release APK
 
-# ProCraft 1.0.28, built from this branch with the pinned release key: the Trash fix only, no
+# ProCraft 1.0.33, built from this branch with the pinned release key: the Trash fix only, no
 # shrinking, and the native library compressed for the download. By hand, or on a push to the
 # branch it was written on. It publishes nothing: no tag, no release, no upload anywhere but this
 # run's own artifacts.
@@ -18,7 +18,7 @@ env:
 
 jobs:
   apk:
-    name: ProCraft 1.0.32 arm64
+    name: ProCraft 1.0.33 arm64
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -93,13 +93,13 @@ jobs:
           PY
           cat "$RUNNER_TEMP/inside.txt"
           mkdir -p dist
-          cp "$apk" "dist/procraft-1.0.32-arm64.apk"
+          cp "$apk" "dist/procraft-1.0.33-arm64.apk"
           sha256sum dist/*.apk > dist/SHA256SUMS.txt
           cat "$RUNNER_TEMP/badging.txt" "$RUNNER_TEMP/certs.txt" "$RUNNER_TEMP/inside.txt" > dist/readback.txt
           ls -l dist
       - uses: actions/upload-artifact@v4
         with:
-          name: procraft-1.0.32-arm64
+          name: procraft-1.0.33-arm64
           path: dist/*
           if-no-files-found: error
       - name: Remove the release key

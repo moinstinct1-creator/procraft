@@ -140,7 +140,6 @@ private val InfoTabs get() = listOf(
     InfoTab(t("Layers"), PcIcons.InfoLayers, 35.dp),
     InfoTab(t("Color profile"), PcIcons.InfoProfile, 33.dp),
     InfoTab(t("Video settings"), PcIcons.InfoVideo, 55.dp),
-    InfoTab(t("Statistics"), PcIcons.InfoStatistics, 35.dp),
 )
 
 /**
@@ -331,19 +330,6 @@ fun CanvasInfo(vm: CanvasViewModel) {
                             t("Total strokes made") to "${info?.strokes ?: 0u}",
                             t("Tracked time") to "${minutes / 60}h ${minutes % 60}m",
                             t("Total file size") to megabytes(dir?.walkTopDown()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L),
-                        ),
-                    )
-                    // the last stroke's frames as they were drawn: the numbers that say whether the
-                    // ink can follow the finger at the largest brush (read when this page is opened)
-                    val stroke = session.strokeStats()
-                    Spacer(Modifier.height(21.dp))
-                    Rows(
-                        listOf(
-                            t("Stroke frames") to "${stroke.frames}",
-                            t("Milliseconds a frame") to "%.1f".format(stroke.averageMs),
-                            t("Slowest frame") to "%.1f".format(stroke.mostMs),
-                            t("Stamps asked for") to "${stroke.queued}",
-                            t("Stamps painted") to "${stroke.laid}",
                         ),
                     )
                 }

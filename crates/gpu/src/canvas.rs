@@ -146,9 +146,6 @@ const RELAY_SEND_EVERY: std::time::Duration = std::time::Duration::from_micros(1
 /// all at once, a stroke whose GPU fell behind the pen laid more in each frame, so each frame took
 /// longer and laid more again, until one held the GPU past its timeout (the device lost, the app
 /// gone) or the canvas for seconds: now it falls behind the pen evenly instead, and catches up.
-/// (Raised a third in 1.0.30 and taken back in 1.0.31: on his phone it made the pen fall further
-/// behind, not less — each frame laid more and so took longer, and the ink arrived only as the pen
-/// lifted. This is 1.0.29's own number.)
 const IN_PLACE_FRAME_MS: f64 = 33.0;
 /// The least work of paint laid in place a render lays however slow the GPU seems (see
 /// [`WORK_AT_ONCE`]): a few stamps of a big wet brush (a GPU's speed seen late, or with other work,
@@ -160,55 +157,10 @@ const IN_PLACE_LEAST: u64 = WORK_AT_ONCE;
 /// again from scratch, as it was until all of it is). Laid all at once, a big dual brush's second
 /// laid again as its start turned, or coming while its paint laid in place caught up, took a
 /// laptop's GPU 0.5 to 2 s a frame, and one past two seconds took the device with it.
-/// (Raised a third in 1.0.30 and taken back in 1.0.31, with [`IN_PLACE_FRAME_MS`] and for the same
-/// reason. This is 1.0.29's own number.)
 const DRY_FRAME_MS: f64 = 20.0;
 /// The least work of a stroke's textures a render lays however slow the GPU seems: a few big
 /// stamps (see [`stamp_work`]).
 const DRY_LEAST: u64 = 16 << 20;
-
-#[cfg(test)]
-mod budget_tests {
-    use super::*;
-
-    /// A GPU seen to get through 4M of work a millisecond: a fast one, so that a frame's share is
-    /// its time and not the least of each.
-    const FAST: f64 = 4_000_000.0;
-
-    #[test]
-    fn a_frame_lays_what_it_did_before_1_0_30() {
-        // (the budgets are 1.0.29's own: 20 ms of a stroke's textures, 33 ms of paint laid in
-        // place — 1.0.30's raised pair is gone, and 1.0.31's preview with it)
-        assert_eq!(DRY_FRAME_MS, 20.0);
-        assert_eq!(IN_PLACE_FRAME_MS, 33.0);
-        assert_eq!(((FAST * DRY_FRAME_MS) as u64).max(DRY_LEAST), (FAST * 20.0) as u64);
-        assert_eq!(((FAST * IN_PLACE_FRAME_MS) as u64).max(IN_PLACE_LEAST), (FAST * 33.0) as u64);
-        // and a GPU too slow to be believed still lays the least of each, as it always did
-        assert_eq!(((1.0 * DRY_FRAME_MS) as u64).max(DRY_LEAST), DRY_LEAST);
-        assert_eq!(((1.0 * IN_PLACE_FRAME_MS) as u64).max(IN_PLACE_LEAST), IN_PLACE_LEAST);
-    }
-}
-
-/// A stroke's frames as they were drawn (see [`Canvas::frame_stats`]): how many, how long they
-/// took on average and at their longest, and the stamps the stroke asked for against the stamps
-/// laid. The last frame's own two numbers are there too, so a single slow frame shows.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct FrameStats {
-    pub frames: u64,
-    /// Milliseconds a frame took, averaged over the stroke.
-    pub average_ms: f32,
-    /// The longest frame of the stroke, milliseconds.
-    pub most_ms: f32,
-    /// The frame drawn last, milliseconds.
-    pub last_ms: f32,
-    /// Stamps the stroke asked the canvas to lay.
-    pub queued: u64,
-    /// Stamps laid over the stroke's frames.
-    pub laid: u64,
-    /// Stamps the last frame laid.
-    pub last_laid: u64,
-}
-
 /// What a stamp counts for besides the pixels it covers; and a stamp painted in place, a compute
 /// pass for each, for each pixel and for itself.
 const STAMP_WORK: u64 = 1 << 10;
@@ -3524,16 +3476,6 @@ pub struct Canvas {
     smudge_tiles: Option<u32>,
     /// Stamps queued to be laid so far, for tests.
     stamps_queued: u64,
-    /// The last stroke's frames as they were drawn: how many, how long they took all told and the
-    /// longest of them, and the stamps it asked for and the stamps laid (see [`Canvas::frame_stats`]).
-    stroke_frames: u64,
-    stroke_ms_total: f64,
-    stroke_most_ms: f32,
-    stroke_queued_at_begin: u64,
-    stroke_laid: u64,
-    /// The frame drawn last: how long it took and how many stamps it laid.
-    frame_ms: f32,
-    frame_laid: u64,
     /// Where a dual brush's second was laid before its paint laid in place began (nothing to put
     /// together with yet), or reached before it was laid from scratch: put together there as the
     /// stroke ends.
@@ -4005,13 +3947,6 @@ impl Canvas {
             brush_across: None,
             smudge_tiles: None,
             stamps_queued: 0,
-            stroke_frames: 0,
-            stroke_ms_total: 0.0,
-            stroke_most_ms: 0.0,
-            stroke_queued_at_begin: 0,
-            stroke_laid: 0,
-            frame_ms: 0.0,
-            frame_laid: 0,
             second_unsynthesized: IRect::EMPTY,
             synthesis_due: IRect::EMPTY,
             joins_synthesis: true,
@@ -4550,15 +4485,6 @@ impl Canvas {
         self.second_may_lay_again = true;
         self.brush_across = None;
         self.prediction.clear();
-        // (what the readout shows is this stroke's own: a frame count, its slowest frame, and the
-        // stamps it asked for against the stamps laid)
-        self.stroke_frames = 0;
-        self.stroke_ms_total = 0.0;
-        self.stroke_most_ms = 0.0;
-        self.stroke_queued_at_begin = self.stamps_queued;
-        self.stroke_laid = 0;
-        self.frame_ms = 0.0;
-        self.frame_laid = 0;
         self.laid = Some(Vec::new());
         (self.laid_count, self.laid_second_count) = (0, 0);
         let within = self.lay_within;
@@ -7306,8 +7232,6 @@ impl Canvas {
         let in_place_rate = self.in_place_rate.filter(|_| target_shown && self.in_place_paced);
         let dry_rate = self.dry_rate_set.or(self.dry_rate).filter(|_| target_shown && self.dry_paced);
         let mut spent_ms = 0.0f64;
-        // the stamps this frame hands the GPU, for the readout (see `frame_stats`)
-        let mut laid_now = 0u64;
         self.catching_up = false;
         let full = self.full();
         let mut ops = ops.into_iter();
@@ -7421,11 +7345,6 @@ impl Canvas {
                 self.end_carried();
                 self.second_marks = None;
             }
-            // (what this frame lays, counted for the readout: every stamp an op hands the GPU)
-            laid_now = laid_now.saturating_add(match &op {
-                Op::Stamps { instances, .. } => u64::try_from(instances.len()).unwrap_or(u64::MAX),
-                _ => 0,
-            });
             match op {
                 Op::Stamps { instances, wet, picks, times, style, layer, clear, second: false, .. }
                     if style.in_place() =>
@@ -8538,38 +8457,10 @@ impl Canvas {
         self.renders = self.renders.wrapping_add(1);
         self.park_extra(gpu, doc);
         self.pack_history(gpu);
-        // what the frame cost and what it got through, for the readout he can open (a render made
-        // after this one, for work held back, is the same frame and is not counted again)
-        if !deferred {
-            self.frame_ms = started.elapsed().as_secs_f32() * 1000.0;
-            self.frame_laid = laid_now;
-            self.stroke_frames = self.stroke_frames.saturating_add(1);
-            self.stroke_ms_total += f64::from(self.frame_ms);
-            self.stroke_most_ms = self.stroke_most_ms.max(self.frame_ms);
-            self.stroke_laid = self.stroke_laid.saturating_add(laid_now);
-        }
         // the work held back, in a submission after this one's (a stroke being laid again goes on in
         // the next render that shows the canvas)
         if deferred && !self.relaying && !self.catching_up {
             self.render(gpu, doc, None);
-        }
-    }
-
-    /// The last stroke's frames as they were drawn, and the last frame: how long they took, the
-    /// longest of them, and the stamps it asked for against the stamps laid — what decides whether
-    /// the ink can follow the finger at the largest brush (see the readout in the app's canvas
-    /// information).
-    pub fn frame_stats(&self) -> FrameStats {
-        let average =
-            if self.stroke_frames > 0 { (self.stroke_ms_total / self.stroke_frames as f64) as f32 } else { 0.0 };
-        FrameStats {
-            frames: self.stroke_frames,
-            average_ms: average,
-            most_ms: self.stroke_most_ms,
-            last_ms: self.frame_ms,
-            queued: self.stamps_queued.saturating_sub(self.stroke_queued_at_begin),
-            laid: self.stroke_laid,
-            last_laid: self.frame_laid,
         }
     }
 

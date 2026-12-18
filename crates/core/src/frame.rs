@@ -9,8 +9,7 @@ use procraft_gpu::{Backdrop, Gpu, SelectionLook, Stripes, Target, wgpu};
 
 use crate::selection::SelectionDisplay;
 use crate::{
-    BACKDROP_SIGMA_PT, CanvasSession, SELECTION_FILL, SELECTION_TINT, STRIPE_COVERAGE, STRIPE_PERIOD_PT,
-    STRIPE_SPEED_PT, State,
+    BACKDROP_SIGMA_PT, SELECTION_FILL, SELECTION_TINT, STRIPE_COVERAGE, STRIPE_PERIOD_PT, STRIPE_SPEED_PT, State,
 };
 
 impl State {
@@ -386,46 +385,5 @@ mod tests {
         assert_eq!(super::present_mode(&[PresentMode::Fifo, PresentMode::Immediate]), PresentMode::Fifo);
         assert_eq!(super::present_mode(&[]), PresentMode::Fifo);
         assert_eq!(super::FRAME_LATENCY, 1);
-    }
-}
-
-/// How the last stroke's frames went: the numbers the app's canvas information shows (see
-/// [`procraft_gpu::FrameStats`]), kept so that what the ink does at the largest brush can be read
-/// off a phone instead of guessed at.
-#[derive(uniffi::Record)]
-pub struct StrokeStats {
-    /// Frames drawn while the last stroke was open.
-    pub frames: u64,
-    /// Milliseconds a frame took, averaged over the stroke.
-    pub average_ms: f32,
-    /// The longest frame of the stroke, milliseconds.
-    pub most_ms: f32,
-    /// The frame drawn last, milliseconds.
-    pub last_ms: f32,
-    /// Stamps the stroke asked the canvas to lay.
-    pub queued: u64,
-    /// Stamps laid over the stroke's frames.
-    pub laid: u64,
-    /// Stamps the last frame laid.
-    pub last_laid: u64,
-}
-
-#[uniffi::export]
-impl CanvasSession {
-    /// The last stroke's frames as they were drawn: milliseconds a frame took on average and at its
-    /// longest, and the stamps it asked for against the stamps laid. Read when the readout is
-    /// opened; a canvas with no stroke yet says nothing was drawn.
-    pub fn stroke_stats(&self) -> StrokeStats {
-        let st = self.shared.lock();
-        let stats = st.canvas.as_ref().map(|canvas| canvas.frame_stats()).unwrap_or_default();
-        StrokeStats {
-            frames: stats.frames,
-            average_ms: stats.average_ms,
-            most_ms: stats.most_ms,
-            last_ms: stats.last_ms,
-            queued: stats.queued,
-            laid: stats.laid,
-            last_laid: stats.last_laid,
-        }
     }
 }
