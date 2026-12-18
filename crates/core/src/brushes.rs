@@ -550,7 +550,7 @@ impl CanvasSession {
     /// pixels.
     pub fn brush_preview(&self, set: u32, index: u32, width: u32, height: u32) -> Option<ThumbnailImage> {
         let brush = self.shared.lock().library.get(set as usize)?.brushes.get(index as usize)?.clone();
-        self.drawn_preview(brush, width, height)
+        self.drawn_preview_at(brush, width, height, Some((set, index)))
     }
 
     /// Brush `index` of `set`'s sample stroke for a file being written: the one the library drew,
@@ -721,7 +721,19 @@ impl CanvasSession {
         width: u32,
         height: u32,
     ) -> Option<ThumbnailImage> {
-        self.sample_stroke(brush, width, height, true)
+        self.drawn_preview_at(brush, width, height, None)
+    }
+
+    /// As [`CanvasSession::drawn_preview`], for the library's brush `at` (its set and index), which
+    /// a preview that comes out empty is said by.
+    pub(crate) fn drawn_preview_at(
+        &self,
+        brush: procraft_engine::brush::Brush,
+        width: u32,
+        height: u32,
+        at: Option<(u32, u32)>,
+    ) -> Option<ThumbnailImage> {
+        self.sample_stroke_at(brush, width, height, true, at)
     }
 
     /// `brush`'s sample stroke (see [`CanvasSession::brush_preview`]): the one drawn already from
@@ -734,6 +746,17 @@ impl CanvasSession {
         height: u32,
         keep: bool,
     ) -> Option<ThumbnailImage> {
+        self.sample_stroke_at(brush, width, height, keep, None)
+    }
+
+    fn sample_stroke_at(
+        &self,
+        brush: procraft_engine::brush::Brush,
+        width: u32,
+        height: u32,
+        keep: bool,
+        at: Option<(u32, u32)>,
+    ) -> Option<ThumbnailImage> {
         let (w, h) = (width.clamp(16, 2048), height.clamp(16, 1024));
         let (cw, ch) = (preview::CANVAS.0 as u32, preview::CANVAS.1 as u32);
         // a brush a plugin's brush engine draws, while that is on, is drawn by it
@@ -745,11 +768,17 @@ impl CanvasSession {
             .filter(|h| brush.engine.as_ref().is_some_and(|e| h.engine(&e.engine).is_some()));
         // the preview it came with, while it is as it came: a blank file preview (some imported
         // brushes ship one) is no preview, so the brush draws its own
+        // what its own preview showed, for the library to be told of one that came out empty
+        let mut own = None;
         if let Some((tw, th, rgba)) =
             brush.thumbnail.as_deref().filter(|_| hooks.is_none()).and_then(crate::brush_files::thumbnail_pixels)
         {
             let (pixels, _) = rgba.as_chunks::<4>();
-            if pixels.iter().any(|p| p[3] > 0) {
+            // a stroke, not a stray pixel or two: an imported brush's nearly blank preview showed as
+            // an empty row in the library, and its own drawn stroke is a preview where that is none
+            let lit = pixels.iter().filter(|p| p[3] > 8).count();
+            own = Some(lit);
+            if lit >= 64 && lit * 100 >= pixels.len() {
                 return Some(ThumbnailImage { width: w, height: h, rgba: preview::fit_image(&rgba, (tw, th), w, h) });
             }
         }
@@ -813,7 +842,8 @@ impl CanvasSession {
             };
             let rgba = self.draw_preview(&brush, hooks.as_ref(), &gpu, &mut canvas, &mut doc);
             let whole = !canvas.take_work_left_out();
-            Some((rgba, whole, canvas, doc))
+            let stamps = canvas.stroke_stamps();
+            Some((rgba, whole, canvas, doc, stamps))
         });
         let failed = |why: &str| {
             if !PREVIEW_FAILURE_SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
@@ -821,7 +851,7 @@ impl CanvasSession {
             }
             None
         };
-        let (rgba, whole, mut canvas, doc) = match drawn {
+        let (rgba, whole, mut canvas, doc, stamps) = match drawn {
             Ok(drawn) => drawn?,
             Err(e) => return failed(&e.to_string()),
         };
@@ -846,6 +876,20 @@ impl CanvasSession {
             return failed("part of it was left out");
         }
         let mut rgba = rgba?;
+        {
+            // (the library shows it as it is: one that came out empty is said once, with what the
+            // brush had to draw with, so a blank row names its own reason)
+            let (px, _) = rgba.as_chunks::<4>();
+            let lit = px.iter().filter(|p| p[3] > 8).count();
+            if lit == 0 {
+                let (set, index) = at.map_or((-1, -1), |(s, i)| (s as i64, i as i64));
+                log::warn!(
+                    "brush preview came out empty: set {set} index {index} \"{}\": own preview {}, stamps {stamps}",
+                    brush.name,
+                    own.map_or("none".to_owned(), |n| n.to_string()),
+                );
+            }
+        }
         // kept, it shows as it will when taken again (a white stroke as its coverage)
         if let Some(key) = key.filter(|_| keep)
             && let Some(png) = crate::drawn_previews::packed(cw, ch, &rgba)
