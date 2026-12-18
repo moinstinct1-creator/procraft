@@ -3526,6 +3526,10 @@ pub struct Canvas {
     /// measurement switch's end of a stroke).
     strokes_committed: u64,
     last_swap: bool,
+    /// How many pieces the last re-lay was laid in, and how many lots it was laid over: for the
+    /// measurement switch, so a stroke that bands names the boundary it banded at.
+    relay_pieces: u32,
+    stroke_lots: u32,
     /// The stroke texture this canvas shares with others, given back after a re-lay laid in a
     /// texture of its own (see [`Canvas::swap_relaid`]).
     shared_stroke_taken: Option<(wgpu::Texture, wgpu::TextureView)>,
@@ -3995,6 +3999,8 @@ impl Canvas {
             in_place_debt: 0,
             strokes_committed: 0,
             last_swap: false,
+            relay_pieces: 0,
+            stroke_lots: 0,
             shared_stroke_taken: None,
             filter_run: None,
             composites: 0,
@@ -4527,6 +4533,8 @@ impl Canvas {
         self.stroke_stamps = 0;
         self.in_place_debt = 0;
         self.last_swap = false;
+        self.relay_pieces = 0;
+        self.stroke_lots = 0;
         self.active = Some(ActiveStroke::new(layer, style, false, within));
     }
 
@@ -5013,6 +5021,16 @@ impl Canvas {
     /// [`Canvas::swap_relaid`]).
     pub fn swapped(&self) -> bool {
         self.last_swap
+    }
+
+    /// How many pieces the last re-lay was laid in, and how many lots the last stroke was laid over
+    /// (for the measurement switch's end of a stroke).
+    pub fn relay_pieces(&self) -> u32 {
+        self.relay_pieces
+    }
+
+    pub fn stroke_lots(&self) -> u32 {
+        self.stroke_lots
     }
 
     /// The undo step stroke `number` (see [`Canvas::strokes_ended`]) made, once it has been put
@@ -7216,6 +7234,9 @@ impl Canvas {
         let relay_whole = relays && self.work_in(&ops) <= dry_most;
         let most = self.work_at_once.min(relay_most);
         let ops = in_pieces(ops, self.full(), (self.work_at_once, most, most.min(dry_most)), most_stamps);
+        if self.relay_swap {
+            self.relay_pieces = u32::try_from(ops.len()).unwrap_or(u32::MAX);
+        }
         let (ops, held_back) = {
             let (mut taken, mut count) = (Vec::with_capacity(ops.len()), 0u64);
             let mut ops = ops.into_iter();
@@ -7600,6 +7621,14 @@ impl Canvas {
                         let lots = match self.carried.get_mut(part).filter(|_| carry) {
                             Some(carried) => carried.lots(&instances, full, most, most_stamps),
                             None => all,
+                        };
+                        // a stroke laid again whole is one lot: begun again inside it, each piece's
+                        // sums began afresh and the stroke came out in bands (the re-lay is one
+                        // frame's work in any case, and the boundary is what bands it)
+                        let lots = if self.relay_swap {
+                            lots.into_iter().map(|(run, _)| (run, false)).collect::<Vec<_>>()
+                        } else {
+                            lots
                         };
                         for (run, begins) in lots {
                             let from = first.saturating_add(u32::try_from(run.start).unwrap_or(u32::MAX));
@@ -10819,6 +10848,7 @@ impl Canvas {
                 carried.forget();
             } else if begins {
                 carried.begin_lot();
+                self.stroke_lots = self.stroke_lots.saturating_add(1);
             }
             carried.used |= made;
             made.then_some(part)

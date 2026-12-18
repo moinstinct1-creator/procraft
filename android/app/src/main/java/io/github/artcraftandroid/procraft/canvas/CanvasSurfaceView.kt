@@ -84,6 +84,8 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
     private var latencyEndUnlaid = -1
     private var latencyEndAfter = -1
     private var latencyEndSwap = -1
+    private var latencyEndPieces = -1
+    private var latencyEndLots = -1
     private var latencyEndWaits = 0
 
     private val pickSide get() = (CanvasViewModel.PICK_WINDOW_DP * vm.density).toInt() or 1
@@ -411,6 +413,8 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
                     latencyEndUnlaid = ended?.unlaid?.toInt() ?: -1
                     latencyEndAfter = ended?.afterLiftMs?.toInt() ?: -1
                     latencyEndSwap = if (ended?.swap == true) 1 else 0
+                    latencyEndPieces = ended?.pieces?.toInt() ?: -1
+                    latencyEndLots = ended?.lots?.toInt() ?: -1
                 }
             }
             MotionEvent.ACTION_MOVE -> if (latencyOn && !latencyWritten) {
@@ -529,6 +533,8 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
                 latencyEndUnlaid = ended.unlaid.toInt()
                 latencyEndAfter = ended.afterLiftMs.toInt()
                 latencyEndSwap = if (ended.swap) 1 else 0
+                latencyEndPieces = ended.pieces.toInt()
+                latencyEndLots = ended.lots.toInt()
                 writeLatency()
             } else {
                 awaitEnd()
@@ -552,10 +558,10 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
         val total = if (latencyFrameMs > 0.0) latencyFrameMs + refresh - down else -1.0
         AppLog.i(
             "PCTOUCH",
-            "in=%.1f frame=%.1f present=%.1f total=%.1f moves=%.1fms n=%d stamps=%d relay=%d frames=%d unlaid=%d after=%d swap=%d".format(
+            "in=%.1f frame=%.1f present=%.1f total=%.1f moves=%.1fms n=%d stamps=%d relay=%d frames=%d unlaid=%d after=%d swap=%d pieces=%d lots=%d".format(
                 (latencyGotMs - down).toDouble(), frame, refresh, total, gap, latencyMoves,
                 latencyEndStamps, latencyEndRelay, latencyEndFrames, latencyEndUnlaid, latencyEndAfter,
-                latencyEndSwap,
+                latencyEndSwap, latencyEndPieces, latencyEndLots,
             ),
         )
     }

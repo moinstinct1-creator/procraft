@@ -26,6 +26,9 @@ pub struct StrokeEnd {
     pub after_lift_ms: u32,
     /// Whether the stroke was laid again into a texture of its own and swapped in.
     pub swap: bool,
+    /// The pieces the re-lay was laid in, and the lots the stroke was laid over.
+    pub pieces: u32,
+    pub lots: u32,
 }
 
 #[uniffi::export]
@@ -153,6 +156,8 @@ impl State {
                     unlaid: self.unlaid_at_lift,
                     after_lift_ms: u32::try_from(after_lift).unwrap_or(u32::MAX),
                     swap: canvas.swapped(),
+                    pieces: canvas.relay_pieces(),
+                    lots: canvas.stroke_lots(),
                 });
             }
         }
