@@ -3530,6 +3530,9 @@ pub struct Canvas {
     /// measurement switch, so a stroke that bands names the boundary it banded at.
     relay_pieces: u32,
     stroke_lots: u32,
+    /// Whether the open stroke's one lot is begun (see `lay_by_rule`): a stroke's stamps are laid in
+    /// one lot from its first to its last, and the lot ends with it.
+    lot_open: bool, // per stroke
     /// The stroke texture this canvas shares with others, given back after a re-lay laid in a
     /// texture of its own (see [`Canvas::swap_relaid`]).
     shared_stroke_taken: Option<(wgpu::Texture, wgpu::TextureView)>,
@@ -4001,6 +4004,7 @@ impl Canvas {
             last_swap: false,
             relay_pieces: 0,
             stroke_lots: 0,
+            lot_open: false,
             shared_stroke_taken: None,
             filter_run: None,
             composites: 0,
@@ -4535,6 +4539,7 @@ impl Canvas {
         self.last_swap = false;
         self.relay_pieces = 0;
         self.stroke_lots = 0;
+        self.lot_open = false;
         self.active = Some(ActiveStroke::new(layer, style, false, within));
     }
 
@@ -7627,7 +7632,10 @@ impl Canvas {
                         // a stroke laid again whole is one lot: begun again inside it, each piece's
                         // sums began afresh and the stroke came out in bands (the re-lay is one
                         // frame's work in any case, and the boundary is what bands it)
-                        let lots = if self.relay_swap {
+                        // one lot for the whole stroke, whether it is being drawn or laid again: a
+                        // lot begun inside it made each piece's sums begin afresh, and the stroke
+                        // came out in bands (the lot ends with the stroke, see `Op::Commit`)
+                        let lots = if self.relay_swap || self.active.is_some() {
                             lots.into_iter().map(|(run, _)| (run, false)).collect::<Vec<_>>()
                         } else {
                             lots
@@ -7727,6 +7735,9 @@ impl Canvas {
                     }
                 }
                 Op::Commit(stroke) => {
+                    // the stroke's lot ends with it: the next stroke's stamps begin a lot of their
+                    // own, whatever pixels this one wrote
+                    self.end_lot();
                     // the whole re-lay is done: what it was laid into is the stroke now, and what the
                     // screen showed until this frame is let go
                     self.swap_relaid(gpu);
@@ -7741,6 +7752,7 @@ impl Canvas {
                 }
                 Op::Cancel => {
                     self.relay_swap = false;
+                    self.end_lot();
                     drop(render_pass(
                         &mut encoder,
                         "cancel",
@@ -9425,6 +9437,15 @@ impl Canvas {
     /// The stroke's texture was one other canvases share, and the re-lay was laid in one of its
     /// own: the shared one is cleared and given back, so the next stroke (and the next canvas) find
     /// it as they left it. Nothing at all when no such swap took place.
+    /// A stroke's lot ends with it (see `lay_by_rule`): the next stroke's stamps begin a lot of
+    /// their own, and nothing it writes is taken for already written.
+    fn end_lot(&mut self) {
+        self.lot_open = false;
+        for carried in &mut self.carried {
+            carried.begin_lot();
+        }
+    }
+
     fn hand_back_shared(&mut self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder) {
         let Some((texture, view)) = self.shared_stroke_taken.take() else {
             return;
@@ -10842,6 +10863,10 @@ impl Canvas {
     ) {
         let pipelines = Arc::clone(&self.pipelines);
         let Some(compute) = pipelines.compute.as_ref() else { return };
+        if carry.is_some() && !self.lot_open {
+            self.lot_open = true;
+            self.stroke_lots = 1;
+        }
         let carry = carry.and_then(|(part, begins)| {
             let made = self.carried_made(gpu, part);
             let carried = self.carried.get_mut(part)?;
