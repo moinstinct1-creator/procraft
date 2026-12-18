@@ -81,6 +81,8 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
     private var latencyEndStamps = -1
     private var latencyEndFrames = -1
     private var latencyEndRelay = -1
+    private var latencyEndUnlaid = -1
+    private var latencyEndAfter = -1
     private var latencyEndWaits = 0
 
     private val pickSide get() = (CanvasViewModel.PICK_WINDOW_DP * vm.density).toInt() or 1
@@ -405,6 +407,8 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
                     latencyEndStamps = ended?.stamps?.toInt() ?: -1
                     latencyEndFrames = ended?.frames?.toInt() ?: -1
                     latencyEndRelay = ended?.relay?.toInt() ?: -1
+                    latencyEndUnlaid = ended?.unlaid?.toInt() ?: -1
+                    latencyEndAfter = ended?.afterLiftMs?.toInt() ?: -1
                 }
             }
             MotionEvent.ACTION_MOVE -> if (latencyOn && !latencyWritten) {
@@ -520,6 +524,8 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
                 latencyEndStamps = ended.stamps.toInt()
                 latencyEndFrames = ended.frames.toInt()
                 latencyEndRelay = ended.relay.toInt()
+                latencyEndUnlaid = ended.unlaid.toInt()
+                latencyEndAfter = ended.afterLiftMs.toInt()
                 writeLatency()
             } else {
                 awaitEnd()
@@ -543,9 +549,9 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
         val total = if (latencyFrameMs > 0.0) latencyFrameMs + refresh - down else -1.0
         AppLog.i(
             "PCTOUCH",
-            "in=%.1f frame=%.1f present=%.1f total=%.1f moves=%.1fms n=%d stamps=%d relay=%d frames=%d".format(
+            "in=%.1f frame=%.1f present=%.1f total=%.1f moves=%.1fms n=%d stamps=%d relay=%d frames=%d unlaid=%d after=%d".format(
                 (latencyGotMs - down).toDouble(), frame, refresh, total, gap, latencyMoves,
-                latencyEndStamps, latencyEndRelay, latencyEndFrames,
+                latencyEndStamps, latencyEndRelay, latencyEndFrames, latencyEndUnlaid, latencyEndAfter,
             ),
         )
     }

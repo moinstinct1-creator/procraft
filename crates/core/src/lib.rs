@@ -770,6 +770,10 @@ pub(crate) struct State {
     /// The strokes put into their layer as last seen, and how the last of them ended.
     pub(crate) strokes_seen: u64,
     pub(crate) last_stroke_end: Option<crate::frame::StrokeEnd>,
+    /// When the finger left the screen, and the stamps still unlaid then: for the measurement
+    /// switch's end of a stroke.
+    pub(crate) lift_at: Option<std::time::Instant>,
+    pub(crate) unlaid_at_lift: u32,
     /// A time-lapse frame asked for while frames are drawn, for this time-lapse: the frame that
     /// has laid what the frames lay a share at a time takes its picture (see
     /// [`State::take_lapse_picture`]).
@@ -2320,6 +2324,8 @@ impl CanvasSession {
             stroke_relay_frames: 0,
             strokes_seen: 0,
             last_stroke_end: None,
+            lift_at: None,
+            unlaid_at_lift: 0,
             lapse_wanted: None,
             lapse_keeper: crate::timelapse::FrameKeeper::default(),
             pad_strokes: None,
@@ -2903,6 +2909,9 @@ impl CanvasSession {
         let mut guard = self.shared.lock();
         let st = &mut *guard;
         self.shared.forget_painted_turn();
+        // the measurement switch: what the finger left still to lay, and when it left
+        st.lift_at = Some(std::time::Instant::now());
+        st.unlaid_at_lift = st.canvas.as_ref().map_or(0, |canvas| canvas.queued_stamps());
         // (the input waiting for the canvas came before)
         self.shared.take_queued_input(st);
         let mut samples = samples;

@@ -20,6 +20,10 @@ pub struct StrokeEnd {
     pub stamps: u32,
     pub frames: u32,
     pub relay: u32,
+    /// The stamps still unlaid when the finger left the screen, and the milliseconds from that lift
+    /// to the frame that laid the last of them.
+    pub unlaid: u32,
+    pub after_lift_ms: u32,
 }
 
 #[uniffi::export]
@@ -137,10 +141,13 @@ impl State {
             if ended != self.strokes_seen {
                 self.strokes_seen = ended;
                 let frames = self.frames.saturating_sub(self.stroke_frames_start);
+                let after_lift = self.lift_at.map_or(0, |at| at.elapsed().as_millis());
                 self.last_stroke_end = Some(StrokeEnd {
                     stamps: canvas.stroke_stamps(),
                     frames: u32::try_from(frames).unwrap_or(u32::MAX),
                     relay: u32::try_from(self.stroke_relay_frames).unwrap_or(u32::MAX),
+                    unlaid: self.unlaid_at_lift,
+                    after_lift_ms: u32::try_from(after_lift).unwrap_or(u32::MAX),
                 });
             }
         }

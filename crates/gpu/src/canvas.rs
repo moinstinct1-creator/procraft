@@ -121,6 +121,9 @@ const LAID_KEPT_MOST: usize = 1 << 17;
 /// redraws all of it, and its millions of stamps in one buffer could pass the most the GPU makes,
 /// leaving no buffer to draw this or any later stroke with. 1M stamps take about 100 MB.
 const STAMPS_AT_ONCE: u64 = 1 << 20;
+/// The most work a render that shows nothing (a save's or an export's read) lays before leaving the
+/// rest to the render after it: the canvas is held for one share at a time, never for all of it.
+const QUIET_SHARE: u64 = 16 << 20;
 /// How long a render that shows the canvas spends laying a stroke laid again whole as it ends
 /// (its end taper reaching back over paint laid in place) before leaving the rest to the next, the
 /// picture shown as it was until it is all laid: laid in one render, a long stroke of wet paint
@@ -4671,6 +4674,18 @@ impl Canvas {
         self.laid_count += stamps.len();
     }
 
+    /// The stamps queued and not laid yet: what a stroke has still to lay (for the measurement
+    /// switch's end of a stroke).
+    pub fn queued_stamps(&self) -> u32 {
+        self.ops
+            .iter()
+            .filter_map(|op| match op {
+                Op::Stamps { instances, .. } => Some(u32::try_from(instances.len()).unwrap_or(u32::MAX)),
+                _ => None,
+            })
+            .fold(0u32, u32::saturating_add)
+    }
+
     /// The stamps the open stroke has been given, its whole re-lay's among them: for the measurement
     /// switch's end of a stroke.
     pub fn stroke_stamps(&self) -> u32 {
@@ -6097,7 +6112,7 @@ impl Canvas {
     /// Whether the canvas is still remaking its caches (a little each render): it wants another
     /// render soon, and the composite shows as it was until then.
     pub fn busy(&self) -> bool {
-        self.remake.is_some()
+        self.remake.is_some() || !self.ops.is_empty() || self.relaying || self.catching_up
     }
 
     /// Renders until the caches are remade, so the composite is the picture as it is (to read it
@@ -7274,6 +7289,9 @@ impl Canvas {
         let mut relay_until = (relays && !relay_whole).then(|| started + self.relay_at_once);
         let mut relaid = false;
         let mut relay_laid = 0u64;
+        // what a render that shows nothing has laid of the work queued, and its share (see
+        // `QUIET_SHARE`): a save's read is made beside the canvas, the lock let go between shares
+        let mut quiet_laid = 0u64;
         // when what was recorded was last sent, laying a stroke again (see `RELAY_SEND_EVERY`)
         let mut relay_sent_at = started;
         self.relaying = false;
@@ -7298,6 +7316,19 @@ impl Canvas {
                 if style.in_place());
             if !joins {
                 self.synthesize_due(gpu, &mut encoder, &mut smudge_uniforms);
+            }
+            if let Op::Stamps { instances, style, second, .. } = &op {
+                // a render that shows nothing (a save's, an export's read) lays no more than its
+                // share: the rest waits for the next, the canvas let go meanwhile
+                let work = stamps_work(instances, self.full(), false);
+                if !target_shown && quiet_laid > 0 && quiet_laid.saturating_add(work) > QUIET_SHARE {
+                    let rest: Vec<Op> = std::iter::once(op).chain(ops.by_ref()).collect();
+                    self.ops.splice(0..0, rest);
+                    break;
+                }
+                let _ = style;
+                let _ = second;
+                quiet_laid = quiet_laid.saturating_add(work);
             }
             if let (Some(until), Op::Stamps { instances, style, second, .. }) = (relay_until, &op) {
                 // (paint laid in place keeps to its own pace, see `in_place_most`)
