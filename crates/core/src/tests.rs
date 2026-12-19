@@ -25457,3 +25457,57 @@ fn a_dual_brush_s_stroke_comes_out_the_same_across_frames_as_in_one() {
     assert_eq!(splits, 0, "a render split a dual brush's pair");
     assert_eq!(most, 0, "the stroke came out differently laid across frames");
 }
+
+/// His stroke through the app's own frame loop: a long one on a canvas of his size, with frames
+/// drawn as a phone draws them (the tip set and taken back each one). The ink along it, start to
+/// end, and whether the end still has ink when the stroke is finished.
+#[test]
+fn a_long_stroke_keeps_its_ink_to_its_end_through_the_frame_loop() {
+    use std::time::Instant;
+    let (w, h) = (1760u32, 960u32);
+    let Some(s) = session(w, h) else { return };
+    s.set_brush_size(0.5);
+    s.set_color(0.0, 0.0, 0.0);
+    let gpu = s.shared.lock().gpu.clone().unwrap();
+    let format = procraft_gpu::wgpu::TextureFormat::Rgba8Unorm;
+    let texture = gpu.device.create_texture(&procraft_gpu::wgpu::TextureDescriptor {
+        label: Some("window"),
+        size: procraft_gpu::wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: procraft_gpu::wgpu::TextureDimension::D2,
+        format,
+        usage: procraft_gpu::wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+    });
+    let view = texture.create_view(&Default::default());
+    let frame = |s: &CanvasSession| {
+        s.draw(&view, format, (w, h), procraft_engine::profile::Profile::Srgb, Instant::now());
+        gpu.flush();
+    };
+    // 1,530 px across the middle, a lot every few samples, a frame each: the app's own path
+    let pts: Vec<PenSample> = (0..=900).map(|k| sample(120.0 + k as f32 * 1.7, 480.0, k as f64 * 4.0)).collect();
+    s.stroke_begin(PointerKind::Finger, pts[..1].to_vec());
+    for lot in pts[1..].chunks(4) {
+        s.stroke_add(lot.to_vec());
+        frame(&s);
+    }
+    s.stroke_end(vec![]);
+    for _ in 0..6 {
+        frame(&s);
+    }
+    let layer = {
+        let mut guard = s.shared.lock();
+        let st = &mut *guard;
+        let id = st.doc.current();
+        let canvas = st.canvas.as_mut().unwrap();
+        canvas.render_finished(&gpu, &mut st.doc);
+        canvas.read_layer(&gpu, id).unwrap()
+    };
+    let alpha = |x: u32| layer[(((480 * w) + x) * 4) as usize + 3];
+    let samples: Vec<(u32, u8)> = (0..10).map(|k| (140 + k * 160, alpha(140 + k * 160))).collect();
+    let last = (0..w).rev().find(|&x| alpha(x) > 8).unwrap_or(0);
+    eprintln!("long stroke through the frame loop: {samples:?}; ink to x {last}, the samples ran to x {}", 120.0 + 900.0 * 1.7);
+    assert!(alpha(130) > 8, "the stroke's start has ink");
+    assert!(alpha(1500) > 8, "the stroke's end has ink");
+}
