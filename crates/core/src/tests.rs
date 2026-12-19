@@ -17729,7 +17729,10 @@ fn a_dual_brush_keeps_its_second_through_the_library_and_its_file() {
 fn a_dual_brush_draws_its_two_strokes_combined_by_its_mode() {
     use procraft_engine::brush::Brush;
     let Some(s) = session(120, 120) else { return };
-    s.set_brush_size(0.5);
+    // a stock brush chosen and its size set, as a stroke drawn by hand has one
+    let Some((set, index)) = library_brush(&s, |b| b.secondary.is_none() && !b.mixes_wet()) else { return };
+    assert!(s.select_brush(set, index));
+    s.set_brush_size(1.0);
     s.set_color(0.0, 0.0, 0.0);
     // how much of the layer one straight stroke covers with the current brush
     let covered = |s: &CanvasSession| {
