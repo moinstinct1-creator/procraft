@@ -7122,3 +7122,31 @@ fn a_tapered_strokes_live_lay_against_its_finished_stamps_alone() {
         &steps[..steps.len().min(24)]
     );
 }
+
+/// His stroke: long. A plain round brush, spacing at the floor, laid across a canvas big enough to
+/// hold it — the ink measured from its start to its end, and where it stops.
+#[test]
+fn a_long_strokes_ink_from_its_start_to_its_end() {
+    let Some(gpu) = gpu() else { return };
+    let _check = NoErrors(&gpu);
+    let (w, h) = (4096u32, 512u32);
+    let mut doc = Document::new(w, h);
+    let mut canvas = Canvas::new(&gpu, &doc).unwrap();
+    let style = StrokeStyle { hardness: 0.5, ..StrokeStyle::new(StrokeTool::Paint, [0.0, 0.0, 0.0], 0.8) };
+    canvas.begin_stroke(doc.current(), style);
+    // 3,600 px across, a stamp a pixel: 3,600 stamps
+    let stamps: Vec<Stamp> = (0..3600).map(|k| dot(Vec2::new(200.0 + k as f32, 256.0), 14.0)).collect();
+    for lot in stamps.chunks(200) {
+        canvas.add_stamps(lot);
+        canvas.render(&gpu, &mut doc, None);
+    }
+    canvas.end_stroke();
+    canvas.render(&gpu, &mut doc, None);
+    let layer = canvas.read_layer(&gpu, doc.current()).unwrap();
+    let alpha_at = |x: u32| layer[(((256 * w) + x) * 4) as usize + 3];
+    let samples: Vec<(u32, u8)> = (0..18).map(|k| (200 + k * 200, alpha_at(200 + k * 200))).collect();
+    let last_ink = (0..w).rev().find(|&x| alpha_at(x) > 8).unwrap_or(0);
+    let first_ink = (0..w).find(|&x| alpha_at(x) > 8).unwrap_or(0);
+    eprintln!("along the stroke: {samples:?}");
+    eprintln!("ink from x {first_ink} to x {last_ink} (the stamps ran to x 3799)");
+}

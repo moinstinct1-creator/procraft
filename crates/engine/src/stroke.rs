@@ -5577,6 +5577,30 @@ mod tests {
         assert!(stroke.finish().len() >= 14);
     }
 
+    /// A long stroke: does the builder's finish keep every stamp the live walk laid, and does the
+    /// walk reach the end of the path at all?
+    #[test]
+    fn a_long_stroke_finishes_with_every_stamp_it_laid() {
+        for pixels in [400.0f32, 1200.0, 3600.0, 8000.0] {
+            let brush = Brush { spacing: 0.005, ..plain() };
+            let mut b = StrokeBuilder::new(brush, 28.0, Pointer::Finger);
+            let samples = line(400, pixels);
+            let mut live: Vec<Stamp> = Vec::new();
+            for lot in samples.chunks(8) {
+                live.extend(b.add(lot));
+            }
+            let live_last = live.last().map(|s| s.center.x);
+            let finished = b.finish();
+            let finished_last = finished.last().map(|s| s.center.x);
+            let path_end = Some(pixels);
+            eprintln!(
+                "{pixels} px: {} live (last x {live_last:?}), {} finished (last x {finished_last:?}), path ends {path_end:?}",
+                live.len(),
+                finished.len()
+            );
+        }
+    }
+
     /// A stroke laid as it is drawn, then finished: does its end lay the same stamps the live walk
     /// did? With a taper the walk is re-spaced for its final form, so the stamps can change when the
     /// finger lifts — which the stroke would show as its picture changing.
