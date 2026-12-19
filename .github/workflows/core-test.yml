@@ -43,6 +43,15 @@ jobs:
       # brush's stroke laid across many frames against the same stroke laid in one. Its second is
       # laid over its first's ink, so the two must come out pixel for pixel the same, and no render
       # may cut between the pair — the bands a phone showed were that cut.
+      # His stroke through the frame loop: a long one on a canvas of his size, a frame every lot.
+      - name: A long stroke, through the frame loop
+        timeout-minutes: 40
+        run: |
+          set -o pipefail
+          sudo apt-get update
+          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
+          cargo test -p procraft-core --lib a_long_stroke_keeps_its_ink_to_its_end_through_the_frame_loop \
+            -- --nocapture --test-threads=1 2>&1 | tail -30
       # The core's own draw path, on the software GPU: the same dual brush stroke laid across many
       # frames against one laid in one, pixel for pixel, with no render cutting between a pair.
       - name: The core's stroke, on lavapipe

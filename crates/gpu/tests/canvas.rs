@@ -7264,3 +7264,39 @@ fn a_long_nibs_stroke_with_its_tip_against_the_same_stroke_without() {
     eprintln!("(x, without tip, with tip): {samples:?}");
     eprintln!("ink lost in {lost} columns; last ink x {last_plain} without a tip, x {last_tipped} with one");
 }
+
+#[test]
+fn a_long_nibs_stroke_with_its_tip_when_the_frames_cut() {
+    let Some(gpu) = gpu() else { return };
+    let _check = NoErrors(&gpu);
+    let (w, h) = (4096u32, 512u32);
+    let run = |with_tip: bool| -> Vec<u8> {
+        let mut doc = Document::new(w, h);
+        let mut canvas = Canvas::new(&gpu, &doc).unwrap();
+        let style = StrokeStyle { hardness: 0.92, ..StrokeStyle::new(StrokeTool::Paint, [0.0, 0.0, 0.0], 0.8) };
+        canvas.set_stamps_at_once(1);
+        canvas.begin_stroke(doc.current(), style);
+        // a long flat nib, a stamp every half pixel, lots of eight as a finger's samples come
+        let stamps: Vec<Stamp> = (0..3600)
+            .map(|k| Stamp { angle: 0.2, roundness: 0.12, ..dot(Vec2::new(200.0 + k as f32 * 0.5, 256.0), 40.0) })
+            .collect();
+        for lot in stamps.chunks(8) {
+            canvas.add_stamps(lot);
+            if with_tip {
+                canvas.set_tip(lot);
+            }
+            canvas.render(&gpu, &mut doc, None);
+        }
+        canvas.end_stroke();
+        canvas.render(&gpu, &mut doc, None);
+        canvas.read_layer(&gpu, doc.current()).unwrap()
+    };
+    let (plain, tipped) = (run(false), run(true));
+    let alpha = |px: &[u8], x: u32| px[(((256 * w) + x) * 4) as usize + 3];
+    let samples: Vec<(u32, u8, u8)> = (0..18).map(|k| (200 + k * 150, alpha(&plain, 200 + k * 150), alpha(&tipped, 200 + k * 150))).collect();
+    let lost: usize = (200..3800).filter(|&x| alpha(&tipped, x) + 8 < alpha(&plain, x)).count();
+    let last_plain = (0..w).rev().find(|&x| alpha(&plain, x) > 8).unwrap_or(0);
+    let last_tipped = (0..w).rev().find(|&x| alpha(&tipped, x) > 8).unwrap_or(0);
+    eprintln!("cut frames (x, without tip, with tip): {samples:?}");
+    eprintln!("cut frames: ink lost in {lost} columns; last ink x {last_plain} without a tip, x {last_tipped} with one");
+}
