@@ -164,6 +164,11 @@ const DRY_FRAME_MS: f64 = 20.0;
 /// The least work of a stroke's textures a render lays however slow the GPU seems: a few big
 /// stamps (see [`stamp_work`]).
 const DRY_LEAST: u64 = 16 << 20;
+
+/// How many renders lay a stroke's queued work to its end when the finger lifts (see
+/// [`Canvas::drain_stroke`]): each one bounded by the frame's own GPU time, so the last frames of a
+/// stroke are a few long ones rather than many short ones, and never unbounded.
+const DRAIN_RENDERS: u32 = 3;
 /// What a stamp counts for besides the pixels it covers; and a stamp painted in place, a compute
 /// pass for each, for each pixel and for itself.
 const STAMP_WORK: u64 = 1 << 10;
@@ -3539,6 +3544,13 @@ pub struct Canvas {
     /// The stamps the open stroke has been given (see [`Canvas::replace_stamps`]): for the
     /// measurement switch's end of a stroke.
     stroke_stamps: u32,
+    /// How many of the open stroke's stamps are in its texture already: what is left of the stroke
+    /// is `stroke_stamps - stroke_laid` (for the measurement switch's end of a stroke).
+    stroke_laid: u32,
+    /// Renders left that lay the open stroke's queued work to its end before its commit, at the
+    /// frame's own time and no piece budget (see [`Canvas::drain_stroke`]): set when the finger
+    /// lifts, so the stroke is whole when it is committed rather than filling in after it.
+    drain_frames_left: u32,
     /// Whether the open stroke's whole re-lay is being laid into its second texture while the screen
     /// still shows the stroke as it was (see [`Canvas::replace_stamps`]): the one it was laid into
     /// takes its place when it is committed, so nothing is cleared in view.
@@ -3999,6 +4011,8 @@ impl Canvas {
             dry_laid_most: 0,
             relay_swap: false,
             stroke_stamps: 0,
+            stroke_laid: 0,
+            drain_frames_left: 0,
             in_place_debt: 0,
             strokes_committed: 0,
             last_swap: false,
@@ -4535,6 +4549,8 @@ impl Canvas {
         // (a re-lay left by a stroke that never reached its commit: this stroke's own to lay)
         self.relay_swap = false;
         self.stroke_stamps = 0;
+        self.stroke_laid = 0;
+        self.drain_frames_left = 0;
         self.in_place_debt = 0;
         self.last_swap = false;
         self.relay_pieces = 0;
@@ -4697,6 +4713,20 @@ impl Canvas {
         self.push_stamps(stamps, false);
         keep_laid(&mut self.laid, stamps);
         self.laid_count += stamps.len();
+    }
+
+    /// Lays the open stroke's queued work to its end in the renders that follow, at the frame's own
+    /// time rather than a piece budget: asked for when the finger lifts, so the stroke is whole by
+    /// the time it is committed. A bounded few renders, each no longer than a frame's own GPU time
+    /// (see `IN_PLACE_FRAME_MS`); what is left after them is laid as it always was.
+    pub fn drain_stroke(&mut self) {
+        self.drain_frames_left = DRAIN_RENDERS;
+    }
+
+    /// The open stroke's stamps still queued (its own, not the whole queue's): for the measurement
+    /// switch's end of a stroke.
+    pub fn stroke_unlaid(&self) -> u32 {
+        self.stroke_stamps.saturating_sub(self.stroke_laid)
     }
 
     /// The stamps queued and not laid yet: what a stroke has still to lay (for the measurement
@@ -7400,10 +7430,15 @@ impl Canvas {
             {
                 let work = stamps_work(instances, full, true);
                 let ms = in_place_rate.map_or(0.0, |rate| work as f64 / rate);
-                let past_own = in_place_laid > 0 && in_place_laid.saturating_add(work) > in_place_most;
-                let past_both = spent_ms > 0.0
-                    && spent_ms + ms > IN_PLACE_FRAME_MS
-                    && in_place_laid.saturating_add(work) > IN_PLACE_LEAST;
+                // (draining a stroke's end: no piece budget, only the frame's own time, doubled)
+                let (own_most, frame_ms) = if self.drain_frames_left > 0 {
+                    (u64::MAX, IN_PLACE_FRAME_MS * 2.0)
+                } else {
+                    (in_place_most, IN_PLACE_FRAME_MS)
+                };
+                let past_own = in_place_laid > 0 && in_place_laid.saturating_add(work) > own_most;
+                let past_both =
+                    spent_ms > 0.0 && spent_ms + ms > frame_ms && in_place_laid.saturating_add(work) > IN_PLACE_LEAST;
                 if past_own || past_both {
                     let rest: Vec<Op> = std::iter::once(op).chain(ops.by_ref()).collect();
                     self.hold_or_catch_up(&rest, relay_until.is_some());
@@ -7418,9 +7453,13 @@ impl Canvas {
             {
                 let work = stamps_work(instances, full, false);
                 let ms = dry_rate.map_or(0.0, |rate| work as f64 / rate);
-                let past_own = dry_laid > 0 && dry_laid.saturating_add(work) > dry_most;
-                let past_both =
-                    spent_ms > 0.0 && spent_ms + ms > IN_PLACE_FRAME_MS && dry_laid.saturating_add(work) > DRY_LEAST;
+                let (own_most, frame_ms) = if self.drain_frames_left > 0 {
+                    (u64::MAX, IN_PLACE_FRAME_MS * 2.0)
+                } else {
+                    (dry_most, IN_PLACE_FRAME_MS)
+                };
+                let past_own = dry_laid > 0 && dry_laid.saturating_add(work) > own_most;
+                let past_both = spent_ms > 0.0 && spent_ms + ms > frame_ms && dry_laid.saturating_add(work) > DRY_LEAST;
                 if past_own || past_both {
                     let rest: Vec<Op> = std::iter::once(op).chain(ops.by_ref()).collect();
                     self.hold_or_catch_up(&rest, relay_until.is_some());
@@ -7531,6 +7570,10 @@ impl Canvas {
                 }
                 Op::Stamps { instances, wet, times, style, clear, pencil, second, carry, .. } => {
                     let count = u32::try_from(instances.len()).unwrap_or(u32::MAX);
+                    // (the measurement switch: what of the open stroke is in its texture already)
+                    if self.active.is_some() && !second {
+                        self.stroke_laid = self.stroke_laid.saturating_add(count);
+                    }
                     let first = next_instance;
                     next_instance = next_instance.saturating_add(count);
                     let (grain, grain_scale, grain_depth) =
@@ -8624,6 +8667,12 @@ impl Canvas {
         self.renders = self.renders.wrapping_add(1);
         self.park_extra(gpu, doc);
         self.pack_history(gpu);
+        // (a render spent on draining a stroke's end, and let go the moment nothing is left)
+        if self.ops.is_empty() {
+            self.drain_frames_left = 0;
+        } else {
+            self.drain_frames_left = self.drain_frames_left.saturating_sub(1);
+        }
         // what the frames could not lay is laid by the ones after: the debt grows while it stays
         // behind and is let go the moment nothing is left (see `in_place_most`)
         if self.ops.is_empty() {

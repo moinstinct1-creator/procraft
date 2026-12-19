@@ -775,6 +775,7 @@ pub(crate) struct State {
     /// switch's end of a stroke.
     pub(crate) lift_at: Option<std::time::Instant>,
     pub(crate) unlaid_at_lift: u32,
+    pub(crate) queue_at_lift: u32,
     /// A time-lapse frame asked for while frames are drawn, for this time-lapse: the frame that
     /// has laid what the frames lay a share at a time takes its picture (see
     /// [`State::take_lapse_picture`]).
@@ -2328,6 +2329,7 @@ impl CanvasSession {
             last_stroke_end: None,
             lift_at: None,
             unlaid_at_lift: 0,
+            queue_at_lift: 0,
             lapse_wanted: None,
             lapse_keeper: crate::timelapse::FrameKeeper::default(),
             pad_strokes: None,
@@ -2913,7 +2915,13 @@ impl CanvasSession {
         self.shared.forget_painted_turn();
         // the measurement switch: what the finger left still to lay, and when it left
         st.lift_at = Some(std::time::Instant::now());
-        st.unlaid_at_lift = st.canvas.as_ref().map_or(0, |canvas| canvas.queued_stamps());
+        st.unlaid_at_lift = st.canvas.as_ref().map_or(0, |canvas| canvas.stroke_unlaid());
+        st.queue_at_lift = st.canvas.as_ref().map_or(0, |canvas| canvas.queued_stamps());
+        // the stroke's own queued work is laid to its end before its commit shows, in a bounded few
+        // renders (see `Canvas::drain_stroke`): the line is whole when he lifts, not after it
+        if let Some(canvas) = st.canvas.as_mut() {
+            canvas.drain_stroke();
+        }
         // (the input waiting for the canvas came before)
         self.shared.take_queued_input(st);
         let mut samples = samples;

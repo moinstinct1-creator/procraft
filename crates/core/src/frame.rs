@@ -29,6 +29,8 @@ pub struct StrokeEnd {
     /// The pieces the re-lay was laid in, and the lots the stroke was laid over.
     pub pieces: u32,
     pub lots: u32,
+    /// The stamps of the whole canvas queue at the lift (the stroke's own are `unlaid`).
+    pub queue: u32,
 }
 
 #[uniffi::export]
@@ -158,6 +160,7 @@ impl State {
                     swap: canvas.swapped(),
                     pieces: canvas.relay_pieces(),
                     lots: canvas.stroke_lots(),
+                    queue: self.queue_at_lift,
                 });
             }
         }
