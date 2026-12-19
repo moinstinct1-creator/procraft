@@ -7335,3 +7335,203 @@ fn several_tips_before_a_frame_take_back_only_themselves() {
     let samples: Vec<(u32, u8, u8)> = (0..8).map(|k| (120 + k * 100, alpha(&one, 120 + k * 100), alpha(&many, 120 + k * 100))).collect();
     eprintln!("(x, one tip a frame, four tips a frame): {samples:?}; ink lost in {lost} columns");
 }
+
+/// One stamp of a long flat nib, turned as his is: does it come out as the shape, or as horizontal
+/// strips? The alpha down a column through its middle, and how many empty rows there are inside it.
+#[test]
+fn one_turned_flat_nib_stamp_is_not_strips() {
+    let Some(gpu) = gpu() else { return };
+    let _check = NoErrors(&gpu);
+    for angle in [0.0f32, 0.2, 0.6, 1.2] {
+        let (w, h) = (512u32, 512u32);
+        let mut doc = Document::new(w, h);
+        let mut canvas = Canvas::new(&gpu, &doc).unwrap();
+        let style = StrokeStyle { hardness: 0.92, ..StrokeStyle::new(StrokeTool::Paint, [0.0, 0.0, 0.0], 1.0) };
+        canvas.begin_stroke(doc.current(), style);
+        canvas.add_stamps(&[Stamp { angle, roundness: 0.1, ..dot(Vec2::new(256.0, 256.0), 60.0) }]);
+        canvas.end_stroke();
+        canvas.render(&gpu, &mut doc, None);
+        let layer = canvas.read_layer(&gpu, doc.current()).unwrap();
+        let alpha = |x: u32, y: u32| layer[(((y * w) + x) * 4) as usize + 3];
+        // the column through the middle: the stamp's own extent, and the empty rows inside it
+        let column: Vec<u8> = (150..362).map(|y| alpha(256, y)).collect();
+        let first = column.iter().position(|&a| a > 8).unwrap_or(0);
+        let last = column.iter().rposition(|&a| a > 8).unwrap_or(0);
+        let empty_inside = column[first..=last].iter().filter(|&&a| a <= 8).count();
+        eprintln!("angle {angle}: rows {first}..{last} of the column, {empty_inside} empty rows inside it");
+    }
+}
+
+/// A long flat nib's stroke drawn on a DIAGONAL, as a calligraphy stroke is — every stroke I laid
+/// before was horizontal, where horizontal strips would not show. The ink down a column through the
+/// middle of the stroke: empty rows inside it are the strips.
+#[test]
+fn a_diagonal_flat_nib_stroke_has_no_horizontal_strips() {
+    let Some(gpu) = gpu() else { return };
+    let _check = NoErrors(&gpu);
+    let (w, h) = (1024u32, 1024u32);
+    let mut doc = Document::new(w, h);
+    let mut canvas = Canvas::new(&gpu, &doc).unwrap();
+    let style = StrokeStyle { hardness: 0.92, ..StrokeStyle::new(StrokeTool::Paint, [0.0, 0.0, 0.0], 1.0) };
+    canvas.begin_stroke(doc.current(), style);
+    // from (120, 120) to (900, 880): a diagonal across the canvas, a stamp every half pixel
+    let stamps: Vec<Stamp> = (0..1600)
+        .map(|k| {
+            let t = k as f32 / 1600.0;
+            Stamp { angle: 0.8, roundness: 0.1, ..dot(Vec2::new(120.0 + t * 780.0, 120.0 + t * 760.0), 60.0) }
+        })
+        .collect();
+    for lot in stamps.chunks(8) {
+        canvas.add_stamps(lot);
+        canvas.render(&gpu, &mut doc, None);
+    }
+    canvas.end_stroke();
+    canvas.render(&gpu, &mut doc, None);
+    let layer = canvas.read_layer(&gpu, doc.current()).unwrap();
+    let alpha = |x: u32, y: u32| layer[(((y * w) + x) * 4) as usize + 3];
+    // a column through the middle of the stroke, x = 510
+    let column: Vec<u8> = (0..h).map(|y| alpha(510, y)).collect();
+    let first = column.iter().position(|&a| a > 8).unwrap_or(0);
+    let last = column.iter().rposition(|&a| a > 8).unwrap_or(0);
+    let empty_inside = column[first..=last].iter().filter(|&&a| a <= 8).count();
+    let runs: Vec<(usize, usize)> = {
+        let mut out = Vec::new();
+        let mut start: Option<usize> = None;
+        for y in first..=last {
+            let empty = column[y] <= 8;
+            match (empty, start) {
+                (true, None) => start = Some(y),
+                (false, Some(s)) => {
+                    out.push((s, y));
+                    start = None;
+                }
+                _ => {}
+            }
+        }
+        out
+    };
+    eprintln!("diagonal stroke at x=510: ink rows {first}..{last}, {empty_inside} empty rows inside it");
+    eprintln!("the empty runs (first 12): {:?}", &runs[..runs.len().min(12)]);
+}
+
+#[test]
+fn a_diagonal_big_nib_stroke_on_his_canvas_has_no_strips() {
+    let Some(gpu) = gpu() else { return };
+    let _check = NoErrors(&gpu);
+    let (w, h) = (1760u32, 960u32);
+    let mut doc = Document::new(w, h);
+    let mut canvas = Canvas::new(&gpu, &doc).unwrap();
+    let style = StrokeStyle { hardness: 0.92, ..StrokeStyle::new(StrokeTool::Paint, [0.0, 0.0, 0.0], 1.0) };
+    canvas.begin_stroke(doc.current(), style);
+    // from (120, 120) to (900, 880): a diagonal across the canvas, a stamp every half pixel
+    let stamps: Vec<Stamp> = (0..3200)
+        .map(|k| {
+            let t = k as f32 / 1600.0;
+            Stamp { angle: 0.8, roundness: 0.12, ..dot(Vec2::new(120.0 + t * 1400.0, 140.0 + t * 660.0), 120.0) }
+        })
+        .collect();
+    for lot in stamps.chunks(8) {
+        canvas.add_stamps(lot);
+        canvas.render(&gpu, &mut doc, None);
+    }
+    canvas.end_stroke();
+    canvas.render(&gpu, &mut doc, None);
+    let layer = canvas.read_layer(&gpu, doc.current()).unwrap();
+    let alpha = |x: u32, y: u32| layer[(((y * w) + x) * 4) as usize + 3];
+    // a column through the middle of the stroke, x = 510
+    let column: Vec<u8> = (0..h).map(|y| alpha(760, y)).collect();
+    let first = column.iter().position(|&a| a > 8).unwrap_or(0);
+    let last = column.iter().rposition(|&a| a > 8).unwrap_or(0);
+    let empty_inside = column[first..=last].iter().filter(|&&a| a <= 8).count();
+    let runs: Vec<(usize, usize)> = {
+        let mut out = Vec::new();
+        let mut start: Option<usize> = None;
+        for y in first..=last {
+            let empty = column[y] <= 8;
+            match (empty, start) {
+                (true, None) => start = Some(y),
+                (false, Some(s)) => {
+                    out.push((s, y));
+                    start = None;
+                }
+                _ => {}
+            }
+        }
+        out
+    };
+    eprintln!("his canvas, big nib, diagonal at x=760: ink rows {first}..{last}, {empty_inside} empty rows inside it");
+    eprintln!("the empty runs (first 12): {:?}", &runs[..runs.len().min(12)]);
+}
+
+/// Two strokes with the same long nib in one session, one after the other: does the second come out
+/// solid, or does it inherit the first's trouble? His frames show one stripped and one solid.
+#[test]
+fn two_flat_nib_strokes_in_one_session_are_both_solid() {
+    let Some(gpu) = gpu() else { return };
+    let _check = NoErrors(&gpu);
+    let (w, h) = (1760u32, 960u32);
+    let mut doc = Document::new(w, h);
+    let mut canvas = Canvas::new(&gpu, &doc).unwrap();
+    let style = StrokeStyle { hardness: 0.92, ..StrokeStyle::new(StrokeTool::Paint, [0.0, 0.0, 0.0], 1.0) };
+    let stroke = |canvas: &mut Canvas, doc: &mut Document, up: bool| {
+        canvas.begin_stroke(doc.current(), style);
+        let stamps: Vec<Stamp> = (0..2400)
+            .map(|k| {
+                let t = k as f32 / 2400.0;
+                let (x, y) = if up { (120.0 + t * 1400.0, 800.0 - t * 660.0) } else { (120.0 + t * 1400.0, 140.0 + t * 660.0) };
+                Stamp { angle: 0.8, roundness: 0.12, ..dot(Vec2::new(x, y), 120.0) }
+            })
+            .collect();
+        for lot in stamps.chunks(8) {
+            canvas.add_stamps(lot);
+            canvas.render(&gpu, doc, None);
+        }
+        canvas.end_stroke();
+        canvas.render(&gpu, doc, None);
+    };
+    stroke(&mut canvas, &mut doc, false);
+    stroke(&mut canvas, &mut doc, true);
+    let layer = canvas.read_layer(&gpu, doc.current()).unwrap();
+    let alpha = |x: u32, y: u32| layer[(((y * w) + x) * 4) as usize + 3];
+    for (name, x) in [("first", 760u32), ("second", 760u32)] {
+        let _ = name;
+        let _ = x;
+    }
+    // the first stroke's column, then the second's (they cross the middle at different rows)
+    let first_column: Vec<u8> = (0..480).map(|y| alpha(760, y)).collect();
+    let second_column: Vec<u8> = (480..h).map(|y| alpha(760, y)).collect();
+    let gaps = |column: &[u8]| -> usize {
+        let first = column.iter().position(|&a| a > 8).unwrap_or(0);
+        let last = column.iter().rposition(|&a| a > 8).unwrap_or(0);
+        column[first..=last].iter().filter(|&&a| a <= 8).count()
+    };
+    eprintln!("two strokes: {} empty rows in the first, {} in the second", gaps(&first_column), gaps(&second_column));
+}
+
+#[test]
+fn a_turned_flat_nib_stamp_with_a_shape_image_is_not_strips() {
+    let Some(gpu) = gpu() else { return };
+    let _check = NoErrors(&gpu);
+    for angle in [0.0f32, 0.2, 0.6, 0.8, 1.2] {
+        let (w, h) = (512u32, 512u32);
+        let mut doc = Document::new(w, h);
+        let mut canvas = Canvas::new(&gpu, &doc).unwrap();
+        let style = StrokeStyle {
+            hardness: 0.92,
+            shape: Some(procraft_engine::textures::shape::FLAT),
+            ..StrokeStyle::new(StrokeTool::Paint, [0.0, 0.0, 0.0], 1.0)
+        };
+        canvas.begin_stroke(doc.current(), style);
+        canvas.add_stamps(&[Stamp { angle, roundness: 0.1, ..dot(Vec2::new(256.0, 256.0), 60.0) }]);
+        canvas.end_stroke();
+        canvas.render(&gpu, &mut doc, None);
+        let layer = canvas.read_layer(&gpu, doc.current()).unwrap();
+        let alpha = |x: u32, y: u32| layer[(((y * w) + x) * 4) as usize + 3];
+        // the column through the middle: the stamp's own extent, and the empty rows inside it
+        let column: Vec<u8> = (150..362).map(|y| alpha(256, y)).collect();
+        let first = column.iter().position(|&a| a > 8).unwrap_or(0);
+        let last = column.iter().rposition(|&a| a > 8).unwrap_or(0);
+        let empty_inside = column[first..=last].iter().filter(|&&a| a <= 8).count();
+        eprintln!("angle {angle}: rows {first}..{last} of the column, {empty_inside} empty rows inside it");
+    }
+}
