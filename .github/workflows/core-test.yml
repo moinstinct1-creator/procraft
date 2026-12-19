@@ -43,6 +43,16 @@ jobs:
       # brush's stroke laid across many frames against the same stroke laid in one. Its second is
       # laid over its first's ink, so the two must come out pixel for pixel the same, and no render
       # may cut between the pair — the bands a phone showed were that cut.
+      # The core's own draw path, on the software GPU: the same dual brush stroke laid across many
+      # frames against one laid in one, pixel for pixel, with no render cutting between a pair.
+      - name: The core's stroke, on lavapipe
+        timeout-minutes: 40
+        run: |
+          set -o pipefail
+          sudo apt-get update
+          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
+          cargo test -p procraft-core --lib a_dual_brush_s_stroke_comes_out_the_same_across_frames_as_in_one \
+            -- --nocapture --test-threads=1 2>&1 | tail -30
       - name: The canvas, on lavapipe
         timeout-minutes: 30
         run: |

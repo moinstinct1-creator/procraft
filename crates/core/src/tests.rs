@@ -25374,3 +25374,86 @@ fn time_lapse_hold_back_to_back() {
     assert!(run.last_all, "a stroke missing from the last frame");
     assert!(run.kept as usize >= run.strokes, "{} frames for {} strokes", run.kept, run.strokes);
 }
+
+/// A dual brush's stroke laid across many frames comes out as the same stroke laid in one: a
+/// threshold blend reads its first's ink, and a frame cut between the pair left the second reading
+/// the frames before it, which the stroke showed as bands. Driven through the draw path
+/// (`draw_samples` and `lay_stroke`), not the canvas alone.
+#[test]
+fn a_dual_brush_s_stroke_comes_out_the_same_across_frames_as_in_one() {
+    use procraft_engine::brush::Brush;
+    let Some(s) = session(400, 200) else { return };
+    s.set_brush_size(0.3);
+    s.set_color(0.0, 0.0, 0.0);
+    // the brush: a first that snaps its coverage at a threshold, and a second that multiplies it
+    {
+        let mut guard = s.shared.lock();
+        let st = &mut *guard;
+        let tool = st.tool;
+        let brush = st.brush_mut(tool).unwrap();
+        let mut second = Brush { name: "Second".to_owned(), ..Brush::round_pen() };
+        second.set_setting("spacing", 1.0);
+        brush.secondary = Some(Box::new(second));
+        brush.set_setting("dual_blend", 1.0);
+        brush.set_setting("alpha_threshold", 1.0);
+        brush.set_setting("alpha_threshold_amount", 0.5);
+    }
+    let gpu = s.shared.lock().gpu.clone().unwrap();
+    let format = procraft_gpu::wgpu::TextureFormat::Rgba8Unorm;
+    let texture = gpu.device.create_texture(&procraft_gpu::wgpu::TextureDescriptor {
+        label: Some("window"),
+        size: procraft_gpu::wgpu::Extent3d { width: 400, height: 200, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: procraft_gpu::wgpu::TextureDimension::D2,
+        format,
+        usage: procraft_gpu::wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+    });
+    let view = texture.create_view(&Default::default());
+    let frame = |s: &CanvasSession| {
+        s.draw(&view, format, (400, 200), procraft_engine::profile::Profile::Srgb, std::time::Instant::now());
+        gpu.flush();
+    };
+    let pts: Vec<PenSample> = (0..=150)
+        .map(|i| sample(20.0 + i as f32 * 2.4, 100.0 + (i as f32 * 0.07).sin() * 30.0, f64::from(i) * 8.0))
+        .collect();
+    // the same stroke with a frame every few samples, or with none until its end
+    let drawn = |frames: bool| -> (Vec<u8>, u32) {
+        s.stroke_begin(PointerKind::Finger, pts[..1].to_vec());
+        for lot in pts[1..].chunks(3) {
+            s.stroke_add(lot.to_vec());
+            if frames {
+                frame(&s);
+            }
+        }
+        s.stroke_end(vec![]);
+        for _ in 0..6 {
+            frame(&s);
+        }
+        let mut guard = s.shared.lock();
+        let st = &mut *guard;
+        let id = st.doc.current();
+        let canvas = st.canvas.as_mut().unwrap();
+        canvas.render_finished(&gpu, &mut st.doc);
+        let layer = canvas.read_layer(&gpu, id).unwrap();
+        let splits = canvas.split_pairs();
+        drop(guard);
+        s.undo();
+        (layer, splits)
+    };
+    let (one, one_splits) = drawn(false);
+    let (many, splits) = drawn(true);
+    let most = one
+        .chunks_exact(4)
+        .zip(many.chunks_exact(4))
+        .map(|(a, b)| a.iter().zip(b).map(|(x, y)| u32::from(x.abs_diff(*y))).max().unwrap_or(0))
+        .max()
+        .unwrap_or(0);
+    let differing = one.chunks_exact(4).zip(many.chunks_exact(4)).filter(|(a, b)| a != b).count();
+    eprintln!(
+        "one frame against many: {most} at most per channel, {differing} pixels differ; splits {one_splits} and {splits}"
+    );
+    assert_eq!(splits, 0, "a render split a dual brush's pair");
+    assert_eq!(most, 0, "the stroke came out differently laid across frames");
+}
