@@ -585,10 +585,8 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
         val files = paths.map { java.io.File(it) }.filter { it.isFile }
         if (files.isEmpty()) return
         runCatching {
-            startActivity(
-                io.github.artcraftandroid.procraft.SaveToGalleryActivity.intent(context, files, "image/png")
-                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
+            val intent = io.github.artcraftandroid.procraft.SaveToGalleryActivity.intent(context, files, "image/png")
+            context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 
