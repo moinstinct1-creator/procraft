@@ -166,8 +166,8 @@ const DRY_FRAME_MS: f64 = 20.0;
 const DRY_LEAST: u64 = 16 << 20;
 
 /// How many renders lay a stroke's queued work to its end when the finger lifts (see
-/// [`Canvas::drain_stroke`]): a bounded few, and each stops at the commit, so the drain can never
-/// run on past the stroke it was asked for.
+/// [`Canvas::drain_stroke`]): each one bounded by the frame's own GPU time, so the last frames of a
+/// stroke are a few long ones rather than many short ones, and never unbounded.
 const DRAIN_RENDERS: u32 = 3;
 /// What a stamp counts for besides the pixels it covers; and a stamp painted in place, a compute
 /// pass for each, for each pixel and for itself.
@@ -4588,9 +4588,6 @@ impl Canvas {
 
     /// Draws more of the open stroke's second.
     pub fn add_second_stamps(&mut self, stamps: &[Stamp]) {
-        // (a dual brush's second is the stroke's work too: what is left of the stroke counts it,
-        // see `stroke_unlaid`)
-        self.stroke_stamps = self.stroke_stamps.saturating_add(u32::try_from(stamps.len()).unwrap_or(u32::MAX));
         self.push_stamps_to(stamps, false, true);
         keep_laid(&mut self.laid_second, stamps);
         self.laid_second_count += stamps.len();
@@ -7573,9 +7570,8 @@ impl Canvas {
                 }
                 Op::Stamps { instances, wet, times, style, clear, pencil, second, carry, .. } => {
                     let count = u32::try_from(instances.len()).unwrap_or(u32::MAX);
-                    // (the measurement switch: what of the open stroke is in its textures already,
-                    // its second's among them)
-                    if self.active.is_some() {
+                    // (the measurement switch: what of the open stroke is in its texture already)
+                    if self.active.is_some() && !second {
                         self.stroke_laid = self.stroke_laid.saturating_add(count);
                     }
                     let first = next_instance;
@@ -8671,16 +8667,11 @@ impl Canvas {
         self.renders = self.renders.wrapping_add(1);
         self.park_extra(gpu, doc);
         self.pack_history(gpu);
-        // (a render spent on draining a stroke's end: it goes on until the commit is the next op,
-        // and stops there or on the frames' count — whichever is first, so the drain can never run
-        // on past the stroke it was asked for)
-        if self.drain_frames_left > 0 {
-            let at_commit = self.ops.first().is_some_and(|op| matches!(op, Op::Commit(_) | Op::Cancel));
-            if self.ops.is_empty() || at_commit {
-                self.drain_frames_left = 0;
-            } else {
-                self.drain_frames_left = self.drain_frames_left.saturating_sub(1);
-            }
+        // (a render spent on draining a stroke's end, and let go the moment nothing is left)
+        if self.ops.is_empty() {
+            self.drain_frames_left = 0;
+        } else {
+            self.drain_frames_left = self.drain_frames_left.saturating_sub(1);
         }
         // what the frames could not lay is laid by the ones after: the debt grows while it stays
         // behind and is let go the moment nothing is left (see `in_place_most`)
