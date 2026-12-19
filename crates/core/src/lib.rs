@@ -1790,7 +1790,43 @@ fn lay_stroke(
         }
         Some(SecondEnd::All(all)) => canvas.replace_second_stamps(&all),
     }
+    // the stroke diagnostic: the ink as the stroke laid it, and the composite of it, saved as
+    // pictures at the stroke's end so a stroke that comes out wrong can be looked at as it was laid
+    capture_stroke(canvas);
     canvas.end_stroke();
+}
+
+/// Where the last stroke's two pictures went, for the app to put in the Gallery (empty when the
+/// diagnostic wrote none).
+static STROKE_CAPTURE: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Saves the open stroke's own texture and the composite beside it as PNGs, and keeps their paths
+/// (see [`STROKE_CAPTURE`]). Cheap enough for a stroke's end: two readbacks, once a stroke.
+fn capture_stroke(canvas: &Canvas) {
+    use image::ImageEncoder;
+    let (width, height) = canvas.size();
+    let save = |rgba: &[u8], name: &str| -> Option<String> {
+        let path = std::env::temp_dir().join(name);
+        let file = std::fs::File::create(&path).ok()?;
+        let encoder = image::codecs::png::PngEncoder::new(std::io::BufWriter::new(file));
+        encoder.write_image(rgba, width, height, image::ExtendedColorType::Rgba8).ok()?;
+        Some(path.to_string_lossy().into_owned())
+    };
+    let Ok(raw) = canvas.read_stroke_own() else { return };
+    let Ok(composite) = canvas.read_composite_own() else { return };
+    let number = canvas.strokes_ended();
+    let mut paths = Vec::new();
+    if let Some(path) = save(&raw, &format!("procraft-stroke-{number}-raw.png")) {
+        paths.push(path);
+    }
+    if let Some(path) = save(&composite, &format!("procraft-stroke-{number}-composite.png")) {
+        paths.push(path);
+    }
+    if paths.is_empty() {
+        return;
+    }
+    log::info!("stroke {number}: its ink saved to {} and its composite to {}", paths[0], paths.get(1).map_or("-", String::as_str));
+    *STROKE_CAPTURE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = paths;
 }
 
 /// What a dual brush's second lays as its stroke ends, once the first has: the stamps after the
@@ -2270,6 +2306,12 @@ impl CanvasSession {
 
 #[uniffi::export]
 impl CanvasSession {
+    /// The last stroke's two pictures, its own ink and the composite of it, as file paths: empty
+    /// when none was written. The stroke diagnostic writes them at a stroke's end.
+    pub fn last_stroke_capture(&self) -> Vec<String> {
+        STROKE_CAPTURE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
+    }
+
     /// A new artwork of `width` × `height` pixels.
     #[uniffi::constructor]
     pub fn new(width: u32, height: u32) -> Arc<CanvasSession> {

@@ -12981,6 +12981,25 @@ impl Canvas {
         read_texture(gpu, &self.composite, self.width, self.height)
     }
 
+    /// The open stroke's own texture as pixels (premultiplied RGBA8): the ink as the stroke laid it,
+    /// before it goes into its layer. For the stroke diagnostic, which saves it beside the
+    /// composite so a stroke that comes out wrong can be looked at as it was laid. Its texture is
+    /// Rgba16Float, so it is read as half floats and converted here.
+    pub fn read_stroke_own(&self) -> Result<Vec<u8>, GpuError> {
+        self.read_stroke(&self.gpu)
+    }
+
+    /// The composite as last rendered, read with this canvas's own device (see
+    /// [`Canvas::read_composite`]).
+    pub fn read_composite_own(&self) -> Result<Vec<u8>, GpuError> {
+        self.read_composite(&self.gpu)
+    }
+
+    pub fn read_stroke(&self, gpu: &Gpu) -> Result<Vec<u8>, GpuError> {
+        let halves = start_reading_halves(gpu, &self.stroke, IRect::from_size(self.width, self.height)).pixels()?;
+        Ok(halves_to_pixels(&halves))
+    }
+
     /// The composite's pixel at canvas pixel (`x`, `y`) as last rendered (premultiplied RGBA8);
     /// none off the canvas. Waits for the GPU.
     pub fn read_composite_pixel(&self, gpu: &Gpu, x: u32, y: u32) -> Option<[u8; 4]> {
@@ -15803,6 +15822,80 @@ impl Readback {
 pub fn most_resident(budget: u64, width: u32, height: u32) -> usize {
     let per = u64::from(width) * u64::from(height) * 4;
     if budget == 0 { usize::MAX } else { usize::try_from(budget / per.max(1)).unwrap_or(usize::MAX).max(1) }
+}
+
+/// [`start_reading_part`] for a texture of half-float pixels (8 bytes each): the rows come back as
+/// they are, to be turned into pixels by [`halves_to_pixels`]. For the stroke's own texture, which
+/// is Rgba16Float and which the canvas's own readback path, four bytes a pixel, cannot take.
+fn start_reading_halves(gpu: &Gpu, texture: &wgpu::Texture, rect: IRect) -> Readback {
+    let (width, height) = (rect.width(), rect.height());
+    let row = width as usize * 8;
+    let padded = row.div_ceil(256) * 256;
+    let size = padded as u64 * u64::from(height);
+    let buffer = gpu.readback_buffer(size);
+    let invalid = gpu.device.push_error_scope(wgpu::ErrorFilter::Validation);
+    let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("readback") });
+    gpu.copy_texture_to_buffer(
+        &mut encoder,
+        copy_at(texture, rect.x0, rect.y0),
+        wgpu::TexelCopyBufferInfo {
+            buffer: &buffer,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(padded as u32),
+                rows_per_image: Some(height),
+            },
+        },
+        extent(width, height),
+    );
+    gpu.queue.submit([encoder.finish()]);
+    let failed = pollster::block_on(invalid.pop());
+    let (tx, mapped) = mpsc::channel();
+    buffer.slice(..size).map_async(wgpu::MapMode::Read, move |r| {
+        let _ = tx.send(r);
+    });
+    if let Some(why) = failed {
+        return Readback::Failed(format!("reading the stroke back: {why}"));
+    }
+    Readback::Copying {
+        device: gpu.device.clone(),
+        lost: gpu.lost.clone(),
+        buffer,
+        size,
+        kept: gpu.readbacks.clone(),
+        row,
+        padded,
+        mapped,
+    }
+}
+
+/// Half floats (RGBA, 8 bytes a pixel) as premultiplied pixels (4 bytes each), rounded and held to
+/// 0..1.
+fn halves_to_pixels(halves: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(halves.len() / 2);
+    for pair in halves.chunks_exact(2) {
+        let bits = u16::from_le_bytes([pair[0], pair[1]]);
+        out.push((half_to_unit(bits) * 255.0 + 0.5).clamp(0.0, 255.0) as u8);
+    }
+    out
+}
+
+/// A half float's value, 0 for anything at or below zero and 1 for anything at or above one.
+fn half_to_unit(bits: u16) -> f32 {
+    let sign = (bits >> 15) & 1;
+    let exponent = (bits >> 10) & 0x1f;
+    let mantissa = bits & 0x3ff;
+    let value = match exponent {
+        0 => (mantissa as f32) * 2f32.powi(-24),
+        0x1f => {
+            if mantissa == 0 {
+                return if sign == 1 { 0.0 } else { 1.0 };
+            }
+            return 1.0;
+        }
+        _ => (1.0 + (mantissa as f32) / 1024.0) * 2f32.powi(i32::from(exponent) - 15),
+    };
+    if sign == 1 { 0.0 } else { value }
 }
 
 /// Starts reading a texture of 4-byte pixels back from the GPU: its copy is queued now.
