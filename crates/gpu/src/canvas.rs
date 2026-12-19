@@ -169,6 +169,25 @@ const DRY_LEAST: u64 = 16 << 20;
 /// [`Canvas::drain_stroke`]): each one bounded by the frame's own GPU time, so the last frames of a
 /// stroke are a few long ones rather than many short ones, and never unbounded.
 const DRAIN_RENDERS: u32 = 3;
+
+/// What a render lays of a stroke's stamps: the most work of one piece, and the frame's own time
+/// (see `in_place_most`, `dry_most`, [`QUEUE_DEEP_WORK`] and [`Canvas::drain_stroke`]). `None` for the
+/// time while draining: no rate-based cut at all.
+fn frame_share(draining: bool, deep: bool, base: u64, frame_ms: f64) -> (u64, Option<f64>) {
+    if draining {
+        (u64::MAX, None)
+    } else if deep {
+        (QUEUE_DEEP_WORK, Some(frame_ms * 2.0))
+    } else {
+        (base, Some(frame_ms))
+    }
+}
+
+/// The work a stroke's queued stamps may reach before the frames lay more than their share (see
+/// `QUEUE_DEEP`): a dual brush's second can arrive faster than the frames lay it, and every commit
+/// waits behind whatever is queued before it. Nothing is dropped or coalesced to hold the mark — the
+/// frames simply lay up to this much a render until the queue is back under it.
+const QUEUE_DEEP_WORK: u64 = 128 << 20; // about 60 stamps of a 120 px nib
 /// What a stamp counts for besides the pixels it covers; and a stamp painted in place, a compute
 /// pass for each, for each pixel and for itself.
 const STAMP_WORK: u64 = 1 << 10;
@@ -4729,6 +4748,21 @@ impl Canvas {
         self.stroke_stamps.saturating_sub(self.stroke_laid)
     }
 
+    /// The work of the stamps queued and not laid yet (see `QUEUE_DEEP_WORK`): what the frames have
+    /// still to lay, by the same measure their budgets use.
+    fn queue_work(&self) -> u64 {
+        let full = self.full();
+        self.ops
+            .iter()
+            .map(|op| match op {
+                Op::Stamps { instances, style, second, .. } => {
+                    stamps_work(instances, full, style.in_place() && !second)
+                }
+                _ => 0,
+            })
+            .fold(0u64, u64::saturating_add)
+    }
+
     /// The stamps queued and not laid yet: what a stroke has still to lay (for the measurement
     /// switch's end of a stroke).
     pub fn queued_stamps(&self) -> u32 {
@@ -7391,6 +7425,8 @@ impl Canvas {
         let dry_rate = self.dry_rate_set.or(self.dry_rate).filter(|_| target_shown && self.dry_paced);
         let mut spent_ms = 0.0f64;
         self.catching_up = false;
+        // (the queue over its mark: this render lays more than its share, see `QUEUE_DEEP_WORK`)
+        let deep = self.queue_work() > QUEUE_DEEP_WORK;
         let full = self.full();
         let mut ops = ops.into_iter();
         while let Some(op) = ops.next() {
@@ -7431,14 +7467,14 @@ impl Canvas {
                 let work = stamps_work(instances, full, true);
                 let ms = in_place_rate.map_or(0.0, |rate| work as f64 / rate);
                 // (draining a stroke's end: no piece budget, only the frame's own time, doubled)
-                let (own_most, frame_ms) = if self.drain_frames_left > 0 {
-                    (u64::MAX, IN_PLACE_FRAME_MS * 2.0)
-                } else {
-                    (in_place_most, IN_PLACE_FRAME_MS)
-                };
+                // (draining a stroke's end: no piece budget and no rate-based cut, so it lays to
+                // the commit whatever the GPU was measured at — 1.0.46's behaviour on purpose; and
+                // a queue over its mark lays more than its share until it is back under it)
+                let (own_most, frame_ms) = frame_share(self.drain_frames_left > 0, deep, in_place_most, IN_PLACE_FRAME_MS);
                 let past_own = in_place_laid > 0 && in_place_laid.saturating_add(work) > own_most;
-                let past_both =
-                    spent_ms > 0.0 && spent_ms + ms > frame_ms && in_place_laid.saturating_add(work) > IN_PLACE_LEAST;
+                let past_both = frame_ms.is_some_and(|frame_ms| {
+                    spent_ms > 0.0 && spent_ms + ms > frame_ms && in_place_laid.saturating_add(work) > IN_PLACE_LEAST
+                });
                 if past_own || past_both {
                     let rest: Vec<Op> = std::iter::once(op).chain(ops.by_ref()).collect();
                     self.hold_or_catch_up(&rest, relay_until.is_some());
@@ -7453,13 +7489,11 @@ impl Canvas {
             {
                 let work = stamps_work(instances, full, false);
                 let ms = dry_rate.map_or(0.0, |rate| work as f64 / rate);
-                let (own_most, frame_ms) = if self.drain_frames_left > 0 {
-                    (u64::MAX, IN_PLACE_FRAME_MS * 2.0)
-                } else {
-                    (dry_most, IN_PLACE_FRAME_MS)
-                };
+                let (own_most, frame_ms) = frame_share(self.drain_frames_left > 0, deep, dry_most, IN_PLACE_FRAME_MS);
                 let past_own = dry_laid > 0 && dry_laid.saturating_add(work) > own_most;
-                let past_both = spent_ms > 0.0 && spent_ms + ms > frame_ms && dry_laid.saturating_add(work) > DRY_LEAST;
+                let past_both = frame_ms.is_some_and(|frame_ms| {
+                    spent_ms > 0.0 && spent_ms + ms > frame_ms && dry_laid.saturating_add(work) > DRY_LEAST
+                });
                 if past_own || past_both {
                     let rest: Vec<Op> = std::iter::once(op).chain(ops.by_ref()).collect();
                     self.hold_or_catch_up(&rest, relay_until.is_some());
@@ -15780,6 +15814,23 @@ mod tests {
     }
 
     use super::*;
+
+    /// A render's share of a stroke's stamps: a queue over its mark lays the mark's work a render
+    /// (twice the frame's own time) until it is back under it; a stroke being drained lays with no
+    /// piece budget and no rate-based cut at all, whatever the GPU was measured at; and an ordinary
+    /// frame lays what the budgets say.
+    #[test]
+    fn a_deep_queue_lays_more_a_frame_and_a_drain_lays_without_a_rate() {
+        let (most, ms) = frame_share(false, false, 16 << 20, 33.0);
+        assert_eq!((most, ms), (16 << 20, Some(33.0)), "an ordinary frame");
+        let (most, ms) = frame_share(false, true, 16 << 20, 33.0);
+        assert_eq!((most, ms), (QUEUE_DEEP_WORK, Some(66.0)), "over the mark: the mark's work, twice the time");
+        assert!(most >= QUEUE_DEEP_WORK, "a render over the mark lays at least the mark");
+        let (most, ms) = frame_share(true, false, 16 << 20, 33.0);
+        assert_eq!((most, ms), (u64::MAX, None), "draining: no piece budget, no rate-based cut");
+        let (most, ms) = frame_share(true, true, 16 << 20, 33.0);
+        assert_eq!((most, ms), (u64::MAX, None), "draining is draining, mark or no mark");
+    }
 
     /// The stroke's carry goes from one of a symmetry's copies to another only before a piece that
     /// works in another's: what the next stamp of the copy going out reads of it goes aside, and what
