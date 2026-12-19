@@ -166,19 +166,9 @@ const DRY_FRAME_MS: f64 = 20.0;
 const DRY_LEAST: u64 = 16 << 20;
 
 /// How many renders lay a stroke's queued work to its end when the finger lifts (see
-/// [`Canvas::drain_stroke`]): each one bounded by the frame's own GPU time, so the last frames of a
-/// stroke are a few long ones rather than many short ones, and never unbounded.
-const DRAIN_RENDERS: u32 = 6;
-
-/// The most GPU time one stroke's drain spends before its commit, across all its renders (see
-/// [`Canvas::drain_stroke`]): past this the commit waits for the frames that follow, as it always
-/// did, rather than the lift hanging on a queue the GPU cannot clear.
-const DRAIN_MS_MOST: f64 = 300.0;
-
-/// The most work one drain render lays, whatever the GPU's rate is taken to be: the time bound
-/// above needs a rate to work with, and a canvas that has not measured one yet would otherwise lay
-/// its whole queue in a single frame (see [`Canvas::drain_stroke`]).
-const DRAIN_WORK_MOST: u64 = WORK_AT_ONCE * 2; // a hard cap, rate or no rate
+/// [`Canvas::drain_stroke`]): a bounded few, and each stops at the commit, so the drain can never
+/// run on past the stroke it was asked for.
+const DRAIN_RENDERS: u32 = 3;
 /// What a stamp counts for besides the pixels it covers; and a stamp painted in place, a compute
 /// pass for each, for each pixel and for itself.
 const STAMP_WORK: u64 = 1 << 10;
@@ -3561,9 +3551,6 @@ pub struct Canvas {
     /// frame's own time and no piece budget (see [`Canvas::drain_stroke`]): set when the finger
     /// lifts, so the stroke is whole when it is committed rather than filling in after it.
     drain_frames_left: u32,
-    /// The GPU time the renders of one drain have spent so far (see [`Canvas::drain_stroke`]): the
-    /// whole drain stops at [`DRAIN_MS_MOST`].
-    drain_ms_spent: f64,
     /// Whether the open stroke's whole re-lay is being laid into its second texture while the screen
     /// still shows the stroke as it was (see [`Canvas::replace_stamps`]): the one it was laid into
     /// takes its place when it is committed, so nothing is cleared in view.
@@ -4026,7 +4013,6 @@ impl Canvas {
             stroke_stamps: 0,
             stroke_laid: 0,
             drain_frames_left: 0,
-            drain_ms_spent: 0.0,
             in_place_debt: 0,
             strokes_committed: 0,
             last_swap: false,
@@ -4565,7 +4551,6 @@ impl Canvas {
         self.stroke_stamps = 0;
         self.stroke_laid = 0;
         self.drain_frames_left = 0;
-        self.drain_ms_spent = 0.0;
         self.in_place_debt = 0;
         self.last_swap = false;
         self.relay_pieces = 0;
@@ -4739,7 +4724,6 @@ impl Canvas {
     /// (see `IN_PLACE_FRAME_MS`); what is left after them is laid as it always was.
     pub fn drain_stroke(&mut self) {
         self.drain_frames_left = DRAIN_RENDERS;
-        self.drain_ms_spent = 0.0;
     }
 
     /// The open stroke's stamps still queued (its own, not the whole queue's): for the measurement
@@ -7451,7 +7435,7 @@ impl Canvas {
                 let ms = in_place_rate.map_or(0.0, |rate| work as f64 / rate);
                 // (draining a stroke's end: no piece budget, only the frame's own time, doubled)
                 let (own_most, frame_ms) = if self.drain_frames_left > 0 {
-                    (DRAIN_WORK_MOST, IN_PLACE_FRAME_MS * 2.0)
+                    (u64::MAX, IN_PLACE_FRAME_MS * 2.0)
                 } else {
                     (in_place_most, IN_PLACE_FRAME_MS)
                 };
@@ -7473,7 +7457,7 @@ impl Canvas {
                 let work = stamps_work(instances, full, false);
                 let ms = dry_rate.map_or(0.0, |rate| work as f64 / rate);
                 let (own_most, frame_ms) = if self.drain_frames_left > 0 {
-                    (DRAIN_WORK_MOST, IN_PLACE_FRAME_MS * 2.0)
+                    (u64::MAX, IN_PLACE_FRAME_MS * 2.0)
                 } else {
                     (dry_most, IN_PLACE_FRAME_MS)
                 };
@@ -8688,14 +8672,12 @@ impl Canvas {
         self.park_extra(gpu, doc);
         self.pack_history(gpu);
         // (a render spent on draining a stroke's end: it goes on until the commit is the next op,
-        // and stops there, on the frames' count, or on the whole drain's time — whichever is first,
-        // so the lift can never hang)
+        // and stops there or on the frames' count — whichever is first, so the drain can never run
+        // on past the stroke it was asked for)
         if self.drain_frames_left > 0 {
-            self.drain_ms_spent += spent_ms;
             let at_commit = self.ops.first().is_some_and(|op| matches!(op, Op::Commit(_) | Op::Cancel));
-            if self.ops.is_empty() || at_commit || self.drain_ms_spent >= DRAIN_MS_MOST {
+            if self.ops.is_empty() || at_commit {
                 self.drain_frames_left = 0;
-                self.drain_ms_spent = 0.0;
             } else {
                 self.drain_frames_left = self.drain_frames_left.saturating_sub(1);
             }
