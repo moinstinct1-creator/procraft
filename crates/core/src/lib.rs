@@ -1560,14 +1560,44 @@ fn draw_samples(
     // stamps turn to the way it goes, or (holding its start) once that is known, as the stroke's
     // own are: else its end found them changed and laid all of it again, a second or more after
     // a long stroke's lift on a tablet
-    if let Some(second) = second {
+    //
+    // its stamps are queued after its first's, never before: a second is laid over the first's ink,
+    // and the render that lays one of the pair must lay the other in the same one (see the cut in
+    // `Canvas`'s render, which cannot fall between the two), or a threshold blend bakes the
+    // difference in as bands along the stroke
+    let second_later = second.map(|second| {
         let added = second.add(samples);
         if second.take_turned() {
-            canvas.replace_second_stamps(&guide::mirrored(guide, &second.placed_stamps()));
+            SecondLater::Replace(guide::mirrored(guide, &second.placed_stamps()).into_owned())
         } else {
-            canvas.add_second_stamps(&guide::mirrored(guide, &added));
+            SecondLater::Add(guide::mirrored(guide, &added).into_owned())
+        }
+    });
+    let laid = draw_first(canvas, builder, samples, guide, ahead_later);
+    if let Some(later) = second_later {
+        match later {
+            SecondLater::Replace(stamps) => canvas.replace_second_stamps(&stamps),
+            SecondLater::Add(stamps) => canvas.add_second_stamps(&stamps),
         }
     }
+    laid
+}
+
+/// What a dual brush's second queues once its first's stamps for the same samples are queued:
+/// all of it again as it now goes, or just what these samples added.
+enum SecondLater {
+    Replace(Vec<procraft_engine::stroke::Stamp>),
+    Add(Vec<procraft_engine::stroke::Stamp>),
+}
+
+/// [`draw_samples`]'s first: the stroke's own stamps for `samples`, queued.
+fn draw_first(
+    canvas: &mut Canvas,
+    builder: &mut StrokeBuilder,
+    samples: &[Sample],
+    guide: &procraft_engine::guide::Guide,
+    ahead_later: bool,
+) -> bool {
     // a smudge shows no tip, and lays its stamps for good as they come, the paint under them
     // moved: those its end taper may still reach wait until it no longer does, laid tapered if
     // the stroke ends first
@@ -1703,14 +1733,20 @@ fn lay_stroke(
     let in_order = guide.copies(Vec2::ZERO).is_empty();
     // (where its end changes what was laid, it is laid again from the first changed, from a mark
     // before it, made only from there)
-    if let Some(mut second) = second {
+    // (its second's final stamps are worked out now but laid after the first's: the second is laid
+    // over the first's ink and its threshold reads it, so the first's must be in the same render,
+    // and before it — laid first, the second's threshold read the first's ink from the frames
+    // before, and the stroke came out in bands where those fell)
+    let second_end = second.map(|mut second| {
         let laid = canvas.laid_second_count().filter(|_| in_order);
         match laid.and_then(|n| Some((n, second.finish_changed(n)?))) {
-            Some((n, (from, rest))) if from == n => canvas.end_second_with(&rest),
-            Some((_, (from, rest))) if canvas.replace_second_stamps_after(from, &rest) => {}
-            _ => canvas.replace_second_stamps(&guide::mirrored(guide, &second.finish())),
+            Some((n, (from, rest))) if from == n => SecondEnd::Rest(rest),
+            Some((_, (from, rest))) => {
+                SecondEnd::After { from, rest, all: guide::mirrored(guide, &second.finish()).into_owned() }
+            }
+            None => SecondEnd::All(guide::mirrored(guide, &second.finish()).into_owned()),
         }
-    }
+    });
     // a smudge, or an adjustment painted on, has laid its stamps for good as they came (a smudge
     // whose end taper reaches back, those it no longer reaches: the rest are laid now, tapered,
     // their spacing walked again as the taper thins them)
@@ -1743,7 +1779,26 @@ fn lay_stroke(
             }
         }
     }
+    // the second's final stamps, after the first's: over the ink they are laid on
+    match second_end {
+        None => {}
+        Some(SecondEnd::Rest(rest)) => canvas.end_second_with(&rest),
+        Some(SecondEnd::After { from, rest, all }) => {
+            if !canvas.replace_second_stamps_after(from, &rest) {
+                canvas.replace_second_stamps(&all);
+            }
+        }
+        Some(SecondEnd::All(all)) => canvas.replace_second_stamps(&all),
+    }
     canvas.end_stroke();
+}
+
+/// What a dual brush's second lays as its stroke ends, once the first has: the stamps after the
+/// ones it laid, from those on, or all of them again (see [`lay_stroke`]).
+enum SecondEnd {
+    Rest(Vec<procraft_engine::stroke::Stamp>),
+    After { from: usize, rest: Vec<procraft_engine::stroke::Stamp>, all: Vec<procraft_engine::stroke::Stamp> },
+    All(Vec<procraft_engine::stroke::Stamp>),
 }
 
 pub(crate) struct Shared {

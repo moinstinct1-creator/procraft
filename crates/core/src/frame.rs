@@ -31,6 +31,8 @@ pub struct StrokeEnd {
     pub lots: u32,
     /// The stamps of the whole canvas queue at the lift (the stroke's own are `unlaid`).
     pub queue: u32,
+    /// Renders that split a dual brush's second from its first.
+    pub split: u32,
 }
 
 #[uniffi::export]
@@ -161,6 +163,7 @@ impl State {
                     pieces: canvas.relay_pieces(),
                     lots: canvas.stroke_lots(),
                     queue: self.queue_at_lift,
+                    split: canvas.split_pairs(),
                 });
             }
         }

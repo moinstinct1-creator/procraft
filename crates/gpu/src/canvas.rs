@@ -173,6 +173,14 @@ const DRAIN_RENDERS: u32 = 3;
 /// What a render lays of a stroke's stamps: the most work of one piece, and the frame's own time
 /// (see `in_place_most`, `dry_most`, [`QUEUE_DEEP_WORK`] and [`Canvas::drain_stroke`]). `None` for the
 /// time while draining: no rate-based cut at all.
+/// Whether a render may stop laying before the op it is on: over its own share or the mark's work,
+/// and with no dual brush pair open across it (`pair_open`, see `may_cut`'s callers). A cut inside a
+/// pair lays one of the two a frame away from the other, and a threshold blend bakes the difference
+/// in as a band along the stroke.
+fn may_cut(past_own: bool, past_both: bool, pair_open: bool) -> bool {
+    (past_own || past_both) && !pair_open
+}
+
 fn frame_share(draining: bool, deep: bool, base: u64, frame_ms: f64) -> (u64, Option<f64>) {
     if draining {
         (u64::MAX, None)
@@ -3554,6 +3562,9 @@ pub struct Canvas {
     /// measurement switch, so a stroke that bands names the boundary it banded at.
     relay_pieces: u32,
     stroke_lots: u32,
+    /// How many renders laid a dual brush's second with no first after it: the pair split, which
+    /// bakes a threshold blend's difference into the stroke (for the measurement switch).
+    split_pairs: u32,
     /// Whether the open stroke's one lot is begun (see `lay_by_rule`): a stroke's stamps are laid in
     /// one lot from its first to its last, and the lot ends with it.
     lot_open: bool, // per stroke
@@ -4037,6 +4048,7 @@ impl Canvas {
             last_swap: false,
             relay_pieces: 0,
             stroke_lots: 0,
+            split_pairs: 0,
             lot_open: false,
             shared_stroke_taken: None,
             filter_run: None,
@@ -4574,6 +4586,7 @@ impl Canvas {
         self.last_swap = false;
         self.relay_pieces = 0;
         self.stroke_lots = 0;
+        self.split_pairs = 0;
         self.lot_open = false;
         self.active = Some(ActiveStroke::new(layer, style, false, within));
     }
@@ -5100,6 +5113,12 @@ impl Canvas {
 
     pub fn stroke_lots(&self) -> u32 {
         self.stroke_lots
+    }
+
+    /// How many renders split a dual brush's second from the first that follows it (for the
+    /// measurement switch's end of a stroke): none is what a stroke laid in step reads.
+    pub fn split_pairs(&self) -> u32 {
+        self.split_pairs
     }
 
     /// The undo step stroke `number` (see [`Canvas::strokes_ended`]) made, once it has been put
@@ -7312,15 +7331,19 @@ impl Canvas {
             let (mut taken, mut count) = (Vec::with_capacity(ops.len()), 0u64);
             let mut ops = ops.into_iter();
             let mut held_back = false;
+            // (a first taken may not be held back from its second: the two are laid in one frame)
+            let mut last_first = false;
             while let Some(op) = ops.next() {
                 let n = if let Op::Stamps { instances, .. } = &op { instances.len() as u64 } else { 0 };
-                if count > 0 && count.saturating_add(n) > most_stamps {
+                let second = matches!(&op, Op::Stamps { second: true, .. });
+                if count > 0 && count.saturating_add(n) > most_stamps && !(last_first && second) {
                     let rest: Vec<Op> = std::iter::once(op).chain(ops.by_ref()).collect();
                     self.ops.splice(0..0, rest);
                     held_back = true;
                     break;
                 }
                 count = count.saturating_add(n);
+                last_first = matches!(&op, Op::Stamps { second: false, .. });
                 taken.push(op);
             }
             (taken, held_back)
@@ -7428,8 +7451,17 @@ impl Canvas {
         // (the queue over its mark: this render lays more than its share, see `QUEUE_DEEP_WORK`)
         let deep = self.queue_work() > QUEUE_DEEP_WORK;
         let full = self.full();
-        let mut ops = ops.into_iter();
+        let mut ops = ops.into_iter().peekable();
+        // (whether the op just laid was a dual brush's second, whose first comes straight after it:
+        // a cut between the two lays the second's ink a frame before the ink it belongs over, and a
+        // threshold blend then bakes the difference in)
+        let mut second_laid = false;
+        let mut first_laid = false;
         while let Some(op) = ops.next() {
+            // (a cut may not fall inside a dual brush's pair, either way round: not before the
+            // second whose first was just laid, nor before the first whose second was)
+            let pair_open =
+                second_laid || matches!(ops.peek(), Some(Op::Stamps { second: true, .. }));
             // (what the paint's next stamps don't take with them is put together before other work)
             let joins = matches!(&op, Op::Stamps { second: false, pencil: false, clear: false, style, .. }
                 if style.in_place());
@@ -7440,7 +7472,7 @@ impl Canvas {
                 // a render that shows nothing (a save's, an export's read) lays no more than its
                 // share: the rest waits for the next, the canvas let go meanwhile
                 let work = stamps_work(instances, self.full(), false);
-                if !target_shown && quiet_laid > 0 && quiet_laid.saturating_add(work) > QUIET_SHARE {
+                if !target_shown && quiet_laid > 0 && quiet_laid.saturating_add(work) > QUIET_SHARE && !pair_open {
                     let rest: Vec<Op> = std::iter::once(op).chain(ops.by_ref()).collect();
                     self.ops.splice(0..0, rest);
                     break;
@@ -7453,7 +7485,10 @@ impl Canvas {
                 // (paint laid in place keeps to its own pace, see `in_place_most`)
                 let dry = !style.in_place() || *second;
                 let work = if dry { stamps_work(instances, full, false) } else { 0 };
-                if relaid && (std::time::Instant::now() >= until || relay_laid.saturating_add(work) > relay_most) {
+                if relaid
+                    && !pair_open
+                    && (std::time::Instant::now() >= until || relay_laid.saturating_add(work) > relay_most)
+                {
                     let rest: Vec<Op> = std::iter::once(op).chain(ops.by_ref()).collect();
                     self.hold_or_catch_up(&rest, true);
                     self.ops.splice(0..0, rest);
@@ -7475,7 +7510,7 @@ impl Canvas {
                 let past_both = frame_ms.is_some_and(|frame_ms| {
                     spent_ms > 0.0 && spent_ms + ms > frame_ms && in_place_laid.saturating_add(work) > IN_PLACE_LEAST
                 });
-                if past_own || past_both {
+                if may_cut(past_own, past_both, pair_open) {
                     let rest: Vec<Op> = std::iter::once(op).chain(ops.by_ref()).collect();
                     self.hold_or_catch_up(&rest, relay_until.is_some());
                     self.ops.splice(0..0, rest);
@@ -7494,7 +7529,7 @@ impl Canvas {
                 let past_both = frame_ms.is_some_and(|frame_ms| {
                     spent_ms > 0.0 && spent_ms + ms > frame_ms && dry_laid.saturating_add(work) > DRY_LEAST
                 });
-                if past_own || past_both {
+                if may_cut(past_own, past_both, pair_open) {
                     let rest: Vec<Op> = std::iter::once(op).chain(ops.by_ref()).collect();
                     self.hold_or_catch_up(&rest, relay_until.is_some());
                     self.ops.splice(0..0, rest);
@@ -7504,8 +7539,17 @@ impl Canvas {
                 spent_ms += ms;
             }
             match &op {
-                Op::Stamps { .. } => relaid = true,
-                Op::Commit(_) | Op::Cancel => relay_until = None,
+                Op::Stamps { second, .. } => {
+                    relaid = true;
+                    // (which of a pair was laid last: a cut either side of the two is a split)
+                    second_laid = *second;
+                    first_laid = !*second;
+                }
+                Op::Commit(_) | Op::Cancel => {
+                    relay_until = None;
+                    second_laid = false;
+                    first_laid = false;
+                }
                 _ => {}
             }
             if live.as_ref().is_some_and(|live| !self.keeps_caches(&op, live)) {
@@ -8701,6 +8745,13 @@ impl Canvas {
         self.renders = self.renders.wrapping_add(1);
         self.park_extra(gpu, doc);
         self.pack_history(gpu);
+        // (a render that ended inside a dual brush's pair, either way round: a second laid with its
+        // first still to come, or a first laid with its second still queued — what a threshold blend
+        // bakes into bands, for the measurement switch)
+        let second_to_come = matches!(self.ops.first(), Some(Op::Stamps { second: true, .. }));
+        if (second_laid && !self.ops.is_empty()) || (first_laid && second_to_come) {
+            self.split_pairs = self.split_pairs.saturating_add(1);
+        }
         // (a render spent on draining a stroke's end, and let go the moment nothing is left)
         if self.ops.is_empty() {
             self.drain_frames_left = 0;
@@ -15819,6 +15870,20 @@ mod tests {
     /// (twice the frame's own time) until it is back under it; a stroke being drained lays with no
     /// piece budget and no rate-based cut at all, whatever the GPU was measured at; and an ordinary
     /// frame lays what the budgets say.
+    /// A render never cuts between a dual brush's first and its second, whatever the budget says:
+    /// the pair is laid in one frame or neither, so a threshold blend has nothing to bake in.
+    #[test]
+    fn a_render_never_splits_a_dual_brushs_pair() {
+        for past_own in [false, true] {
+            for past_both in [false, true] {
+                assert!(!may_cut(past_own, past_both, true), "a pair is laid in one frame or neither");
+            }
+        }
+        assert!(may_cut(true, false, false), "past its own share");
+        assert!(may_cut(false, true, false), "past the mark");
+        assert!(!may_cut(false, false, false), "within its share");
+    }
+
     #[test]
     fn a_deep_queue_lays_more_a_frame_and_a_drain_lays_without_a_rate() {
         let (most, ms) = frame_share(false, false, 16 << 20, 33.0);

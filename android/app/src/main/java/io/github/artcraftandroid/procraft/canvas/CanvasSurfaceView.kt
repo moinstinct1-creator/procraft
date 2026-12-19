@@ -87,6 +87,7 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
     private var latencyEndPieces = -1
     private var latencyEndLots = -1
     private var latencyEndQueue = -1
+    private var latencyEndSplit = -1
     private var latencyEndWaits = 0
 
     private val pickSide get() = (CanvasViewModel.PICK_WINDOW_DP * vm.density).toInt() or 1
@@ -417,6 +418,7 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
                     latencyEndPieces = ended?.pieces?.toInt() ?: -1
                     latencyEndLots = ended?.lots?.toInt() ?: -1
                     latencyEndQueue = ended?.queue?.toInt() ?: -1
+                    latencyEndSplit = ended?.split?.toInt() ?: -1
                 }
             }
             MotionEvent.ACTION_MOVE -> if (latencyOn && !latencyWritten) {
@@ -538,6 +540,7 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
                 latencyEndPieces = ended.pieces.toInt()
                 latencyEndLots = ended.lots.toInt()
                 latencyEndQueue = ended.queue.toInt()
+                latencyEndSplit = ended.split.toInt()
                 writeLatency()
             } else {
                 awaitEnd()
@@ -561,10 +564,10 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
         val total = if (latencyFrameMs > 0.0) latencyFrameMs + refresh - down else -1.0
         AppLog.i(
             "PCTOUCH",
-            "in=%.1f frame=%.1f present=%.1f total=%.1f moves=%.1fms n=%d stamps=%d relay=%d frames=%d unlaid=%d after=%d swap=%d pieces=%d lots=%d queue=%d".format(
+            "in=%.1f frame=%.1f present=%.1f total=%.1f moves=%.1fms n=%d stamps=%d relay=%d frames=%d unlaid=%d after=%d swap=%d pieces=%d lots=%d queue=%d split=%d".format(
                 (latencyGotMs - down).toDouble(), frame, refresh, total, gap, latencyMoves,
                 latencyEndStamps, latencyEndRelay, latencyEndFrames, latencyEndUnlaid, latencyEndAfter,
-                latencyEndSwap, latencyEndPieces, latencyEndLots, latencyEndQueue,
+                latencyEndSwap, latencyEndPieces, latencyEndLots, latencyEndQueue, latencyEndSplit,
             ),
         )
     }

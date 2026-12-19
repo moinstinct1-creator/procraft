@@ -39,3 +39,17 @@ jobs:
           set -o pipefail
           cargo test -p procraft-gpu --lib ahead_tests -- --test-threads=4 2>&1 | tail -20
           cargo test -p procraft-gpu --lib budget_tests -- --test-threads=4 2>&1 | tail -20
+      # The canvas itself, on the software Vulkan GPU (the runner has none of its own): a dual
+      # brush's stroke laid across many frames against the same stroke laid in one. Its second is
+      # laid over its first's ink, so the two must come out pixel for pixel the same, and no render
+      # may cut between the pair — the bands a phone showed were that cut.
+      - name: The canvas, on lavapipe
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          sudo apt-get update
+          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers vulkan-tools
+          vulkaninfo --summary || true
+          cargo test -p procraft-gpu --test canvas \
+            a_dual_brush_s_stroke_comes_out_the_same_across_frames_as_in_one \
+            -- --nocapture --test-threads=1 2>&1 | tail -30

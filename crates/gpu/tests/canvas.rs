@@ -6522,3 +6522,57 @@ fn a_gpu_laying_the_carried_rule_pass_wrong_lays_dual_brushes_by_the_plain_pass(
     // itself (up to 580 ms beside other builds and tests), 83 to 112 ms on the Adreno 750
     assert!(ms_here.unwrap() < 1500.0 && ms_wrong.unwrap() < 1500.0, "the check took {ms_here:?} and {ms_wrong:?} ms");
 }
+
+/// A dual brush's stroke laid across many frames comes out as the same stroke laid in one: a
+/// threshold's edge falls where the stroke puts it, not where a frame ended. A cut inside a pair
+/// lays the second before the ink it is laid over, and the threshold reads the frames before.
+#[test]
+fn a_dual_brush_s_stroke_comes_out_the_same_across_frames_as_in_one() {
+    let Some(gpu) = gpu() else { return };
+    let _check = NoErrors(&gpu);
+    // the same stroke on a canvas of its own, `budget` a frame's work (none: all of it in one), a
+    // render a lot; the layer as it comes out, and the pairs the renders split
+    let laid = |budget: Option<u64>| -> (Vec<u8>, u32) {
+        let mut doc = Document::new(512, 128);
+        let mut canvas = Canvas::new(&gpu, &doc).unwrap();
+        if let Some(work) = budget {
+            canvas.set_work_at_once(work);
+        }
+        let first = StrokeStyle {
+            alpha_threshold: 0.5,
+            hardness: 0.5,
+            ..StrokeStyle::new(StrokeTool::Paint, [0.0, 0.0, 0.0], 1.0)
+        };
+        assert!(first.takes_second());
+        let second = procraft_gpu::SecondStroke {
+            style: StrokeStyle::new(StrokeTool::Paint, [0.0, 0.0, 0.0], 1.0),
+            mode: 0,
+            threshold: -1.0,
+            classic: false,
+        };
+        canvas.begin_dual_stroke(doc.current(), first, second);
+        for k in 0..24 {
+            let at = Vec2::new(24.0 + k as f32 * 20.0, 64.0);
+            canvas.add_stamps(&[dot(at, 18.0)]);
+            canvas.add_second_stamps(&[dot(at, 22.0)]);
+            canvas.render(&gpu, &mut doc, None);
+        }
+        canvas.end_stroke();
+        canvas.render(&gpu, &mut doc, None);
+        let layer = canvas.read_layer(&gpu, doc.current()).unwrap();
+        (layer, canvas.split_pairs())
+    };
+    let info = gpu.adapter.get_info();
+    eprintln!("laid on {} ({:?})", info.name, info.backend);
+    let (one, one_splits) = laid(None);
+    let (frames, splits) = laid(Some(8 << 10));
+    let most = one
+        .chunks_exact(4)
+        .zip(frames.chunks_exact(4))
+        .map(|(a, b)| a.iter().zip(b).map(|(x, y)| x.abs_diff(*y)).max().unwrap_or(0))
+        .max()
+        .unwrap_or(0);
+    eprintln!("one frame against many: {most} at most per channel; {one_splits} and {splits} pairs split");
+    assert_eq!(splits, 0, "a render split a dual brush's pair");
+    assert_eq!(most, 0, "the stroke came out differently laid across frames");
+}
