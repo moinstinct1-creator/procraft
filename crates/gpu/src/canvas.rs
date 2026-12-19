@@ -3554,6 +3554,7 @@ pub struct Canvas {
     /// measurement switch, so a stroke that bands names the boundary it banded at.
     relay_pieces: u32,
     stroke_lots: u32,
+    split_pairs: u32,
     /// Whether the open stroke's one lot is begun (see `lay_by_rule`): a stroke's stamps are laid in
     /// one lot from its first to its last, and the lot ends with it.
     lot_open: bool, // per stroke
@@ -4037,6 +4038,7 @@ impl Canvas {
             last_swap: false,
             relay_pieces: 0,
             stroke_lots: 0,
+            split_pairs: 0,
             lot_open: false,
             shared_stroke_taken: None,
             filter_run: None,
@@ -4574,6 +4576,7 @@ impl Canvas {
         self.last_swap = false;
         self.relay_pieces = 0;
         self.stroke_lots = 0;
+        self.split_pairs = 0;
         self.lot_open = false;
         self.active = Some(ActiveStroke::new(layer, style, false, within));
     }
@@ -5100,6 +5103,11 @@ impl Canvas {
 
     pub fn stroke_lots(&self) -> u32 {
         self.stroke_lots
+    }
+
+    /// How many renders split a dual brush's pair (for the measurement switch).
+    pub fn split_pairs(&self) -> u32 {
+        self.split_pairs
     }
 
     /// The undo step stroke `number` (see [`Canvas::strokes_ended`]) made, once it has been put
@@ -7429,6 +7437,9 @@ impl Canvas {
         let deep = self.queue_work() > QUEUE_DEEP_WORK;
         let full = self.full();
         let mut ops = ops.into_iter();
+        // (which of a dual brush's pair was laid last, for the measurement switch)
+        let mut second_laid = false;
+        let mut first_laid = false;
         while let Some(op) = ops.next() {
             // (what the paint's next stamps don't take with them is put together before other work)
             let joins = matches!(&op, Op::Stamps { second: false, pencil: false, clear: false, style, .. }
@@ -7504,8 +7515,16 @@ impl Canvas {
                 spent_ms += ms;
             }
             match &op {
-                Op::Stamps { .. } => relaid = true,
-                Op::Commit(_) | Op::Cancel => relay_until = None,
+                Op::Stamps { second, .. } => {
+                    relaid = true;
+                    second_laid = *second;
+                    first_laid = !*second;
+                }
+                Op::Commit(_) | Op::Cancel => {
+                    relay_until = None;
+                    second_laid = false;
+                    first_laid = false;
+                }
                 _ => {}
             }
             if live.as_ref().is_some_and(|live| !self.keeps_caches(&op, live)) {
@@ -8701,6 +8720,12 @@ impl Canvas {
         self.renders = self.renders.wrapping_add(1);
         self.park_extra(gpu, doc);
         self.pack_history(gpu);
+        // (a render that ended inside a dual brush's pair, either way round: for the measurement
+        // switch, no fix behind it)
+        let second_to_come = matches!(self.ops.first(), Some(Op::Stamps { second: true, .. }));
+        if (second_laid && !self.ops.is_empty()) || (first_laid && second_to_come) {
+            self.split_pairs = self.split_pairs.saturating_add(1);
+        }
         // (a render spent on draining a stroke's end, and let go the moment nothing is left)
         if self.ops.is_empty() {
             self.drain_frames_left = 0;
