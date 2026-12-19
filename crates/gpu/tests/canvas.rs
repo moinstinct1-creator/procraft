@@ -7300,3 +7300,38 @@ fn a_long_nibs_stroke_with_its_tip_when_the_frames_cut() {
     eprintln!("cut frames (x, without tip, with tip): {samples:?}");
     eprintln!("cut frames: ink lost in {lost} columns; last ink x {last_plain} without a tip, x {last_tipped} with one");
 }
+
+/// Several tips set before a frame draws any of them, as a fast finger on a slow frame does: the
+/// backup is one texture, so the second save overwrites the first while both rectangles are still
+/// waiting. Then the stroke ends and the tips are taken back. Is any real ink lost?
+#[test]
+fn several_tips_before_a_frame_take_back_only_themselves() {
+    let Some(gpu) = gpu() else { return };
+    let _check = NoErrors(&gpu);
+    let (w, h) = (1024u32, 512u32);
+    let run = |tips_per_frame: usize| -> Vec<u8> {
+        let mut doc = Document::new(w, h);
+        let mut canvas = Canvas::new(&gpu, &doc).unwrap();
+        let style = StrokeStyle { hardness: 0.92, ..StrokeStyle::new(StrokeTool::Paint, [0.0, 0.0, 0.0], 0.8) };
+        canvas.begin_stroke(doc.current(), style);
+        let stamps: Vec<Stamp> = (0..1600)
+            .map(|k| Stamp { angle: 0.2, roundness: 0.12, ..dot(Vec2::new(100.0 + k as f32 * 0.5, 256.0), 40.0) })
+            .collect();
+        for lot in stamps.chunks(40) {
+            canvas.add_stamps(lot);
+            for tip in lot.chunks((40 / tips_per_frame.max(1)).max(1)) {
+                canvas.set_tip(tip);
+            }
+            canvas.render(&gpu, &mut doc, None);
+        }
+        canvas.end_stroke();
+        canvas.render(&gpu, &mut doc, None);
+        canvas.read_layer(&gpu, doc.current()).unwrap()
+    };
+    let one = run(1);
+    let many = run(4);
+    let alpha = |px: &[u8], x: u32| px[(((256 * w) + x) * 4) as usize + 3];
+    let lost: usize = (100..900).filter(|&x| alpha(&many, x) + 8 < alpha(&one, x)).count();
+    let samples: Vec<(u32, u8, u8)> = (0..8).map(|k| (120 + k * 100, alpha(&one, 120 + k * 100), alpha(&many, 120 + k * 100))).collect();
+    eprintln!("(x, one tip a frame, four tips a frame): {samples:?}; ink lost in {lost} columns");
+}
