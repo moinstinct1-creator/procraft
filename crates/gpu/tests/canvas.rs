@@ -6576,3 +6576,549 @@ fn a_dual_brush_s_stroke_comes_out_the_same_across_frames_as_in_one() {
     assert_eq!(splits, 0, "a render split a dual brush's pair");
     assert_eq!(most, 0, "the stroke came out differently laid across frames");
 }
+
+/// His brush, as the settings he sent read in the code: no second, the alpha threshold on with its
+/// amount at none (0.0), six shape instances a stamp with random and both flips, 92% hardness. Does
+/// the threshold alone lay a stroke differently in pieces than in one?
+#[test]
+fn a_thresholded_stroke_laid_in_pieces_against_one() {
+    let Some(gpu) = gpu() else { return };
+    let _check = NoErrors(&gpu);
+    let (w, h) = (512u32, 128u32);
+    let laid = |frames: bool| -> Vec<u8> {
+        let mut doc = Document::new(w, h);
+        let mut canvas = Canvas::new(&gpu, &doc).unwrap();
+        if frames {
+            canvas.set_stamps_at_once(1);
+        }
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let view = target.create_view(&Default::default());
+        let to_screen = View::fit((w, h), (w, h)).to_screen();
+        let mut show = |canvas: &mut Canvas, doc: &mut Document| {
+            canvas.render(
+                &gpu,
+                doc,
+                Some(Target {
+                    view: &view,
+                    format,
+                    size: (w, h),
+                    to_screen,
+                    surround: [0.2, 0.2, 0.2],
+                    grid: None,
+                    selection: None,
+                    backdrop: None,
+                    convert: None,
+                    lut: None,
+                    crisp_from: f32::INFINITY,
+                    look: None,
+                    traced: false,
+                }),
+            );
+        };
+        // the threshold on, its amount at none, 92% hardness, a single brush (no second)
+        let style = StrokeStyle {
+            alpha_threshold: 0.0,
+            hardness: 0.92,
+            ..StrokeStyle::new(StrokeTool::Paint, [0.0, 0.0, 0.0], 1.0)
+        };
+        canvas.begin_stroke(doc.current(), style);
+        for k in 0..24 {
+            let at = Vec2::new(24.0 + k as f32 * 20.0, 64.0);
+            // six instances a stamp, jittered and flipped, as `count` 6 with random and both flips
+            let mut stamps = Vec::new();
+            for n in 0..6 {
+                let seed = (k * 6 + n) as f32;
+                let dx = (seed * 1.7).sin() * 7.0;
+                let dy = (seed * 2.3).cos() * 7.0;
+                stamps.push(Stamp {
+                    angle: seed * 0.9,
+                    roundness: if n % 2 == 0 { 0.6 } else { 1.0 },
+                    ..dot(Vec2::new(at.x + dx, at.y + dy), 16.0)
+                });
+            }
+            canvas.add_stamps(&stamps);
+            show(&mut canvas, &mut doc);
+        }
+        canvas.end_stroke();
+        show(&mut canvas, &mut doc);
+        canvas.read_layer(&gpu, doc.current()).unwrap()
+    };
+    let (one, many) = (laid(false), laid(true));
+    let most = one
+        .chunks_exact(4)
+        .zip(many.chunks_exact(4))
+        .map(|(a, b)| a.iter().zip(b).map(|(x, y)| u32::from(x.abs_diff(*y))).max().unwrap_or(0))
+        .max()
+        .unwrap_or(0);
+    let differing = one.chunks_exact(4).zip(many.chunks_exact(4)).filter(|(a, b)| a != b).count();
+    let ink = |px: &[u8]| px.chunks_exact(4).filter(|p| p[3] > 8).count();
+    eprintln!(
+        "thresholded stroke, one frame against many: {most} at most per channel, {differing} pixels differ; ink {} and {}",
+        ink(&one),
+        ink(&many)
+    );
+}
+
+/// His stroke, laid as the live path lays it (lots accumulated onto the stroke texture) and then
+/// as the end lays it again (`replace_stamps` clearing and laying it from scratch): the same stroke
+/// twice. If the two differ, the stroke he sees while drawing is not the one he is left with.
+#[test]
+fn a_stroke_laid_live_and_laid_again_at_its_end_are_the_same_picture() {
+    let Some(gpu) = gpu() else { return };
+    let _check = NoErrors(&gpu);
+    let (w, h) = (512u32, 128u32);
+    let mut doc = Document::new(w, h);
+    let mut canvas = Canvas::new(&gpu, &doc).unwrap();
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    });
+    let view = target.create_view(&Default::default());
+    let to_screen = View::fit((w, h), (w, h)).to_screen();
+    let mut show = |canvas: &mut Canvas, doc: &mut Document| {
+        canvas.render(
+            &gpu,
+            doc,
+            Some(Target {
+                view: &view,
+                format,
+                size: (w, h),
+                to_screen,
+                surround: [0.2, 0.2, 0.2],
+                grid: None,
+                selection: None,
+                backdrop: None,
+                convert: None,
+                lut: None,
+                crisp_from: f32::INFINITY,
+                look: None,
+                traced: false,
+            }),
+        );
+    };
+    // his shape: a long flat nib, 92% hardness, six instances a stamp flipped and turned
+    let style = StrokeStyle { hardness: 0.92, ..StrokeStyle::new(StrokeTool::Paint, [0.0, 0.0, 0.0], 1.0) };
+    let mut all: Vec<Stamp> = Vec::new();
+    let mut lots: Vec<Vec<Stamp>> = Vec::new();
+    for k in 0..24 {
+        let at = Vec2::new(24.0 + k as f32 * 20.0, 64.0);
+        let mut stamps = Vec::new();
+        for n in 0..6 {
+            let seed = (k * 6 + n) as f32;
+            stamps.push(Stamp {
+                angle: 3.5,
+                roundness: if n % 2 == 0 { 0.12 } else { 0.12 },
+                ..dot(Vec2::new(at.x + (seed * 1.7).sin() * 2.0, at.y + (seed * 2.3).cos() * 2.0), 40.0)
+            });
+        }
+        all.extend(stamps.iter().copied());
+        lots.push(stamps);
+    }
+    canvas.begin_stroke(doc.current(), style);
+    for lot in &lots {
+        canvas.add_stamps(lot);
+        show(&mut canvas, &mut doc);
+    }
+    let live = canvas.read_composite(&gpu).unwrap();
+    canvas.replace_stamps(&all);
+    canvas.end_stroke();
+    show(&mut canvas, &mut doc);
+    let finished = canvas.read_composite(&gpu).unwrap();
+    let most = live
+        .chunks_exact(4)
+        .zip(finished.chunks_exact(4))
+        .map(|(a, b)| a.iter().zip(b).map(|(x, y)| u32::from(x.abs_diff(*y))).max().unwrap_or(0))
+        .max()
+        .unwrap_or(0);
+    let differing = live.chunks_exact(4).zip(finished.chunks_exact(4)).filter(|(a, b)| a != b).count();
+    eprintln!("live against laid again: {most} at most per channel, {differing} pixels differ of {}", live.len() / 4);
+}
+
+/// A plain round brush, spacing at the floor, normal hardness: the same stroke laid as the live
+/// path lays it (lots accumulated onto the stroke texture) and as the end lays it again
+/// (`replace_stamps` clearing and laying it from scratch). Where they differ, and by how much.
+#[test]
+fn a_round_brushs_stroke_live_against_laid_again_at_its_end() {
+    let Some(gpu) = gpu() else { return };
+    let _check = NoErrors(&gpu);
+    let (w, h) = (512u32, 128u32);
+    let mut doc = Document::new(w, h);
+    let mut canvas = Canvas::new(&gpu, &doc).unwrap();
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    });
+    let view = target.create_view(&Default::default());
+    let to_screen = View::fit((w, h), (w, h)).to_screen();
+    let mut show = |canvas: &mut Canvas, doc: &mut Document| {
+        canvas.render(
+            &gpu,
+            doc,
+            Some(Target {
+                view: &view,
+                format,
+                size: (w, h),
+                to_screen,
+                surround: [0.2, 0.2, 0.2],
+                grid: None,
+                selection: None,
+                backdrop: None,
+                convert: None,
+                lut: None,
+                crisp_from: f32::INFINITY,
+                look: None,
+                traced: false,
+            }),
+        );
+    };
+    // a plain round brush at a normal hardness, its stamps half a pixel apart as the spacing floor
+    // walks it: a stroke across the middle
+    let style = StrokeStyle { hardness: 0.5, ..StrokeStyle::new(StrokeTool::Paint, [0.0, 0.0, 0.0], 1.0) };
+    let stamps: Vec<Stamp> = (0..=800).map(|k| dot(Vec2::new(20.0 + k as f32 * 0.5, 64.0), 14.0)).collect();
+    canvas.begin_stroke(doc.current(), style);
+    for lot in stamps.chunks(40) {
+        canvas.add_stamps(lot);
+        show(&mut canvas, &mut doc);
+    }
+    let live = canvas.read_composite(&gpu).unwrap();
+    // the tip the app shows while a brush shows one: the newest stamps, drawn over the canvas
+    canvas.set_tip(&stamps[stamps.len() - 40..]);
+    show(&mut canvas, &mut doc);
+    let with_tip = canvas.read_composite(&gpu).unwrap();
+    canvas.set_tip(&[]);
+    canvas.replace_stamps(&stamps);
+    canvas.end_stroke();
+    show(&mut canvas, &mut doc);
+    let finished = canvas.read_composite(&gpu).unwrap();
+    let tip_most = with_tip
+        .chunks_exact(4)
+        .zip(finished.chunks_exact(4))
+        .map(|(a, b)| a.iter().zip(b).map(|(x, y)| u32::from(x.abs_diff(*y))).max().unwrap_or(0))
+        .max()
+        .unwrap_or(0);
+    let tip_differing = with_tip.chunks_exact(4).zip(finished.chunks_exact(4)).filter(|(a, b)| a != b).count();
+    let ink = |px: &[u8]| px.chunks_exact(4).filter(|p| p[3] > 8).count();
+    eprintln!(
+        "with the tip against laid again: {tip_most} at most per channel, {tip_differing} pixels differ; ink {} against {}",
+        ink(&with_tip),
+        ink(&finished)
+    );
+    let most = live
+        .chunks_exact(4)
+        .zip(finished.chunks_exact(4))
+        .map(|(a, b)| a.iter().zip(b).map(|(x, y)| u32::from(x.abs_diff(*y))).max().unwrap_or(0))
+        .max()
+        .unwrap_or(0);
+    let differing = live.chunks_exact(4).zip(finished.chunks_exact(4)).filter(|(a, b)| a != b).count();
+    // where: the columns that differ, and how they are spaced
+    let mut columns: Vec<u32> = Vec::new();
+    for x in 0..w {
+        let differs = (0..h).any(|y| {
+            let i = ((y * w + x) * 4) as usize;
+            live[i..i + 4] != finished[i..i + 4]
+        });
+        if differs {
+            columns.push(x);
+        }
+    }
+    let steps: Vec<u32> = columns.windows(2).map(|p| p[1] - p[0]).collect();
+    let mut counts: std::collections::BTreeMap<u32, u32> = std::collections::BTreeMap::new();
+    for s in steps {
+        *counts.entry(s).or_default() += 1;
+    }
+    eprintln!(
+        "round brush, live against laid again: {most} at most per channel, {differing} pixels differ; {} columns differ ({}..{}), steps {:?}",
+        columns.len(),
+        columns.first().copied().unwrap_or(0),
+        columns.last().copied().unwrap_or(0),
+        counts
+    );
+}
+
+/// The same, with the brush's rendering set to Gradual: its stamps are laid by a rule, whose sums
+/// round to half floats once a lot unless carried from lot to lot. the same stroke laid as the live
+/// path lays it (lots accumulated onto the stroke texture) and as the end lays it again
+/// (`replace_stamps` clearing and laying it from scratch). Where they differ, and by how much.
+#[test]
+fn a_gradual_brushs_stroke_live_against_laid_again_at_its_end() {
+    let Some(gpu) = gpu() else { return };
+    let _check = NoErrors(&gpu);
+    let (w, h) = (512u32, 128u32);
+    let mut doc = Document::new(w, h);
+    let mut canvas = Canvas::new(&gpu, &doc).unwrap();
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    });
+    let view = target.create_view(&Default::default());
+    let to_screen = View::fit((w, h), (w, h)).to_screen();
+    let mut show = |canvas: &mut Canvas, doc: &mut Document| {
+        canvas.render(
+            &gpu,
+            doc,
+            Some(Target {
+                view: &view,
+                format,
+                size: (w, h),
+                to_screen,
+                surround: [0.2, 0.2, 0.2],
+                grid: None,
+                selection: None,
+                backdrop: None,
+                convert: None,
+                lut: None,
+                crisp_from: f32::INFINITY,
+                look: None,
+                traced: false,
+            }),
+        );
+    };
+    // a plain round brush at a normal hardness, its stamps half a pixel apart as the spacing floor
+    // walks it: a stroke across the middle
+    let style = StrokeStyle {
+        hardness: 0.5,
+        rendering: Rendering::Gradual,
+        ..StrokeStyle::new(StrokeTool::Paint, [0.0, 0.0, 0.0], 1.0)
+    };
+    let stamps: Vec<Stamp> = (0..=800).map(|k| dot(Vec2::new(20.0 + k as f32 * 0.5, 64.0), 14.0)).collect();
+    canvas.begin_stroke(doc.current(), style);
+    for lot in stamps.chunks(40) {
+        canvas.add_stamps(lot);
+        show(&mut canvas, &mut doc);
+    }
+    let live = canvas.read_composite(&gpu).unwrap();
+    // the tip the app shows while a brush shows one: the newest stamps, drawn over the canvas
+    canvas.set_tip(&stamps[stamps.len() - 40..]);
+    show(&mut canvas, &mut doc);
+    let with_tip = canvas.read_composite(&gpu).unwrap();
+    canvas.set_tip(&[]);
+    canvas.replace_stamps(&stamps);
+    canvas.end_stroke();
+    show(&mut canvas, &mut doc);
+    let finished = canvas.read_composite(&gpu).unwrap();
+    let tip_most = with_tip
+        .chunks_exact(4)
+        .zip(finished.chunks_exact(4))
+        .map(|(a, b)| a.iter().zip(b).map(|(x, y)| u32::from(x.abs_diff(*y))).max().unwrap_or(0))
+        .max()
+        .unwrap_or(0);
+    let tip_differing = with_tip.chunks_exact(4).zip(finished.chunks_exact(4)).filter(|(a, b)| a != b).count();
+    let ink = |px: &[u8]| px.chunks_exact(4).filter(|p| p[3] > 8).count();
+    eprintln!(
+        "with the tip against laid again: {tip_most} at most per channel, {tip_differing} pixels differ; ink {} against {}",
+        ink(&with_tip),
+        ink(&finished)
+    );
+    let most = live
+        .chunks_exact(4)
+        .zip(finished.chunks_exact(4))
+        .map(|(a, b)| a.iter().zip(b).map(|(x, y)| u32::from(x.abs_diff(*y))).max().unwrap_or(0))
+        .max()
+        .unwrap_or(0);
+    let differing = live.chunks_exact(4).zip(finished.chunks_exact(4)).filter(|(a, b)| a != b).count();
+    // where: the columns that differ, and how they are spaced
+    let mut columns: Vec<u32> = Vec::new();
+    for x in 0..w {
+        let differs = (0..h).any(|y| {
+            let i = ((y * w + x) * 4) as usize;
+            live[i..i + 4] != finished[i..i + 4]
+        });
+        if differs {
+            columns.push(x);
+        }
+    }
+    let steps: Vec<u32> = columns.windows(2).map(|p| p[1] - p[0]).collect();
+    let mut counts: std::collections::BTreeMap<u32, u32> = std::collections::BTreeMap::new();
+    for s in steps {
+        *counts.entry(s).or_default() += 1;
+    }
+    eprintln!(
+        "gradual brush, live against laid again: {most} at most per channel, {differing} pixels differ; {} columns differ ({}..{}), steps {:?}",
+        columns.len(),
+        columns.first().copied().unwrap_or(0),
+        columns.last().copied().unwrap_or(0),
+        counts
+    );
+}
+
+/// A flat nib's edge at a stamp under 256 px and one well over, against a round stamp's: the alpha
+/// across the edge, whether it is monotone, and how many levels it steps through.
+#[test]
+fn a_flat_nibs_edge_at_two_sizes() {
+    let Some(gpu) = gpu() else { return };
+    let _check = NoErrors(&gpu);
+    let profile = |shape: u32, radius: f32, rendering: Rendering| -> Vec<u8> {
+        let (w, h) = (600u32, 600u32);
+        let mut doc = Document::new(w, h);
+        let mut canvas = Canvas::new(&gpu, &doc).unwrap();
+        let style = StrokeStyle {
+            hardness: 0.92,
+            shape: Some(shape),
+            rendering,
+            ..StrokeStyle::new(StrokeTool::Paint, [0.0, 0.0, 0.0], 1.0)
+        };
+        canvas.begin_stroke(doc.current(), style);
+        canvas.add_stamps(&[Stamp::round(Vec2::new(300.0, 300.0), radius, 1.0)]);
+        canvas.end_stroke();
+        canvas.render(&gpu, &mut doc, None);
+        let layer = canvas.read_layer(&gpu, doc.current()).unwrap();
+        // a column through the middle: the stamp's edge as the alpha rises
+        (0..h).map(|y| layer[(((y * w) + 300) * 4) as usize + 3]).collect()
+    };
+    for (name, shape) in [("flat", procraft_engine::textures::shape::FLAT), ("round", procraft_engine::textures::shape::SOFT_ROUND)] {
+        for radius in [40.0f32, 200.0] {
+            for rendering in [Rendering::BuildUp, Rendering::Gradual] {
+                let p = profile(shape, radius, rendering);
+                // the edge: where the alpha first leaves nothing and first reaches full
+                let first = p.iter().position(|&a| a > 0).unwrap_or(0);
+                let full = p.iter().position(|&a| a == 255).unwrap_or(p.len() - 1);
+                let edge: Vec<u8> = p[first..=full.min(first + 24)].to_vec();
+                let steps = edge.windows(2).filter(|w| w[0] != w[1]).count();
+                let monotone = edge.windows(2).all(|w| w[0] <= w[1]);
+                let up_down = edge.windows(3).filter(|w| w[1] < w[0] && w[1] < w[2]).count();
+                eprintln!(
+                    "{name} r{radius} {rendering:?}: edge {edge:?} | {steps} steps, monotone {monotone}, dips {up_down}"
+                );
+            }
+        }
+    }
+}
+
+/// A tapered brush's stroke: A, laid live in lots and then laid again by its end as the app does it,
+/// against B, the same finished stamps laid on a clean canvas with no live lay under them. If the two
+/// differ, the live stamps are left under the finished stroke and the moved ones are the bands.
+#[test]
+fn a_tapered_strokes_live_lay_against_its_finished_stamps_alone() {
+    use procraft_engine::brush::Taper;
+    let Some(gpu) = gpu() else { return };
+    let _check = NoErrors(&gpu);
+    // the stroke as the engine walks it: lots live, then the walk again in its final form
+    let brush = procraft_engine::brush::Brush {
+        streamline: 0.0,
+        pressure_smoothing: 0.0,
+        spacing: 0.1,
+        min_size: 0.0,
+        touch_taper: Taper { start: 0.3, end: 0.3, size: 1.0, opacity: 0.0 },
+        ..procraft_engine::brush::Brush::round_pen()
+    };
+    let samples: Vec<Sample> =
+        (0..=200).map(|k| Sample::at(Vec2::new(30.0 + k as f32 * 2.0, 64.0 + (k as f32 * 0.05).sin() * 20.0), 1.0, k as f64 * 4.0)).collect();
+    let mut builder = StrokeBuilder::new(brush, 24.0, Pointer::Finger);
+    let mut live: Vec<Stamp> = Vec::new();
+    let mut lots: Vec<Vec<Stamp>> = Vec::new();
+    for lot in samples.chunks(8) {
+        let laid = builder.add(lot);
+        lots.push(laid.clone());
+        live.extend(laid);
+    }
+    let finished = builder.finish();
+    eprintln!("live {} stamps, finished {}", live.len(), finished.len());
+    let (w, h) = (512u32, 128u32);
+    let style = StrokeStyle { hardness: 0.92, ..StrokeStyle::new(StrokeTool::Paint, [0.0, 0.0, 0.0], 1.0) };
+    let layer = |live_lots: bool| -> Vec<u8> {
+        let mut doc = Document::new(w, h);
+        let mut canvas = Canvas::new(&gpu, &doc).unwrap();
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let view = target.create_view(&Default::default());
+        let to_screen = View::fit((w, h), (w, h)).to_screen();
+        let mut show = |canvas: &mut Canvas, doc: &mut Document| {
+            canvas.render(
+                &gpu,
+                doc,
+                Some(Target {
+                    view: &view,
+                    format,
+                    size: (w, h),
+                    to_screen,
+                    surround: [0.2, 0.2, 0.2],
+                    grid: None,
+                    selection: None,
+                    backdrop: None,
+                    convert: None,
+                    lut: None,
+                    crisp_from: f32::INFINITY,
+                    look: None,
+                    traced: false,
+                }),
+            );
+        };
+        canvas.begin_stroke(doc.current(), style);
+        if live_lots {
+            for lot in &lots {
+                canvas.add_stamps(lot);
+                show(&mut canvas, &mut doc);
+            }
+            canvas.replace_stamps(&finished);
+        } else {
+            canvas.add_stamps(&finished);
+        }
+        canvas.end_stroke();
+        show(&mut canvas, &mut doc);
+        canvas.read_layer(&gpu, doc.current()).unwrap()
+    };
+    let (a, b) = (layer(true), layer(false));
+    let most = a
+        .chunks_exact(4)
+        .zip(b.chunks_exact(4))
+        .map(|(x, y)| x.iter().zip(y).map(|(p, q)| u32::from(p.abs_diff(*q))).max().unwrap_or(0))
+        .max()
+        .unwrap_or(0);
+    let differing = a.chunks_exact(4).zip(b.chunks_exact(4)).filter(|(x, y)| x != y).count();
+    let mut columns: Vec<u32> = Vec::new();
+    for x in 0..w {
+        let differs = (0..h).any(|y| {
+            let i = ((y * w + x) * 4) as usize;
+            a[i..i + 4] != b[i..i + 4]
+        });
+        if differs {
+            columns.push(x);
+        }
+    }
+    let steps: Vec<u32> = columns.windows(2).map(|p| p[1] - p[0]).collect();
+    eprintln!(
+        "A against B: {most} at most per channel, {differing} pixels differ; {} columns differ, steps {:?}",
+        columns.len(),
+        &steps[..steps.len().min(24)]
+    );
+}

@@ -5060,7 +5060,7 @@ mod tests {
     #[test]
     fn a_start_taper_reaches_what_the_input_covered_though_the_path_waits_a_point_behind() {
         let taper = Taper { start: 0.5, end: 0.0, size: 1.0, opacity: 0.0 };
-        let brush = Brush { touch_taper: taper, ..plain() };
+        let brush = Brush { touch_taper: taper.clone(), ..plain() };
         // the first move comes after the taper's 42 ms, 60 px on: the path hasn't walked any of it
         let mut samples =
             vec![Sample::at(Vec2::new(0.0, 50.0), 1.0, 0.0), Sample::at(Vec2::new(60.0, 50.0), 1.0, 100.0)];
@@ -5144,7 +5144,7 @@ mod tests {
     #[test]
     fn held_still_then_lifted_the_end_keeps_the_taper_it_showed() {
         let taper = Taper { start: 0.0, end: 0.5, size: 1.0, opacity: 0.0 };
-        let brush = Brush { touch_taper: taper, ..plain() };
+        let brush = Brush { touch_taper: taper.clone(), ..plain() };
         let samples: Vec<Sample> =
             (0..=60).map(|i| Sample::at(Vec2::new(i as f32 * 10.0, 50.0), 1.0, i as f64 * 8.0)).collect();
         let radii = |lift_ms: Option<f64>| {
@@ -5575,6 +5575,80 @@ mod tests {
         let mut stroke = StrokeBuilder::new(brush, 10.0, Pointer::Stylus);
         stroke.add(&line(10, 100.0));
         assert!(stroke.finish().len() >= 14);
+    }
+
+    /// A stroke laid as it is drawn, then finished: does its end lay the same stamps the live walk
+    /// did? With a taper the walk is re-spaced for its final form, so the stamps can change when the
+    /// finger lifts — which the stroke would show as its picture changing.
+    #[test]
+    fn a_strokes_end_lays_the_stamps_its_live_walk_did() {
+        for taper in [Taper::NONE, Taper { start: 0.3, end: 0.3, size: 1.0, opacity: 0.0 }] {
+            let brush = Brush { touch_taper: taper.clone(), ..plain() };
+            let mut b = StrokeBuilder::new(brush, 24.0, Pointer::Finger);
+            let samples = line(200, 400.0);
+            let mut live: Vec<Stamp> = Vec::new();
+            for lot in samples.chunks(8) {
+                live.extend(b.add(lot));
+            }
+            let mut finished = b.finish();
+            let same_count = finished.len() == live.len();
+            let mut differ = 0usize;
+            let mut most = 0.0f32;
+            for (a, c) in live.iter().zip(finished.iter()) {
+                if a.center != c.center || a.radius != c.radius || a.alpha != c.alpha {
+                    differ += 1;
+                    most = most.max((a.center - c.center).length());
+                }
+            }
+            // do the finished stamps leave gaps between them? a flat nib's step is its height's
+            // share, so a thinned stamp's neighbour may lie further off than it reaches
+            let mut gaps = 0usize;
+            let mut widest = 0.0f32;
+            for pair in finished.windows(2) {
+                let (a, c) = (&pair[0], &pair[1]);
+                let apart = (c.center - a.center).length();
+                let height = 2.0 * a.radius * a.roundness;
+                if apart > height {
+                    gaps += 1;
+                    widest = widest.max(apart - height);
+                }
+            }
+            eprintln!(
+                "taper {taper:?}: {} live stamps, {} finished, {differ} differ (centres up to {most:.2} px apart), same count {same_count}; {gaps} gaps between neighbours, widest {widest:.2} px",
+                live.len(),
+                finished.len()
+            );
+            finished.clear();
+        }
+    }
+
+    /// His nib's spacing: a long flat stamp, a tenth as tall as it is wide, six instances a stamp.
+    /// The distance between places is the spacing's share of the stamp's shorter side, so a spacing
+    /// above about one leaves gaps between the stamps and one below it lays them overlapping.
+    #[test]
+    fn a_flat_nibs_spacing_decides_whether_its_stamps_meet() {
+        let mut brush = Brush { shape: Shape { count: 6, ..Shape::default() }, ..plain() };
+        brush.set_setting("roundness", 0.12);
+        let mut measured = Vec::new();
+        for spacing in [0.1f32, 1.5] {
+            brush.set_setting("spacing", spacing);
+            let stamps = StrokeBuilder::new(brush.clone(), 40.0, Pointer::Finger).add(&line(60, 400.0));
+            let mut centres: Vec<Vec2> = Vec::new();
+            for s in &stamps {
+                if centres.last() != Some(&s.center) {
+                    centres.push(s.center);
+                }
+            }
+            let period = match centres.as_slice() {
+                [a, b, ..] => (b.x - a.x).abs(),
+                _ => 0.0,
+            };
+            let height = stamps.first().map_or(0.0, |s| 2.0 * s.radius * s.roundness);
+            eprintln!("spacing {spacing}: {} places, period {period:.2} px, nib height {height:.2} px", centres.len());
+            measured.push((period, height));
+        }
+        assert!(measured[0].0 < measured[0].1, "0.1 overlaps: {:?}", measured[0]);
+        assert!(measured[1].0 > measured[1].1, "1.5 leaves gaps: {:?}", measured[1]);
     }
 
     #[test]
