@@ -7150,3 +7150,117 @@ fn a_long_strokes_ink_from_its_start_to_its_end() {
     eprintln!("along the stroke: {samples:?}");
     eprintln!("ink from x {first_ink} to x {last_ink} (the stamps ran to x 3799)");
 }
+
+/// The same long stroke with a tip shown as a brush shows one: each lot's newest stamps drawn as a
+/// preview and taken back at the end. Does the ink survive along the whole stroke, and at its end?
+#[test]
+fn a_long_stroke_with_a_tip_shown_keeps_its_ink() {
+    let Some(gpu) = gpu() else { return };
+    let _check = NoErrors(&gpu);
+    let (w, h) = (4096u32, 512u32);
+    let mut doc = Document::new(w, h);
+    let mut canvas = Canvas::new(&gpu, &doc).unwrap();
+    let style = StrokeStyle { hardness: 0.5, ..StrokeStyle::new(StrokeTool::Paint, [0.0, 0.0, 0.0], 0.8) };
+    canvas.begin_stroke(doc.current(), style);
+    let stamps: Vec<Stamp> = (0..3600).map(|k| dot(Vec2::new(200.0 + k as f32, 256.0), 14.0)).collect();
+    for lot in stamps.chunks(200) {
+        canvas.add_stamps(lot);
+        // the tip: the newest stamps of the lot, as `show_ahead` draws them
+        canvas.set_tip(lot);
+        canvas.render(&gpu, &mut doc, None);
+    }
+    canvas.end_stroke();
+    canvas.render(&gpu, &mut doc, None);
+    let layer = canvas.read_layer(&gpu, doc.current()).unwrap();
+    let alpha_at = |x: u32| layer[(((256 * w) + x) * 4) as usize + 3];
+    let samples: Vec<(u32, u8)> = (0..18).map(|k| (200 + k * 200, alpha_at(200 + k * 200))).collect();
+    let last_ink = (0..w).rev().find(|&x| alpha_at(x) > 8).unwrap_or(0);
+    // the gaps: runs of no ink along the stroke's middle
+    let mut runs = 0usize;
+    let mut inside = false;
+    for x in 200..3799 {
+        let empty = alpha_at(x) <= 8;
+        if empty && !inside {
+            runs += 1;
+        }
+        inside = empty;
+    }
+    eprintln!("with a tip: {samples:?}");
+    eprintln!("with a tip: ink to x {last_ink} (stamps ran to 3799), {runs} empty runs along it");
+}
+
+#[test]
+fn a_long_stroke_cut_into_tiny_pieces_keeps_its_ink() {
+    let Some(gpu) = gpu() else { return };
+    let _check = NoErrors(&gpu);
+    let (w, h) = (4096u32, 512u32);
+    let mut doc = Document::new(w, h);
+    let mut canvas = Canvas::new(&gpu, &doc).unwrap();
+    let style = StrokeStyle { hardness: 0.5, ..StrokeStyle::new(StrokeTool::Paint, [0.0, 0.0, 0.0], 0.8) };
+    canvas.set_stamps_at_once(2);
+    canvas.begin_stroke(doc.current(), style);
+    let stamps: Vec<Stamp> = (0..3600).map(|k| dot(Vec2::new(200.0 + k as f32, 256.0), 14.0)).collect();
+    for lot in stamps.chunks(200) {
+        canvas.add_stamps(lot);
+        // the tip: the newest stamps of the lot, as `show_ahead` draws them
+
+        canvas.render(&gpu, &mut doc, None);
+    }
+    canvas.end_stroke();
+    canvas.render(&gpu, &mut doc, None);
+    let layer = canvas.read_layer(&gpu, doc.current()).unwrap();
+    let alpha_at = |x: u32| layer[(((256 * w) + x) * 4) as usize + 3];
+    let samples: Vec<(u32, u8)> = (0..18).map(|k| (200 + k * 200, alpha_at(200 + k * 200))).collect();
+    let last_ink = (0..w).rev().find(|&x| alpha_at(x) > 8).unwrap_or(0);
+    // the gaps: runs of no ink along the stroke's middle
+    let mut runs = 0usize;
+    let mut inside = false;
+    for x in 200..3799 {
+        let empty = alpha_at(x) <= 8;
+        if empty && !inside {
+            runs += 1;
+        }
+        inside = empty;
+    }
+    eprintln!("tiny pieces: {samples:?}");
+    eprintln!("tiny pieces: ink to x {last_ink} (stamps ran to 3799), {runs} empty runs along it");
+}
+
+/// The tip as the app draws it: a lot, then the tip of that lot, frame by frame, as `draw_samples`
+/// and `set_tip` queue them. Each frame's `set_tip` takes the last tip back first, and that restore
+/// covers the rectangle the tip had — which the frame's own stamps may have just been laid in.
+/// Against the same stroke with no tip at all: how much ink is lost, and where.
+#[test]
+fn a_long_nibs_stroke_with_its_tip_against_the_same_stroke_without() {
+    let Some(gpu) = gpu() else { return };
+    let _check = NoErrors(&gpu);
+    let (w, h) = (4096u32, 512u32);
+    let run = |with_tip: bool| -> Vec<u8> {
+        let mut doc = Document::new(w, h);
+        let mut canvas = Canvas::new(&gpu, &doc).unwrap();
+        let style = StrokeStyle { hardness: 0.92, ..StrokeStyle::new(StrokeTool::Paint, [0.0, 0.0, 0.0], 0.8) };
+        canvas.begin_stroke(doc.current(), style);
+        // a long flat nib, a stamp every half pixel, lots of eight as a finger's samples come
+        let stamps: Vec<Stamp> = (0..3600)
+            .map(|k| Stamp { angle: 0.2, roundness: 0.12, ..dot(Vec2::new(200.0 + k as f32 * 0.5, 256.0), 40.0) })
+            .collect();
+        for lot in stamps.chunks(8) {
+            canvas.add_stamps(lot);
+            if with_tip {
+                canvas.set_tip(lot);
+            }
+            canvas.render(&gpu, &mut doc, None);
+        }
+        canvas.end_stroke();
+        canvas.render(&gpu, &mut doc, None);
+        canvas.read_layer(&gpu, doc.current()).unwrap()
+    };
+    let (plain, tipped) = (run(false), run(true));
+    let alpha = |px: &[u8], x: u32| px[(((256 * w) + x) * 4) as usize + 3];
+    let samples: Vec<(u32, u8, u8)> = (0..18).map(|k| (200 + k * 150, alpha(&plain, 200 + k * 150), alpha(&tipped, 200 + k * 150))).collect();
+    let lost: usize = (200..3800).filter(|&x| alpha(&tipped, x) + 8 < alpha(&plain, x)).count();
+    let last_plain = (0..w).rev().find(|&x| alpha(&plain, x) > 8).unwrap_or(0);
+    let last_tipped = (0..w).rev().find(|&x| alpha(&tipped, x) > 8).unwrap_or(0);
+    eprintln!("(x, without tip, with tip): {samples:?}");
+    eprintln!("ink lost in {lost} columns; last ink x {last_plain} without a tip, x {last_tipped} with one");
+}
