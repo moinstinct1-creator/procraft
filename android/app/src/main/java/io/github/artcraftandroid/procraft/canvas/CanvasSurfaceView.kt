@@ -557,7 +557,6 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
     private fun writeLatency() {
         if (!latencyOn || latencyWritten) return
         latencyWritten = true
-        saveStrokePictures()
         val down = latencyDownMs
         val refresh = 1000.0 / (display?.refreshRate?.takeIf { it > 1f } ?: 60f)
         val gap = if (latencyMoves > 1) latencyGaps / (latencyMoves - 1) else 0.0
@@ -571,23 +570,6 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
                 latencyEndSwap, latencyEndPieces, latencyEndLots, latencyEndQueue, latencyEndSplit,
             ),
         )
-    }
-
-    /**
-     * The stroke diagnostic's two pictures, the stroke's own ink and the composite of it, put in the
-     * Gallery as the core wrote them at the stroke's end, and their paths said in the log beside the
-     * stroke's own line.
-     */
-    private fun saveStrokePictures() {
-        val paths = runCatching { session?.lastStrokeCapture().orEmpty() }.getOrDefault(emptyList())
-        if (paths.isEmpty()) return
-        AppLog.i("PCTOUCH", "stroke pictures: ${paths.joinToString(" ")}")
-        val files = paths.map { java.io.File(it) }.filter { it.isFile }
-        if (files.isEmpty()) return
-        runCatching {
-            val intent = io.github.artcraftandroid.procraft.SaveToGalleryActivity.intent(context, files, "image/png")
-            context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-        }
     }
 
     /** The touch went down where Continue filling takes no fill: the rest of it does nothing. */

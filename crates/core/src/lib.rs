@@ -1790,9 +1790,8 @@ fn lay_stroke(
         }
         Some(SecondEnd::All(all)) => canvas.replace_second_stamps(&all),
     }
-    // the stroke diagnostic: the ink as the stroke laid it, and the composite of it, saved as
-    // pictures at the stroke's end so a stroke that comes out wrong can be looked at as it was laid
-    capture_stroke(canvas);
+    // the stroke diagnostic's pictures are not taken: they put two files in the Gallery on every
+    // stroke. `capture_stroke` is kept below, unused, for when they come back as something asked for.
     canvas.end_stroke();
 }
 
@@ -1801,7 +1800,9 @@ fn lay_stroke(
 static STROKE_CAPTURE: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 /// Saves the open stroke's own texture and the composite beside it as PNGs, and keeps their paths
-/// (see [`STROKE_CAPTURE`]). Cheap enough for a stroke's end: two readbacks, once a stroke.
+/// (see [`STROKE_CAPTURE`]). Not called: the pictures filled the Gallery on every stroke. Kept, and
+/// ready, for when they come back behind something he asks for.
+#[allow(dead_code)]
 fn capture_stroke(canvas: &Canvas) {
     use image::ImageEncoder;
     let (width, height) = canvas.size();
@@ -1833,8 +1834,11 @@ fn capture_stroke(canvas: &Canvas) {
     *STROKE_CAPTURE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = paths;
 }
 
-/// Premultiplied pixels with white behind them: the colour as paper would show it, the coverage
-/// kept in the alpha.
+/// Premultiplied pixels with white behind them, and no transparency left: the picture as paper
+/// would show it. The alpha is set to full as well, and that is the part that matters: a PNG saved
+/// with a transparent background is turned into a JPEG on its way to the Gallery, and a transparent
+/// pixel comes back black, which is what made the stroke's own picture an empty black page.
+#[allow(dead_code)]
 fn flatten_over_white(rgba: &[u8]) -> Vec<u8> {
     let mut out = rgba.to_vec();
     for px in out.chunks_exact_mut(4) {
@@ -1842,6 +1846,7 @@ fn flatten_over_white(rgba: &[u8]) -> Vec<u8> {
         for channel in &mut px[..3] {
             *channel = (f32::from(*channel) + clear * 255.0).clamp(0.0, 255.0) as u8;
         }
+        px[3] = 255;
     }
     out
 }
