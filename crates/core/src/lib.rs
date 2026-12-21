@@ -1812,7 +1812,11 @@ fn capture_stroke(canvas: &Canvas) {
         encoder.write_image(rgba, width, height, image::ExtendedColorType::Rgba8).ok()?;
         Some(path.to_string_lossy().into_owned())
     };
+    // the stroke's own texture is premultiplied and mostly transparent: saved as it is, it reads as
+    // black paper. Flattened over white, the ink shows as it does on paper, its own coverage kept
+    // in the alpha channel.
     let Ok(raw) = canvas.read_stroke_own() else { return };
+    let raw = flatten_over_white(&raw);
     let Ok(composite) = canvas.read_composite_own() else { return };
     let number = canvas.strokes_ended();
     let mut paths = Vec::new();
@@ -1827,6 +1831,19 @@ fn capture_stroke(canvas: &Canvas) {
     }
     log::info!("stroke {number}: its ink saved to {} and its composite to {}", paths[0], paths.get(1).map_or("-", String::as_str));
     *STROKE_CAPTURE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = paths;
+}
+
+/// Premultiplied pixels with white behind them: the colour as paper would show it, the coverage
+/// kept in the alpha.
+fn flatten_over_white(rgba: &[u8]) -> Vec<u8> {
+    let mut out = rgba.to_vec();
+    for px in out.chunks_exact_mut(4) {
+        let clear = 1.0 - f32::from(px[3]) / 255.0;
+        for channel in &mut px[..3] {
+            *channel = (f32::from(*channel) + clear * 255.0).clamp(0.0, 255.0) as u8;
+        }
+    }
+    out
 }
 
 /// What a dual brush's second lays as its stroke ends, once the first has: the stamps after the

@@ -250,12 +250,17 @@ fn stamp_paint(i: StampOut) -> vec4<f32> {
         a = min(rim, soft);
     } else {
         // the shape fills the quad it is drawn on, which shows on a stamp a few pixels across
-        let uv = i.q * i.fill * 0.5 + 0.5;
+        // (the quad reaches a pixel past the stamp, so the shape's own coordinates run a little past
+        // 1.0 at the quad's edge: the edge is decided with a hair of tolerance and the sample held
+        // inside it, so a driver that rounds that comparison differently doesn't drop whole rows of
+        // the stamp — which showed as horizontal slits in a long flat nib's stroke)
+        let edge = i.q * i.fill;
+        let uv = clamp(edge * 0.5 + 0.5, vec2<f32>(0.0), vec2<f32>(1.0));
         // the mip level that matches the quad's size on the canvas
         // (a brush file's own image is bigger than the brush images, by as many levels)
         let side = f32(textureDimensions(shapes).x);
         let lod = clamp(log2(0.5 * side / (r + QUAD_REACH)), 0.0, su.shape_lod_cap + log2(side / 256.0));
-        let inside = all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0));
+        let inside = all(edge >= vec2<f32>(-1e-4)) && all(edge <= vec2<f32>(1.0 + 1e-4));
         var t = textureSampleLevel(shapes, shape_smp, uv, i.layer, lod);
         if (su.shape_sharp == 1u) {
             t = shape_texel(uv, i.layer);
