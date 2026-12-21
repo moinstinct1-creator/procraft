@@ -3562,6 +3562,12 @@ pub struct Canvas {
     /// measurement switch, so a stroke that bands names the boundary it banded at.
     relay_pieces: u32,
     stroke_lots: u32,
+    /// Where the stroke was cut into pieces laid in separate renders, each cut's last and next
+    /// stamp's y, and how many times its tip was put back over ink laid for real: for the
+    /// measurement switch's stroke check, so a stroke that bands names where it was cut.
+    stroke_cuts: Vec<(f32, f32)>,
+    tip_restores: u32,
+    tip_at_risk: u32,
     /// How many renders laid a dual brush's second with no first after it: the pair split, which
     /// bakes a threshold blend's difference into the stroke (for the measurement switch).
     split_pairs: u32,
@@ -4048,6 +4054,9 @@ impl Canvas {
             last_swap: false,
             relay_pieces: 0,
             stroke_lots: 0,
+            stroke_cuts: Vec::new(),
+            tip_restores: 0,
+            tip_at_risk: 0,
             split_pairs: 0,
             lot_open: false,
             shared_stroke_taken: None,
@@ -4574,6 +4583,9 @@ impl Canvas {
         self.brush_across = None;
         self.prediction.clear();
         self.laid = Some(Vec::new());
+        self.stroke_cuts.clear();
+        self.tip_restores = 0;
+        self.tip_at_risk = 0;
         (self.laid_count, self.laid_second_count) = (0, 0);
         let within = self.lay_within;
         self.laid_second = None;
@@ -4885,6 +4897,19 @@ impl Canvas {
     /// Takes the tip off the open stroke.
     fn untip(&mut self) {
         if let Some(rect) = self.tip.take() {
+            // (the stroke check: how often the tip went back, and whether it went back over ink
+            // laid for real — a stamp whose reach meets the rect is one the putting back covers)
+            self.tip_restores = self.tip_restores.saturating_add(1);
+            if let Some(laid) = self.laid.as_ref() {
+                let met = laid.iter().filter(|s| {
+                    let at = procraft_engine::geom::Vec2::new(s.center.x, s.center.y);
+                    !IRect::around(at, s.radius * s.roundness.max(1.0) * std::f32::consts::SQRT_2)
+                        .intersect(rect)
+                        .is_empty()
+                });
+                self.tip_at_risk =
+                    self.tip_at_risk.saturating_add(u32::try_from(met.count()).unwrap_or(u32::MAX));
+            }
             self.dirty = self.dirty.union(rect);
             self.ops.push(Op::Untip(rect));
         }
@@ -5119,6 +5144,25 @@ impl Canvas {
     /// measurement switch's end of a stroke): none is what a stroke laid in step reads.
     pub fn split_pairs(&self) -> u32 {
         self.split_pairs
+    }
+
+    /// Where the last stroke was cut into pieces, each cut between two stamps: their two y, for
+    /// the measurement switch's stroke check (a hole that sits on a cut was cut there).
+    pub fn stroke_cuts(&self) -> &[(f32, f32)] {
+        &self.stroke_cuts
+    }
+
+    /// How many times the open stroke's tip was put back, and how many stamps laid for real the
+    /// putting back met (for the measurement switch's stroke check).
+    pub fn tip_facts(&self) -> (u32, u32) {
+        (self.tip_restores, self.tip_at_risk)
+    }
+
+    /// Where the last stroke that ended reached, in canvas pixels (for the measurement switch's
+    /// stroke check).
+    pub fn last_stroke_bounds(&self) -> Option<(i32, i32, i32, i32)> {
+        let (rect, _) = self.last_ended?;
+        Some((rect.x0, rect.y0, rect.x1, rect.y1))
     }
 
     /// The undo step stroke `number` (see [`Canvas::strokes_ended`]) made, once it has been put
@@ -7321,7 +7365,10 @@ impl Canvas {
         // frame: the relay is for the strokes that cannot, not for every stroke
         let relay_whole = relays && self.work_in(&ops) <= dry_most;
         let most = self.work_at_once.min(relay_most);
-        let ops = in_pieces(ops, self.full(), (self.work_at_once, most, most.min(dry_most)), most_stamps);
+        let (ops, cuts) = in_pieces(ops, self.full(), (self.work_at_once, most, most.min(dry_most)), most_stamps);
+        if self.active.is_some() {
+            self.stroke_cuts.extend(cuts);
+        }
         // (the pieces the stroke is laid in, a re-lay's or a live stroke's cut across frames: the
         // measurement switch's, so a stroke that bands names where it was cut)
         if self.active.is_some() || self.relay_swap {
@@ -14317,8 +14364,14 @@ fn stamps_work(stamps: &[StampInstance], full: IRect, in_place: bool) -> u64 {
 /// each other or kept strongest, or carried from lot to lot), or more than `most_stamps` of them,
 /// as several in a row of no more (a stamp is never cut in two): a stroke redrawn whole would
 /// otherwise reach the GPU as one piece.
-fn in_pieces(ops: Vec<Op>, full: IRect, (in_place_most, most, cut_most): (u64, u64, u64), most_stamps: u64) -> Vec<Op> {
+fn in_pieces(
+    ops: Vec<Op>,
+    full: IRect,
+    (in_place_most, most, cut_most): (u64, u64, u64),
+    most_stamps: u64,
+) -> (Vec<Op>, Vec<(f32, f32)>) {
     let mut pieces = Vec::with_capacity(ops.len());
+    let mut cuts: Vec<(f32, f32)> = Vec::new();
     for op in ops {
         let Op::Stamps { second, instances, wet, picks, times, style, clear, again, layer, pencil, carry } = op else {
             pieces.push(op);
@@ -14348,6 +14401,17 @@ fn in_pieces(ops: Vec<Op>, full: IRect, (in_place_most, most, cut_most): (u64, u
             continue;
         }
         counts.push(count);
+        // where the pieces are cut: the last stamp of one and the first of the next (the stroke
+        // check compares a hole's rows against these)
+        let mut at = 0usize;
+        for cut in counts.iter().take(counts.len().saturating_sub(1)) {
+            at = at.saturating_add(*cut);
+            let last = at.checked_sub(1).and_then(|i| instances.get(i)).map(|s| s.center[1]);
+            let next = instances.get(at).map(|s| s.center[1]);
+            if let (Some(last), Some(next)) = (last, next) {
+                cuts.push((last, next));
+            }
+        }
         let (mut instances, mut wet, mut times) = (instances.into_iter(), wet.into_iter(), times.into_iter());
         let mut picks = picks.into_iter();
         for (i, count) in counts.into_iter().enumerate() {
@@ -14367,7 +14431,7 @@ fn in_pieces(ops: Vec<Op>, full: IRect, (in_place_most, most, cut_most): (u64, u
             });
         }
     }
-    pieces
+    (pieces, cuts)
 }
 
 /// The rows of `rect` (on the picture) out of a picture `width` pixels wide (RGBA8).

@@ -85,6 +85,10 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
     private var latencyEndAfter = -1
     private var latencyEndSwap = -1
     private var latencyEndPieces = -1
+    /** The events this stroke came in, and the moves Android coalesced into them: what the canvas
+     *  was given against what the screen saw (the stroke check's, for a stroke that bands). */
+    private var latencyEvents = 0
+    private var latencyCoalesced = 0
     private var latencyEndLots = -1
     private var latencyEndQueue = -1
     private var latencyEndSplit = -1
@@ -402,6 +406,8 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
                     latencyDownMs = e.eventTime
                     latencyGotMs = SystemClock.uptimeMillis()
                     latencyMoves = 0
+                    latencyEvents = 1
+                    latencyCoalesced = e.historySize
                     latencyGaps = 0.0
                     latencyLastMs = 0L
                     latencyFrameMs = 0.0
@@ -425,6 +431,8 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
                 if (latencyLastMs != 0L) latencyGaps += (e.eventTime - latencyLastMs).toDouble()
                 latencyLastMs = e.eventTime
                 latencyMoves++
+                latencyEvents++
+                latencyCoalesced += e.historySize
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (latencyOn) {
                 latencyLifted = true
@@ -564,9 +572,9 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
         val total = if (latencyFrameMs > 0.0) latencyFrameMs + refresh - down else -1.0
         AppLog.i(
             "PCTOUCH",
-            "in=%.1f frame=%.1f present=%.1f total=%.1f moves=%.1fms n=%d stamps=%d relay=%d frames=%d unlaid=%d after=%d swap=%d pieces=%d lots=%d queue=%d split=%d".format(
+            "in=%.1f frame=%.1f present=%.1f total=%.1f moves=%.1fms n=%d events=%d coalesced=%d stamps=%d relay=%d frames=%d unlaid=%d after=%d swap=%d pieces=%d lots=%d queue=%d split=%d".format(
                 (latencyGotMs - down).toDouble(), frame, refresh, total, gap, latencyMoves,
-                latencyEndStamps, latencyEndRelay, latencyEndFrames, latencyEndUnlaid, latencyEndAfter,
+                latencyEvents, latencyCoalesced, latencyEndStamps, latencyEndRelay, latencyEndFrames, latencyEndUnlaid, latencyEndAfter,
                 latencyEndSwap, latencyEndPieces, latencyEndLots, latencyEndQueue, latencyEndSplit,
             ),
         )

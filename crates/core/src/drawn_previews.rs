@@ -101,11 +101,20 @@ const WHITE_WITHIN: u8 = 2;
 /// preview it came with, the point it resets to).
 pub(crate) fn look_key(brush: &Brush) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    // the drawing a sample stroke is drawn by: a build that changes how a stroke draws draws its
+    // previews again, rather than showing a stroke the old drawing made
+    let mut into = HashWriter(&mut hasher);
+    let _ = std::fmt::Write::write_fmt(&mut into, format_args!("drawing {}", DRAWING));
     let mut into = HashWriter(&mut hasher);
     // (formatted straight into the hash: nothing is held)
     let _ = std::fmt::Write::write_fmt(&mut into, format_args!("{:?}", looks(brush)));
     hasher.finish()
 }
+
+/// Which drawing the kept sample strokes were made by: bumped when a change makes a stroke come
+/// out differently, so the library's previews are drawn again (they are kept in memory only, so a
+/// restart clears them too; this covers a build that changes the drawing without one).
+pub(crate) const DRAWING: u32 = 2;
 
 /// `brush` without what doesn't show in its stroke (see [`look_key`]), its second the same.
 fn looks(brush: &Brush) -> Brush {

@@ -124,6 +124,7 @@ mod stack_tests;
 mod stand_ins;
 mod stock_brushes;
 mod stock_library;
+mod stroke_check;
 mod storage;
 mod stroke_sound;
 mod studio;
@@ -1790,8 +1791,10 @@ fn lay_stroke(
         }
         Some(SecondEnd::All(all)) => canvas.replace_second_stamps(&all),
     }
-    // the stroke diagnostic's pictures are not taken: they put two files in the Gallery on every
-    // stroke. `capture_stroke` is kept below, unused, for when they come back as something asked for.
+    // the stroke check: what the ink that just ended looks like, and the canvas's account of how it
+    // was laid, written to the log once a stroke (the measurement switch's, see `stroke_check`).
+    // The diagnostic pictures are not taken: they put two files in the Gallery on every stroke.
+    stroke_check::check(canvas, &mut builder);
     canvas.end_stroke();
 }
 
