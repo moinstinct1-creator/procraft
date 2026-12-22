@@ -123,6 +123,11 @@ private val Groups: List<Pair<String, List<Setting>>> get() = listOf(
             t("Writes one line to the log for each stroke: the wait for the touch, the wait for a frame, and the total, in milliseconds. Nothing is measured while it is off."),
             false,
         ),
+        Toggle(
+            CanvasViewModel.STROKE_CHECK, t("Stroke Check"),
+            t("Reads every stroke back and writes one line about it to the log: where its ink is cut across, and whether the layer kept it. Nothing is read while it is off."),
+            false,
+        ),
         Toggle(CanvasViewModel.FEEDBACK_SOUNDS, t("Feedback Sounds"), t("Undo, redo, tools and panels click as they are used."), false),
         Toggle(
             CanvasViewModel.TAP_ASSISTANCE, t("Tap Assistance - Initial Touch Location Support"),

@@ -402,6 +402,8 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
                 // a stroke whose lift never came still says its line, before this one starts
                 writeLatency()
                 latencyOn = vm.touchLatencyOn()
+                // the stroke check's own switch, told to the canvas before the stroke begins
+                runCatching { s.setStrokeCheck(vm.strokeCheckOn()) }
                 if (latencyOn) {
                     latencyDownMs = e.eventTime
                     latencyGotMs = SystemClock.uptimeMillis()

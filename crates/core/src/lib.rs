@@ -777,6 +777,9 @@ pub(crate) struct State {
     pub(crate) lift_at: Option<std::time::Instant>,
     pub(crate) unlaid_at_lift: u32,
     pub(crate) queue_at_lift: u32,
+    /// Whether the app wants every stroke checked (see [`CanvasSession::set_stroke_check`]): a
+    /// canvas made after it was turned on is told.
+    pub(crate) stroke_check_wanted: bool,
     /// A time-lapse frame asked for while frames are drawn, for this time-lapse: the frame that
     /// has laid what the frames lay a share at a time takes its picture (see
     /// [`State::take_lapse_picture`]).
@@ -1791,11 +1794,13 @@ fn lay_stroke(
         }
         Some(SecondEnd::All(all)) => canvas.replace_second_stamps(&all),
     }
-    // the stroke check: what the ink that just ended looks like, and the canvas's account of how it
-    // was laid, written to the log once a stroke (the measurement switch's, see `stroke_check`).
-    // The diagnostic pictures are not taken: they put two files in the Gallery on every stroke.
-    stroke_check::check(canvas, &mut builder);
+    // (the stroke ends first: it is its end that records where it reached, and the check reads that.
+    // The commit is only queued here, so the stroke's own ink is still there to be read.)
     canvas.end_stroke();
+    // the stroke check: what the ink that just ended looks like, and the canvas's account of how it
+    // was laid, written to the log once a stroke, when the app's switch for it is on. The
+    // diagnostic pictures are not taken: they put two files in the Gallery on every stroke.
+    stroke_check::check(canvas, &mut builder);
 }
 
 /// Where the last stroke's two pictures went, for the app to put in the Gallery (empty when the
@@ -2452,6 +2457,7 @@ impl CanvasSession {
             lift_at: None,
             unlaid_at_lift: 0,
             queue_at_lift: 0,
+            stroke_check_wanted: false,
             lapse_wanted: None,
             lapse_keeper: crate::timelapse::FrameKeeper::default(),
             pad_strokes: None,
@@ -3262,6 +3268,17 @@ impl CanvasSession {
     }
 
     /// The light interface: the surround and its grid go light.
+    /// With `on`, every stroke that ends is checked and one line about it written to the log: the
+    /// rows where its ink is cut across, the rows the layer dropped, the rows a reference says must
+    /// be inked, the cuts it was laid in, and the tip. Off, nothing is read and nothing is written.
+    pub fn set_stroke_check(&self, on: bool) {
+        let mut st = self.shared.lock();
+        if let Some(canvas) = st.canvas.as_mut() {
+            canvas.set_stroke_check(on);
+        }
+        st.stroke_check_wanted = on;
+    }
+
     pub fn set_light_interface(&self, on: bool) {
         let mut st = self.shared.lock();
         st.light = on;

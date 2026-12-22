@@ -239,7 +239,9 @@ pub(crate) fn unlaid(rgba: &[u8], width: u32, bounds: Bounds, must: &[u32]) -> V
         .collect()
 }
 
-/// The cuts a stroke was laid in that fall on a hole: within two rows of one.
+/// The cuts a stroke was laid in that fall on a hole: within four rows of one. The cuts are the
+/// ones that matter only there, and a stroke is cut many times a frame while its queue waits, so
+/// the whole list would say nothing.
 pub(crate) fn cuts_on(facts: &Facts, holes: &[Hole]) -> Vec<f32> {
     facts
         .cuts
@@ -247,8 +249,8 @@ pub(crate) fn cuts_on(facts: &Facts, holes: &[Hole]) -> Vec<f32> {
         .copied()
         .filter(|cut| {
             holes.iter().any(|h| {
-                let from = f32::from(i16::try_from(h.from).unwrap_or(0)) - 2.0;
-                let to = f32::from(i16::try_from(h.to).unwrap_or(0)) + 2.0;
+                let from = f32::from(i16::try_from(h.from).unwrap_or(0)) - 4.0;
+                let to = f32::from(i16::try_from(h.to).unwrap_or(0)) + 4.0;
                 *cut >= from && *cut <= to
             })
         })
@@ -279,7 +281,15 @@ fn y_of(rows: &[u32], at: usize) -> u32 {
 
 /// The one line a stroke writes: its stamps and samples, its holes and where they are, the rows
 /// the layer dropped, the rows the stamps asked for, the cuts that fall on a hole, and the tip.
-pub(crate) fn report(rgba: &[u8], kept: &[u8], width: u32, bounds: Bounds, stamps: &[Shape], facts: &Facts) -> String {
+pub(crate) fn report(
+    rgba: &[u8],
+    kept: &[u8],
+    width: u32,
+    bounds: Bounds,
+    stamps: &[Shape],
+    facts: &Facts,
+    canvas_number: u64,
+) -> String {
     let found = holes(rgba, width, bounds);
     let dropped = dropped_rows(rgba, kept, width, bounds);
     let must = must_ink(stamps, bounds);
@@ -288,9 +298,10 @@ pub(crate) fn report(rgba: &[u8], kept: &[u8], width: u32, bounds: Bounds, stamp
     let hole_rows: Vec<u32> = found.iter().flat_map(|h| [h.from, h.to]).collect();
     let widths: Vec<String> = found.iter().map(|h| format!("{}-{}@{}", h.from, h.to, h.width)).collect();
     format!(
-        "stroke check: bounds {}x{} at {},{}; stamps asked {} laid {}; holes {} [{}]; \
+        "stroke check: stroke {} bounds {}x{} at {},{}; stamps asked {} laid {}; holes {} [{}]; \
          dropped rows {} [{}]; must ink {} rows, unlaid {} [{}]; cuts {} (on a hole {} [{}]); \
          clipped {} stamps worst {:.1} px; tip {} restores, {} at risk; holes {}",
+        canvas_number,
         bounds.across(),
         bounds.rows(),
         bounds.x0,
@@ -333,11 +344,26 @@ fn past_the_canvas(s: &Shape, width: u32, height: u32) -> f32 {
 
 /// The stroke that just ended, checked and written to the log: one readback of its own ink and of
 /// the canvas it went into, and the canvas's account of how it was laid (the measurement switch's).
+/// The stroke that just ended, checked and written to the log (see [`CanvasSession::set_stroke_check`]).
+/// Never silent: when there is nothing to measure, the line says which part was missing.
 pub(crate) fn check(canvas: &procraft_gpu::Canvas, builder: &mut procraft_engine::stroke::StrokeBuilder) {
-    let Some((x0, y0, x1, y1)) = canvas.last_stroke_bounds() else { return };
+    if !canvas.stroke_check_on() {
+        return;
+    }
+    let number = canvas.strokes_ended();
+    let Some((x0, y0, x1, y1)) = canvas.last_stroke_bounds() else {
+        log::info!("stroke check: nothing measured for stroke {number} - the canvas has no bounds for it");
+        return;
+    };
     let (width, height) = canvas.size();
-    let Some(bounds) = Bounds::of(x0, y0, x1, y1, width, height) else { return };
-    let (Ok(stroke), Ok(kept)) = (canvas.read_stroke_own(), canvas.read_composite_own()) else { return };
+    let Some(bounds) = Bounds::of(x0, y0, x1, y1, width, height) else {
+        log::info!("stroke check: nothing measured for stroke {number} - it reached {x0},{y0} to {x1},{y1}, which is empty on a {width}x{height} canvas");
+        return;
+    };
+    let (Ok(stroke), Ok(kept)) = (canvas.read_stroke_own(), canvas.read_composite_own()) else {
+        log::info!("stroke check: nothing measured for stroke {number} - its ink could not be read back");
+        return;
+    };
     let stamps = builder.finish();
     let shapes: Vec<Shape> = stamps.iter().map(Shape::of).collect();
     let (tip_restores, tip_at_risk) = canvas.tip_facts();
@@ -351,7 +377,7 @@ pub(crate) fn check(canvas: &procraft_gpu::Canvas, builder: &mut procraft_engine
         tip_restores,
         tip_at_risk,
     };
-    log::info!("{}", report(&stroke, &kept, width, bounds, &shapes, &facts));
+    log::info!("{}", report(&stroke, &kept, width, bounds, &shapes, &facts, number));
 }
 
 #[cfg(test)]
@@ -452,8 +478,9 @@ mod tests {
             tip_restores: 74,
             tip_at_risk: 0,
         };
-        let line = report(&stroke, &kept, W, bounds(), &stamps, &facts);
+        let line = report(&stroke, &kept, W, bounds(), &stamps, &facts, 7);
         println!("{line}");
+        assert!(line.contains("stroke 7 bounds"));
         assert!(line.contains("holes 1 [30-31@48]"));
         assert!(line.contains("dropped rows 3 [40-42]"));
     }

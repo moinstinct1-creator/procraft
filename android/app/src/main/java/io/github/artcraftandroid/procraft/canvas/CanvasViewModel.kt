@@ -2641,6 +2641,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
     /** Whether the touch latency measurement is on (Settings: «قياس زمن اللمس»). */
     fun touchLatencyOn(): Boolean = interfacePrefs.getBoolean(TOUCH_LATENCY, false)
 
+    fun strokeCheckOn(): Boolean = interfacePrefs.getBoolean(STROKE_CHECK, false)
+
     /** The companion's one-finger mode: a finger dragged on the canvas zooms it, or moves it. */
     enum class CompanionMode { NONE, ZOOM, MOVE }
 
@@ -10779,6 +10781,8 @@ class CanvasViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Touch latency measurement (Settings): one line in the log per stroke, nothing while off. */
     const val TOUCH_LATENCY = "touch_latency"
+    /** Reads every stroke back and writes one line about it to the log (off: nothing is read). */
+    const val STROKE_CHECK = "stroke_check"
 
         /** Wide Color: Display P3 canvases show in wide colour where the screen takes it (see [wideColorByDefault]). */
         const val WIDE_COLOR = "wide_color"

@@ -3568,6 +3568,9 @@ pub struct Canvas {
     stroke_cuts: Vec<(f32, f32)>,
     tip_restores: u32,
     tip_at_risk: u32,
+    /// Whether a stroke that ends is checked and written to the log (the app's own switch, off
+    /// until it is turned on: the check reads the canvas back twice a stroke).
+    stroke_check: bool,
     /// How many renders laid a dual brush's second with no first after it: the pair split, which
     /// bakes a threshold blend's difference into the stroke (for the measurement switch).
     split_pairs: u32,
@@ -4057,6 +4060,7 @@ impl Canvas {
             stroke_cuts: Vec::new(),
             tip_restores: 0,
             tip_at_risk: 0,
+            stroke_check: false,
             split_pairs: 0,
             lot_open: false,
             shared_stroke_taken: None,
@@ -5150,6 +5154,17 @@ impl Canvas {
     /// the measurement switch's stroke check (a hole that sits on a cut was cut there).
     pub fn stroke_cuts(&self) -> &[(f32, f32)] {
         &self.stroke_cuts
+    }
+
+    /// With `on`, every stroke that ends is checked and its line written to the log (see the
+    /// session's `set_stroke_check`): two readbacks a stroke, so it is the app's switch.
+    pub fn set_stroke_check(&mut self, on: bool) {
+        self.stroke_check = on;
+    }
+
+    /// Whether a stroke that ends is checked (see [`Canvas::set_stroke_check`]).
+    pub fn stroke_check_on(&self) -> bool {
+        self.stroke_check
     }
 
     /// How many times the open stroke's tip was put back, and how many stamps laid for real the

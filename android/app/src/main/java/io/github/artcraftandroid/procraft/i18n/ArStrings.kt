@@ -733,6 +733,8 @@ internal object ArStrings {
         into["Metallic Editor"] = "محرر المعدن"
         into["Metallic Source"] = "مصدر معدني"
         into["Midtones"] = "الدرجات المتوسطة"
+        into["Stroke Check"] = "فحص الشطبة"
+        into["Reads every stroke back and writes one line about it to the log: where its ink is cut across, and whether the layer kept it. Nothing is read while it is off."] = "بيقرا الشطبة تاني بعد ما تخلص ويكتب سطر واحد عنها في السجل: فين الحبر مقطوع، وهل الطبقة حفظته. ولما تكون مقفولة مفيش أي قراية."
         into["Measure Touch Latency"] = "قياس زمن اللمس"
         into["Writes one line to the log for each stroke: the wait for the touch, the wait for a frame, and the total, in milliseconds. Nothing is measured while it is off."] = "بيكتب سطر واحد في السجل لكل شطبة: وقت انتظار اللمسة، ووقت انتظار الإطار، والإجمالي، بالمللي ثانية. ولما تكون مقفولة مفيش أي قياس."
         into["Millimeters"] = "ملليمترات"
