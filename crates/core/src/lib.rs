@@ -1797,10 +1797,11 @@ fn lay_stroke(
     // (the stroke ends first: it is its end that records where it reached, and the check reads that.
     // The commit is only queued here, so the stroke's own ink is still there to be read.)
     canvas.end_stroke();
-    // the stroke check: what the ink that just ended looks like, and the canvas's account of how it
-    // was laid, written to the log once a stroke, when the app's switch for it is on. The
-    // diagnostic pictures are not taken: they put two files in the Gallery on every stroke.
-    stroke_check::check(canvas, &mut builder);
+    // the stroke check keeps what it needs of this stroke (no readback yet): it is read and written
+    // when the stroke is actually in its layer, a frame or two later, so the line measures the
+    // stroke whole and not one still being drawn. The diagnostic pictures are not taken: they put
+    // two files in the Gallery on every stroke.
+    stroke_check::record(canvas, &mut builder);
 }
 
 /// Where the last stroke's two pictures went, for the app to put in the Gallery (empty when the

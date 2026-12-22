@@ -84,6 +84,8 @@ pub(crate) struct Facts {
     /// Times the stroke's tip was put back, and stamps laid for real that the putting back met.
     pub tip_restores: u32,
     pub tip_at_risk: u32,
+    /// Stamps still queued when the check ran: not drawn yet, so not missing.
+    pub queued: u32,
 }
 
 /// The pixels of row `y` of `rgba` (`width` pixels wide, premultiplied RGBA), between `x0` and `x1`.
@@ -298,9 +300,9 @@ pub(crate) fn report(
     let hole_rows: Vec<u32> = found.iter().flat_map(|h| [h.from, h.to]).collect();
     let widths: Vec<String> = found.iter().map(|h| format!("{}-{}@{}", h.from, h.to, h.width)).collect();
     format!(
-        "stroke check: stroke {} bounds {}x{} at {},{}; stamps asked {} laid {}; holes {} [{}]; \
+        "stroke check: stroke {} bounds {}x{} at {},{}; stamps asked {} given {}; queued {}; holes {} [{}]; \
          dropped rows {} [{}]; must ink {} rows, unlaid {} [{}]; cuts {} (on a hole {} [{}]); \
-         clipped {} stamps worst {:.1} px; tip {} restores, {} at risk; holes {}",
+         clipped {} stamps worst {:.1} px; tip {} restores, {} stamp overlaps; holes {}",
         canvas_number,
         bounds.across(),
         bounds.rows(),
@@ -308,6 +310,7 @@ pub(crate) fn report(
         bounds.y0,
         facts.stamps_asked,
         facts.stamps_laid,
+        facts.queued,
         found.len(),
         widths.join(" "),
         dropped.len(),
@@ -344,13 +347,59 @@ fn past_the_canvas(s: &Shape, width: u32, height: u32) -> f32 {
 
 /// The stroke that just ended, checked and written to the log: one readback of its own ink and of
 /// the canvas it went into, and the canvas's account of how it was laid (the measurement switch's).
-/// The stroke that just ended, checked and written to the log (see [`CanvasSession::set_stroke_check`]).
-/// Never silent: when there is nothing to measure, the line says which part was missing.
-pub(crate) fn check(canvas: &procraft_gpu::Canvas, builder: &mut procraft_engine::stroke::StrokeBuilder) {
+/// The stroke that ended, kept until the frame that puts it into its layer: what the check needs
+/// of it then, and what the canvas can no longer be asked once the stroke is over.
+struct Pending {
+    number: u64,
+    shapes: Vec<Shape>,
+    asked: u32,
+    given: u32,
+    cuts: Vec<f32>,
+    clipped: u32,
+    worst_clip: f32,
+    tip_restores: u32,
+    tip_at_risk: u32,
+}
+
+static PENDING: std::sync::Mutex<Option<Pending>> = std::sync::Mutex::new(None);
+
+/// The stroke that just ended: what the check will need when the stroke is in its layer. Nothing is
+/// read here, so this costs a list of stamps and nothing else.
+pub(crate) fn record(canvas: &procraft_gpu::Canvas, builder: &mut procraft_engine::stroke::StrokeBuilder) {
+    let mut kept = PENDING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    *kept = None;
     if !canvas.stroke_check_on() {
         return;
     }
-    let number = canvas.strokes_ended();
+    let stamps = builder.finish();
+    let shapes: Vec<Shape> = stamps.iter().map(Shape::of).collect();
+    let (width, height) = canvas.size();
+    let clipped: Vec<f32> = shapes.iter().map(|s| past_the_canvas(s, width, height)).filter(|p| *p > 0.0).collect();
+    let (tip_restores, tip_at_risk) = canvas.tip_facts();
+    *kept = Some(Pending {
+        number: canvas.strokes_ended(),
+        asked: u32::try_from(shapes.len()).unwrap_or(u32::MAX),
+        given: canvas.stroke_stamps(),
+        cuts: canvas.stroke_cuts().iter().map(|(last, next)| (last + next) * 0.5).collect(),
+        clipped: u32::try_from(clipped.len()).unwrap_or(u32::MAX),
+        worst_clip: clipped.iter().copied().fold(0.0, f32::max),
+        tip_restores,
+        tip_at_risk,
+        shapes,
+    });
+}
+
+/// The stroke is in its layer now (the canvas's committed count changed): read its own ink back and
+/// write the line. Never silent: a stroke kept and not checked says why.
+pub(crate) fn at_commit(canvas: &procraft_gpu::Canvas) {
+    let Some(pending) = PENDING.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take() else {
+        return;
+    };
+    let number = pending.number;
+    if !canvas.stroke_check_on() {
+        log::info!("stroke check: nothing measured for stroke {number} - its switch was turned off before it was put into its layer");
+        return;
+    }
     let Some((x0, y0, x1, y1)) = canvas.last_stroke_bounds() else {
         log::info!("stroke check: nothing measured for stroke {number} - the canvas has no bounds for it");
         return;
@@ -364,20 +413,17 @@ pub(crate) fn check(canvas: &procraft_gpu::Canvas, builder: &mut procraft_engine
         log::info!("stroke check: nothing measured for stroke {number} - its ink could not be read back");
         return;
     };
-    let stamps = builder.finish();
-    let shapes: Vec<Shape> = stamps.iter().map(Shape::of).collect();
-    let (tip_restores, tip_at_risk) = canvas.tip_facts();
-    let clipped: Vec<f32> = shapes.iter().map(|s| past_the_canvas(s, width, height)).filter(|p| *p > 0.0).collect();
     let facts = Facts {
-        stamps_asked: u32::try_from(shapes.len()).unwrap_or(u32::MAX),
-        stamps_laid: canvas.stroke_stamps(),
-        cuts: canvas.stroke_cuts().iter().map(|(last, next)| (last + next) * 0.5).collect(),
-        clipped: u32::try_from(clipped.len()).unwrap_or(u32::MAX),
-        worst_clip: clipped.iter().copied().fold(0.0, f32::max),
-        tip_restores,
-        tip_at_risk,
+        stamps_asked: pending.asked,
+        stamps_laid: pending.given,
+        cuts: pending.cuts,
+        clipped: pending.clipped,
+        worst_clip: pending.worst_clip,
+        tip_restores: pending.tip_restores,
+        tip_at_risk: pending.tip_at_risk,
+        queued: canvas.queued_stamps(),
     };
-    log::info!("{}", report(&stroke, &kept, width, bounds, &shapes, &facts, number));
+    log::info!("{}", report(&stroke, &kept, width, bounds, &pending.shapes, &facts, number));
 }
 
 #[cfg(test)]
@@ -477,6 +523,7 @@ mod tests {
             worst_clip: 0.0,
             tip_restores: 74,
             tip_at_risk: 0,
+            queued: 0,
         };
         let line = report(&stroke, &kept, W, bounds(), &stamps, &facts, 7);
         println!("{line}");

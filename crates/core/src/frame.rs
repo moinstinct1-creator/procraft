@@ -165,6 +165,8 @@ impl State {
                     queue: self.queue_at_lift,
                     split: canvas.split_pairs(),
                 });
+                // the stroke is in its layer now: the check reads it back here, whole
+                crate::stroke_check::at_commit(canvas);
             }
         }
         // and when it ends: a frame that took long (a weak GPU's, a third of a second) still counts
