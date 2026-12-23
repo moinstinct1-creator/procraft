@@ -140,6 +140,10 @@ impl State {
         screen: Profile,
         started: Instant,
     ) {
+        // a stroke put into its layer last frame is read back here, whole: the check's line
+        if let Some(canvas) = self.canvas.as_ref() {
+            crate::stroke_check::next_frame(canvas);
+        }
         self.lay_frame(view, format, size, screen, started);
         // how the stroke that ended went: the frames it took and those that laid it again
         if let Some(canvas) = self.canvas.as_mut() {

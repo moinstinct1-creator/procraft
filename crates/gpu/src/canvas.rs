@@ -3568,6 +3568,8 @@ pub struct Canvas {
     stroke_cuts: Vec<(f32, f32)>,
     tip_restores: u32,
     tip_at_risk: u32,
+    /// Where each tip restore's rect was, its two y: for the measurement switch's stroke check.
+    tip_rects: Vec<(f32, f32)>,
     /// Whether a stroke that ends is checked and written to the log (the app's own switch, off
     /// until it is turned on: the check reads the canvas back twice a stroke).
     stroke_check: bool,
@@ -4060,6 +4062,7 @@ impl Canvas {
             stroke_cuts: Vec::new(),
             tip_restores: 0,
             tip_at_risk: 0,
+            tip_rects: Vec::new(),
             stroke_check: false,
             split_pairs: 0,
             lot_open: false,
@@ -4590,6 +4593,7 @@ impl Canvas {
         self.stroke_cuts.clear();
         self.tip_restores = 0;
         self.tip_at_risk = 0;
+        self.tip_rects.clear();
         (self.laid_count, self.laid_second_count) = (0, 0);
         let within = self.lay_within;
         self.laid_second = None;
@@ -4904,6 +4908,7 @@ impl Canvas {
             // (the stroke check: how often the tip went back, and whether it went back over ink
             // laid for real — a stamp whose reach meets the rect is one the putting back covers)
             self.tip_restores = self.tip_restores.saturating_add(1);
+            self.tip_rects.push((rect.y0 as f32, rect.y1 as f32));
             if let Some(laid) = self.laid.as_ref() {
                 let met = laid.iter().filter(|s| {
                     let at = procraft_engine::geom::Vec2::new(s.center.x, s.center.y);
@@ -5171,6 +5176,11 @@ impl Canvas {
     /// putting back met (for the measurement switch's stroke check).
     pub fn tip_facts(&self) -> (u32, u32) {
         (self.tip_restores, self.tip_at_risk)
+    }
+
+    /// Where each of the open stroke's tip restores put its rect back, its two y.
+    pub fn tip_rects(&self) -> &[(f32, f32)] {
+        &self.tip_rects
     }
 
     /// Where the last stroke that ended reached, in canvas pixels (for the measurement switch's
@@ -13053,6 +13063,17 @@ impl Canvas {
 
     /// The composite as last rendered, read with this canvas's own device (see
     /// [`Canvas::read_composite`]).
+    /// The composite inside `rect` (canvas pixels), premultiplied RGBA, its width a row: the drawing
+    /// as it shows there, read back for the stroke check.
+    pub fn read_composite_rect(&self, x0: i32, y0: i32, x1: i32, y1: i32) -> Result<Vec<u8>, GpuError> {
+        let whole = IRect::new(0, 0, self.width as i32, self.height as i32);
+        let rect = IRect::new(x0, y0, x1, y1).intersect(whole);
+        if rect.is_empty() {
+            return Ok(Vec::new());
+        }
+        start_reading_part(&self.gpu, &self.composite, rect).pixels()
+    }
+
     pub fn read_composite_own(&self) -> Result<Vec<u8>, GpuError> {
         self.read_composite(&self.gpu)
     }
