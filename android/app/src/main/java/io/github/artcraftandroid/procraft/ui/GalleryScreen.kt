@@ -426,6 +426,14 @@ fun GalleryScreen(vm: CanvasViewModel) {
                             val a = entry as Artwork
                             val chosen = a.dir.name in selected
                             val view = LocalView.current
+                            // the band at either side of the window that is the system's back gesture
+                            val backEdge = with(androidx.compose.ui.platform.LocalDensity.current) {
+                                maxOf(
+                                    WindowInsets.systemGestures.getLeft(this),
+                                    WindowInsets.systemGestures.getRight(this),
+                                    BackEdge.toPx().toInt(),
+                                ).toFloat()
+                            }
                             // swiped open, it fades back and its actions grow in over it
                             val open = androidx.compose.animation.core.animateFloatAsState(
                                 if (swiped == a.dir.name) 1f else 0f, Motion.swipeActions(), label = "swipe",
@@ -446,13 +454,6 @@ fun GalleryScreen(vm: CanvasViewModel) {
                                         alpha = (1f - SWIPED_FADE * open.coerceIn(0f, 1f)) * faint.value *
                                             (if (opening?.artwork?.dir?.name == a.dir.name) 0f else 1f)
                                     }.pointerInput(a, selecting, chosen) {
-                                        // the band at either side of the window that is the system's back
-                                        // gesture, and how far across a swipe has to go to count
-                                        val backEdge = maxOf(
-                                            WindowInsets.systemGestures.getLeft(this),
-                                            WindowInsets.systemGestures.getRight(this),
-                                            BackEdge.toPx().toInt(),
-                                        ).toFloat()
                                         // a tap opens it (or picks it), and on its name renames it; swiped left, its
                                         // actions show (right, they go); held and moved, it is dragged: within the
                                         // gallery to move it or stack it, or out to other apps; two fingers spread
@@ -1522,17 +1523,19 @@ private fun StackCell(
     val view = LocalView.current
     // where the cell is in the window, for where the drag picture is held
     val cellAt = remember { arrayOf(Offset.Zero) }
+    // the band at either side of the window that is the system's back gesture
+    val backEdge = with(androidx.compose.ui.platform.LocalDensity.current) {
+        maxOf(
+            WindowInsets.systemGestures.getLeft(this),
+            WindowInsets.systemGestures.getRight(this),
+            BackEdge.toPx().toInt(),
+        ).toFloat()
+    }
     Column(
         modifier.height(cell.pitch).onGloballyPositioned {
             onPlaced(it.boundsInWindow())
             cellAt[0] = it.positionInWindow()
         }.pointerInput(s, chosen) {
-            // the band at either side of the window that is the system's back gesture
-            val backEdge = maxOf(
-                WindowInsets.systemGestures.getLeft(this),
-                WindowInsets.systemGestures.getRight(this),
-                BackEdge.toPx().toInt(),
-            ).toFloat()
             // a tap opens it (on its name, renames it); moved across, it is swiped ([onSwipe], how
             // far across and down); held and moved, it is dragged ([onDrag], with the finger's
             // place in the window)
