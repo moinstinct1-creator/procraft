@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -60,6 +59,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -404,8 +405,8 @@ fun GalleryScreen(vm: CanvasViewModel) {
                                         // a stack's act on every artwork in it
                                         SwipeActions(
                                             open,
-                                            screenWidth,
-                                            Modifier.align(Alignment.TopCenter).padding(top = 39.dp + cell.thumb / 2 - SwipePillHeight / 2),
+                                            Modifier.align(Alignment.TopCenter).width(cell.width)
+                                                .padding(top = 39.dp + cell.thumb / 2 - SwipeActionsHeight / 2),
                                             onShare = { at -> sharing = GalleryShare(entry.artworks, at, entry.name) },
                                             onDuplicate = {
                                                 swiped = null
@@ -443,12 +444,24 @@ fun GalleryScreen(vm: CanvasViewModel) {
                                         alpha = (1f - SWIPED_FADE * open.coerceIn(0f, 1f)) * faint.value *
                                             (if (opening?.artwork?.dir?.name == a.dir.name) 0f else 1f)
                                     }.pointerInput(a, selecting, chosen) {
+                                        // the band at either side of the window that is the system's back
+                                        // gesture, and how far across a swipe has to go to count
+                                        val backEdge = maxOf(
+                                            androidx.compose.foundation.layout.WindowInsets.systemGestures.getLeft(this),
+                                            androidx.compose.foundation.layout.WindowInsets.systemGestures.getRight(this),
+                                            BackEdge.toPx().toInt(),
+                                        ).toFloat()
                                         // a tap opens it (or picks it), and on its name renames it; swiped left, its
                                         // actions show (right, they go); held and moved, it is dragged: within the
                                         // gallery to move it or stack it, or out to other apps; two fingers spread
                                         // on it open it in Preview
                                         awaitEachGesture {
                                             val down = awaitFirstDown()
+                                            // the band at either side of the screen is the system's back
+                                            // gesture: a swipe that starts there is left to it
+                                            if (inBackEdge(cellAt[0].x + down.position.x, view.width.toFloat(), backEdge)) {
+                                                return@awaitEachGesture
+                                            }
                                             // a moment held before it shrinks, so a scroll starting on it leaves it be
                                             val press = cellScope.launch {
                                                 kotlinx.coroutines.delay(Motion.ARTWORK_PRESS_DELAY_MS)
@@ -497,7 +510,22 @@ fun GalleryScreen(vm: CanvasViewModel) {
                                                 }
                                                 val d = moved
                                                 if (d != null) {
-                                                    swipeOpens(d.x, d.y, selecting)?.let { opens -> swiped = if (opens) a.dir.name else null }
+                                                    // a swipe counts once it has gone far enough across, and only
+                                                    // on the picture itself: a short drag is no swipe, and the
+                                                    // name under it is for renaming
+                                                    var swipe: Offset? = d
+                                                    while (swipe != null && kotlin.math.abs(swipe.x) < SwipeAcross.toPx()) {
+                                                        val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                                                        swipe = if (c != null && c.pressed) c.position - down.position else null
+                                                    }
+                                                    val onPicture = down.position.y >= 39.dp.toPx() &&
+                                                        down.position.y <= 39.dp.toPx() + cell.thumb.toPx() &&
+                                                        down.position.x >= (cell.pitch - cell.width).toPx() / 2f &&
+                                                        down.position.x <= (cell.pitch + cell.width).toPx() / 2f
+                                                    if (swipe != null && onPicture) {
+                                                        swipeOpens(swipe.x, swipe.y, selecting, SwipeAcross.toPx())
+                                                            ?.let { opens -> swiped = if (opens) a.dir.name else null }
+                                                    }
                                                     return@awaitEachGesture
                                                 }
                                                 if (!held) {
@@ -570,9 +598,9 @@ fun GalleryScreen(vm: CanvasViewModel) {
                                 if (open > 0f) {
                                     SwipeActions(
                                         open,
-                                        screenWidth,
-                                        // centred on the thumbnail's frame
-                                        Modifier.align(Alignment.TopCenter).padding(top = 39.dp + cell.thumb / 2 - SwipePillHeight / 2),
+                                        // inside the card, centred on the thumbnail's frame
+                                        Modifier.align(Alignment.TopCenter).width(cell.width)
+                                            .padding(top = 39.dp + cell.thumb / 2 - SwipeActionsHeight / 2),
                                         onShare = { at -> sharing = GalleryShare(listOf(a), at, a.name) },
                                         onDuplicate = {
                                             swiped = null
@@ -1333,56 +1361,54 @@ private fun galleryDrop(
         target = target,
     )
 }
-private val SwipePillWidth = 94.dp
-private val SwipePillHeight = 56.dp
+private val SwipePillHeight = 44.dp
+private val SwipeRowGap = 3.dp
+/** The actions over an artwork: Share and Duplicate on one line, Delete across the card under them. */
+internal val SwipeActionsHeight = SwipePillHeight * 2 + SwipeRowGap
 private val SwipePillFill get() = if (Pc.light) Color(0xFFF5F5F5) else Color(0xDB1C1C1C)
 private val SwipePillInk get() = if (Pc.light) Color(0xFF575757) else Color(0xFFA9A9A9)
 private val SwipeDeleteFill = Color(0xFFFE604D)
 
 /**
- * An artwork's actions, Share, Duplicate and Delete, in a row over it: they grow in from the right
- * as it is swiped open ([open], 0..1, springing), and shrink back as it closes. The row is wider
- * than a cell on a phone, so it is kept inside the window's edge it would otherwise go past.
+ * An artwork's actions, Share, Duplicate and Delete, over its picture and inside the card's own
+ * bounds: Share and Duplicate on one line, Delete across the card under them. They grow in from the
+ * right as it is swiped open ([open], 0..1, springing), and shrink back as it closes. Nothing of the
+ * row reaches past the card, so nothing of it is drawn over the artwork beside it.
  */
 @Composable
-private fun SwipeActions(open: Float, screenWidth: Dp, modifier: Modifier, onShare: (androidx.compose.ui.geometry.Rect) -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit) {
+internal fun SwipeActions(open: Float, modifier: Modifier, onShare: (androidx.compose.ui.geometry.Rect) -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit) {
     var shareAt by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-    val density = LocalDensity.current
-    val rowWidth = SwipePillWidth * 3 + 6.dp
-    // where the row has to move to stay on the screen (nothing where it already does), from where
-    // the cell put it: the first and last columns would push a part of it off the edge
-    var shift by remember { mutableStateOf(0.dp) }
-    Row(
-        modifier.requiredWidth(rowWidth).height(SwipePillHeight).absoluteOffset(x = shift)
-            .onGloballyPositioned { placed ->
-                val bounds = placed.boundsInRoot()
-                val edge = 4.dp
-                // where the cell itself would put it, however far it has been moved already
-                val left = with(density) { bounds.left.toDp() } - shift
-                val most = (screenWidth - edge - rowWidth).coerceAtLeast(edge)
-                val want = left.coerceIn(edge, most) - left
-                if (kotlin.math.abs((want - shift).value) > 0.5f) shift = want
-            }
-            .graphicsLayer {
+    Column(
+        modifier.testTag("swipe-actions").clipToBounds().graphicsLayer {
             val k = 0.2f + 0.8f * open
             scaleX = k
             scaleY = k
             alpha = open.coerceIn(0f, 1f)
             transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
         },
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(SwipeRowGap),
     ) {
-        for ((label, delete, action) in listOf(Triple(t("Share"), false, { onShare(shareAt) }), Triple(t("Duplicate"), false, onDuplicate), Triple(t("Delete"), true, onDelete))) {
-            Box(
-                Modifier.size(SwipePillWidth, SwipePillHeight)
-                    .then(if (label == t("Share")) Modifier.onGloballyPositioned { shareAt = it.boundsInWindow() } else Modifier)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (delete) SwipeDeleteFill else SwipePillFill).clickable(onClick = action),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label, color = if (delete) Color.White else SwipePillInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            }
+        Row(Modifier.fillMaxWidth().height(SwipePillHeight), horizontalArrangement = Arrangement.spacedBy(SwipeRowGap)) {
+            SwipePill(
+                t("Share"),
+                delete = false,
+                Modifier.weight(1f).onGloballyPositioned { shareAt = it.boundsInWindow() },
+            ) { onShare(shareAt) }
+            SwipePill(t("Duplicate"), delete = false, Modifier.weight(1f), onDuplicate)
         }
+        SwipePill(t("Delete"), delete = true, Modifier.fillMaxWidth(), onDelete)
+    }
+}
+
+/** One of an artwork's actions: a label on its fill, red where it deletes. */
+@Composable
+private fun SwipePill(label: String, delete: Boolean, modifier: Modifier, action: () -> Unit) {
+    Box(
+        modifier.height(SwipePillHeight).clip(RoundedCornerShape(12.dp))
+            .background(if (delete) SwipeDeleteFill else SwipePillFill).clickable(onClick = action),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = if (delete) Color.White else SwipePillInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -1499,11 +1525,21 @@ private fun StackCell(
             onPlaced(it.boundsInWindow())
             cellAt[0] = it.positionInWindow()
         }.pointerInput(s, chosen) {
+            // the band at either side of the window that is the system's back gesture
+            val backEdge = maxOf(
+                androidx.compose.foundation.layout.WindowInsets.systemGestures.getLeft(this),
+                androidx.compose.foundation.layout.WindowInsets.systemGestures.getRight(this),
+                BackEdge.toPx().toInt(),
+            ).toFloat()
             // a tap opens it (on its name, renames it); moved across, it is swiped ([onSwipe], how
             // far across and down); held and moved, it is dragged ([onDrag], with the finger's
             // place in the window)
             awaitEachGesture {
                 val down = awaitFirstDown()
+                // a swipe that starts in the system's band is left to the system
+                if (inBackEdge(cellAt[0].x + down.position.x, view.width.toFloat(), backEdge)) {
+                    return@awaitEachGesture
+                }
                 var up: androidx.compose.ui.input.pointer.PointerInputChange? = null
                 var moved: Offset? = null
                 val held = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
@@ -1515,7 +1551,17 @@ private fun StackCell(
                     false
                 } ?: true
                 moved?.let { d ->
-                    onSwipe(d.x, d.y)
+                    // a swipe counts once it has gone far enough across, and only on the picture
+                    var swipe: Offset? = d
+                    while (swipe != null && kotlin.math.abs(swipe.x) < SwipeAcross.toPx()) {
+                        val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                        swipe = if (c != null && c.pressed) c.position - down.position else null
+                    }
+                    val onPicture = down.position.y >= 39.dp.toPx() &&
+                        down.position.y <= 39.dp.toPx() + cell.thumb.toPx() &&
+                        down.position.x >= (cell.pitch - cell.width).toPx() / 2f &&
+                        down.position.x <= (cell.pitch + cell.width).toPx() / 2f
+                    if (swipe != null && onPicture) onSwipe(swipe.x, swipe.y)
                     return@awaitEachGesture
                 }
                 if (!held) {

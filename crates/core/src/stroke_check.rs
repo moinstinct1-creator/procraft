@@ -1,7 +1,7 @@
 //! What a finished stroke looks like in the drawing, for the app's «فحص الشطبة» switch: the rows
-//! where its ink is cut across, the rows a reference says must be inked and that carry none, and
-//! where the drawing was cut or written in pieces — so a stroke that comes out wrong names its own
-//! cause instead of needing a picture of it.
+//! where its ink is cut across, the strips where it is thin, the rows a reference says must be
+//! inked and that carry none, and where the drawing was cut or written in pieces — so a stroke that
+//! comes out wrong names its own cause instead of needing a picture of it.
 //!
 //! It reads the canvas the drawing is in (the composite) over the stroke's own bounds, one rectangle
 //! and one readback, at the frame after the stroke is put into its layer. The stroke's own texture
@@ -200,6 +200,85 @@ pub(crate) fn holes(view: &View<'_>, bounds: Bounds) -> Vec<Hole> {
     out
 }
 
+/// The width of one strip of the drawing the check measures on its own: narrow enough that a slit
+/// a stamp's width across (a hundred pixels) falls inside one instead of being averaged away by a
+/// row counted whole.
+const CELL: u32 = 32;
+
+/// How much ink a strip's row must carry for the strip to be read at all: half of it full. Under
+/// this it is the stroke's own edge, where every row of it is thin.
+const CELL_INKED: u64 = u64::from(CELL) * 255 / 2;
+
+/// How many rows either side of one its ink is compared with: the nearest, so a stroke's own edge,
+/// thinning as it goes, is never a slit.
+const CELL_NEAR: usize = 4;
+
+/// The share of its neighbours' ink (in hundredths) a row may carry and still be called weak: a
+/// slit that is lighter rather than empty shows here, where a row counted whole hides it.
+const WEAK_SHARE: u64 = 70;
+
+/// A run of rows in one strip of the drawing where the ink is far thinner than the ink the same
+/// strip carries just above and just below it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Weak {
+    /// The strip's first column on the canvas.
+    pub x: u32,
+    pub from: u32,
+    pub to: u32,
+}
+
+/// How much ink a row of a strip carries: its pixels' alpha added up, so a band that is lighter
+/// rather than empty shows as plainly as one that is empty, where counting the pixels at or above
+/// half sees only the second.
+fn ink(row: &[u8]) -> u64 {
+    row.chunks_exact(4).map(|p| u64::from(p.get(3).copied().unwrap_or(0))).sum()
+}
+
+/// The rows of each strip of `bounds` whose ink falls under [`WEAK_SHARE`] of the ink the same
+/// strip carries in the [`CELL_NEAR`] rows above and below it, where both sides carry at least
+/// [`CELL_INKED`]. A slit narrower than the stroke loses a few pixels of a whole row, and one that
+/// is lighter rather than empty loses none of them, so [`holes`] sees neither: this names them
+/// both, with the column they are in.
+pub(crate) fn weak_strips(view: &View<'_>, bounds: Bounds) -> Vec<Weak> {
+    let mut out = Vec::new();
+    let mut x0 = bounds.x0;
+    while x0 < bounds.x1 {
+        let x1 = x0.saturating_add(CELL).min(bounds.x1);
+        let counts: Vec<u64> = (bounds.y0..bounds.y1).map(|y| view.row(y, x0, x1).map_or(0, ink)).collect();
+        let at = |i: usize| counts.get(i).copied().unwrap_or(0);
+        let mut from: Option<usize> = None;
+        let mut to = 0usize;
+        for i in 0..counts.len() {
+            let above = (i.saturating_sub(CELL_NEAR)..i).map(at).max().unwrap_or(0);
+            let below = (i + 1..(i + 1 + CELL_NEAR).min(counts.len())).map(at).max().unwrap_or(0);
+            let weak = above >= CELL_INKED
+                && below >= CELL_INKED
+                && at(i).saturating_mul(100) < above.min(below).saturating_mul(WEAK_SHARE);
+            if weak {
+                if from.is_none() {
+                    from = Some(i);
+                }
+                to = i;
+            } else if let Some(start) = from.take() {
+                out.push(Weak {
+                    x: x0,
+                    from: bounds.y0.saturating_add(u32::try_from(start).unwrap_or(u32::MAX)),
+                    to: bounds.y0.saturating_add(u32::try_from(to).unwrap_or(u32::MAX)),
+                });
+            }
+        }
+        if let Some(start) = from {
+            out.push(Weak {
+                x: x0,
+                from: bounds.y0.saturating_add(u32::try_from(start).unwrap_or(u32::MAX)),
+                to: bounds.y0.saturating_add(u32::try_from(to).unwrap_or(u32::MAX)),
+            });
+        }
+        x0 = x1;
+    }
+    out
+}
+
 /// The rows of `bounds` that a stamp must ink: its drawn ellipse (half its width one way, half its
 /// width times its roundness the other, turned by its angle) covers the middle half of the row.
 /// A reference that cannot drop rows, to compare the drawing's against.
@@ -279,6 +358,21 @@ fn list(values: &[f32]) -> String {
     }
 }
 
+/// A list of weak strips as `x@from-to`, and how many more there were past [`MOST_Y`].
+fn weak_list(weak: &[Weak]) -> String {
+    let shown: Vec<String> = weak
+        .iter()
+        .take(MOST_Y)
+        .map(|w| if w.from == w.to { format!("{}@{}", w.x, w.from) } else { format!("{}@{}-{}", w.x, w.from, w.to) })
+        .collect();
+    let more = weak.len().saturating_sub(shown.len());
+    if more > 0 {
+        format!("{} (+{more} more)", shown.join(" "))
+    } else {
+        shown.join(" ")
+    }
+}
+
 /// A list of rows as runs: `a-b` for a run of them, `a` for one.
 fn runs(rows: &[u32]) -> String {
     let mut parts: Vec<String> = Vec::new();
@@ -306,6 +400,7 @@ fn runs(rows: &[u32]) -> String {
 /// asked for and the drawing left empty, and the y of everything that could have cut it.
 pub(crate) fn report(view: &View<'_>, bounds: Bounds, stamps: &[Shape], facts: &Facts, number: u64) -> String {
     let found = holes(view, bounds);
+    let weak = weak_strips(view, bounds);
     let must = must_ink(stamps, bounds);
     let missing = unlaid(view, bounds, &must);
     let on_holes = cuts_on(facts, &found);
@@ -315,7 +410,7 @@ pub(crate) fn report(view: &View<'_>, bounds: Bounds, stamps: &[Shape], facts: &
         "stroke check: stroke {number} bounds {}x{} at {},{}; stamps asked {} given {}; queued {}; \
          holes {} [{}]; must ink {} rows, uninked {} [{}]; cuts {} (on a hole {} [{}]); \
          tip {} restores, {} stamp overlaps (on a hole {}); clipped {} stamps worst {:.1} px; \
-         commit y {}-{}; hole rows [{}]",
+         commit y {}-{}; hole rows [{}]; weak {} strips [{}]",
         bounds.across(),
         bounds.rows(),
         bounds.x0,
@@ -339,6 +434,8 @@ pub(crate) fn report(view: &View<'_>, bounds: Bounds, stamps: &[Shape], facts: &
         bounds.y0,
         bounds.y1,
         found.iter().map(|h| format!("{}-{}", h.from, h.to)).collect::<Vec<_>>().join(","),
+        weak.len(),
+        weak_list(&weak),
     )
 }
 
@@ -521,6 +618,85 @@ mod tests {
     }
 
     #[test]
+    fn a_slit_a_whole_row_hides_is_named_by_its_strip() {
+        // a gap 28 wide and 2 rows tall inside a band 48 wide: the row keeps 20 of its 48, which is
+        // far too much for `holes` to call a hole, and all of one strip
+        let mut pixels = band(&[]);
+        for y in 30..32 {
+            for x in 8..36 {
+                let at = ((y * W + x) * 4) as usize;
+                if let Some(px) = pixels.get_mut(at..at + 4) {
+                    px.copy_from_slice(&[0, 0, 0, 0]);
+                }
+            }
+        }
+        let view = view_of(&pixels);
+        assert!(holes(&view, bounds()).is_empty(), "the row's own count hides it");
+        assert_eq!(weak_strips(&view, bounds()), vec![Weak { x: 4, from: 30, to: 31 }]);
+    }
+
+    #[test]
+    fn a_lighter_band_is_weak_where_the_whole_band_is_not() {
+        // the same two rows left at a third of the ink: a slit that is lighter rather than empty,
+        // which no count of pixels at or above half can see
+        let mut pixels = band(&[]);
+        for y in 30..32 {
+            for x in 8..56 {
+                let at = ((y * W + x) * 4) as usize;
+                if let Some(px) = pixels.get_mut(at..at + 4) {
+                    px.copy_from_slice(&[0, 0, 0, 85]);
+                }
+            }
+        }
+        let view = view_of(&pixels);
+        assert!(holes(&view, bounds()).is_empty());
+        assert_eq!(
+            weak_strips(&view, bounds()),
+            vec![Weak { x: 4, from: 30, to: 31 }, Weak { x: 36, from: 30, to: 31 }]
+        );
+        assert!(weak_strips(&view_of(&band(&[])), bounds()).is_empty());
+    }
+
+    #[test]
+    fn a_band_at_four_fifths_of_the_ink_is_no_slit_and_one_at_half_is() {
+        let mut pixels = band(&[]);
+        for y in 30..32 {
+            for x in 8..56 {
+                let at = ((y * W + x) * 4) as usize;
+                if let Some(px) = pixels.get_mut(at..at + 4) {
+                    px.copy_from_slice(&[0, 0, 0, 204]);
+                }
+            }
+        }
+        assert!(weak_strips(&view_of(&pixels), bounds()).is_empty(), "four fifths of the ink is no slit");
+        for y in 30..32 {
+            for x in 8..56 {
+                let at = ((y * W + x) * 4) as usize;
+                if let Some(px) = pixels.get_mut(at..at + 4) {
+                    px.copy_from_slice(&[0, 0, 0, 128]);
+                }
+            }
+        }
+        assert_eq!(weak_strips(&view_of(&pixels), bounds()).len(), 2, "half the ink is a slit");
+    }
+
+    #[test]
+    fn an_edge_that_thins_as_it_goes_is_no_slit() {
+        // the band's left edge steps in half a pixel a row: every strip it crosses carries less ink
+        // row by row, and none of that is a slit
+        let mut pixels = vec![0u8; (W * H * 4) as usize];
+        for y in 10..50 {
+            for x in (8 + (y - 10) / 2)..56 {
+                let at = ((y * W + x) * 4) as usize;
+                if let Some(px) = pixels.get_mut(at..at + 4) {
+                    px.copy_from_slice(&[0, 0, 0, 255]);
+                }
+            }
+        }
+        assert!(weak_strips(&view_of(&pixels), bounds()).is_empty());
+    }
+
+    #[test]
     fn a_cut_or_a_tip_on_a_hole_is_named_and_one_elsewhere_is_not() {
         let pixels = band(&[30, 31]);
         let found = holes(&view_of(&pixels), bounds());
@@ -550,5 +726,6 @@ mod tests {
         assert!(line.contains("holes 1 [30-31@48]"));
         assert!(line.contains("uninked 2 [30-31]"));
         assert!(line.contains("on a hole 1 [31]"));
+        assert!(line.contains("weak 2 strips"), "{line}");
     }
 }
