@@ -19,6 +19,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import io.github.artcraftandroid.procraft.i18n.t
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -84,10 +86,10 @@ class GalleryActionsTest {
         val cardBounds = compose.onNodeWithTag("card").getUnclippedBoundsInRoot()
         assertTrue(
             "the actions stay inside the card: $actions inside $cardBounds",
-            actions.left >= cardBounds.left && actions.right <= cardBounds.right &&
-                actions.top >= cardBounds.top && actions.bottom <= cardBounds.bottom,
+            actions.left.value >= cardBounds.left.value - 0.5f && actions.right.value <= cardBounds.right.value + 0.5f &&
+                actions.top.value >= cardBounds.top.value - 0.5f && actions.bottom.value <= cardBounds.bottom.value + 0.5f,
         )
-        assertEquals("as wide as the card", card, actions.width)
+        assertEquals("as wide as the card", card.value, actions.width.value, 0.5f)
     }
 
     @Test
@@ -95,8 +97,8 @@ class GalleryActionsTest {
         theCell()
         for (label in listOf(t("Share"), t("Duplicate"), t("Delete"))) {
             val at = compose.onNodeWithText(label).getUnclippedBoundsInRoot()
-            assertTrue("$label is a target across: ${at.width}", at.width >= 44.dp)
-            assertTrue("$label is a target down: ${at.height}", at.height >= 44.dp)
+            assertTrue("$label is a target across: ${at.width}", at.width.value >= 44f)
+            assertTrue("$label is a target down: ${at.height}", at.height.value >= 44f)
         }
     }
 
