@@ -630,14 +630,14 @@ mod tests {
 
     #[test]
     fn a_lighter_band_is_weak_where_the_whole_band_is_not() {
-        // the same two rows left at a third of the ink: a slit that is lighter rather than empty,
-        // which no count of pixels at or above half can see
+        // the same two rows left at half the ink: every pixel of them still counts as inked, so no
+        // count of pixels at or above half can see them, and the eye plainly does
         let mut pixels = band(&[]);
         for y in 30..32 {
             for x in 8..56 {
                 let at = ((y * W + x) * 4) as usize;
                 if let Some(px) = pixels.get_mut(at..at + 4) {
-                    px.copy_from_slice(&[0, 0, 0, 85]);
+                    px.copy_from_slice(&[0, 0, 0, 128]);
                 }
             }
         }

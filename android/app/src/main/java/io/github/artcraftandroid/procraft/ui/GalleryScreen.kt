@@ -36,6 +36,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -447,8 +449,8 @@ fun GalleryScreen(vm: CanvasViewModel) {
                                         // the band at either side of the window that is the system's back
                                         // gesture, and how far across a swipe has to go to count
                                         val backEdge = maxOf(
-                                            androidx.compose.foundation.layout.WindowInsets.systemGestures.getLeft(this),
-                                            androidx.compose.foundation.layout.WindowInsets.systemGestures.getRight(this),
+                                            WindowInsets.systemGestures.getLeft(this),
+                                            WindowInsets.systemGestures.getRight(this),
                                             BackEdge.toPx().toInt(),
                                         ).toFloat()
                                         // a tap opens it (or picks it), and on its name renames it; swiped left, its
@@ -1527,8 +1529,8 @@ private fun StackCell(
         }.pointerInput(s, chosen) {
             // the band at either side of the window that is the system's back gesture
             val backEdge = maxOf(
-                androidx.compose.foundation.layout.WindowInsets.systemGestures.getLeft(this),
-                androidx.compose.foundation.layout.WindowInsets.systemGestures.getRight(this),
+                WindowInsets.systemGestures.getLeft(this),
+                WindowInsets.systemGestures.getRight(this),
                 BackEdge.toPx().toInt(),
             ).toFloat()
             // a tap opens it (on its name, renames it); moved across, it is swiped ([onSwipe], how
