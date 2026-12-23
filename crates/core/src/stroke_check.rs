@@ -542,6 +542,10 @@ pub(crate) fn next_frame(canvas: &procraft_gpu::Canvas) {
         queued: canvas.queued_stamps(),
     };
     log::info!("{}", report(&view, bounds, &pending.shapes, &facts, number));
+    // what the stroke's last render cut its work into, and the budget it cut them by: a stroke that
+    // bands names its pieces, and what made them
+    let (pieces, budget) = canvas.stroke_pieces();
+    log::info!("stroke pieces: {pieces} in the stroke's last render, cut by a budget of {budget} (queued {})", facts.queued);
 }
 
 #[cfg(test)]

@@ -3574,6 +3574,10 @@ pub struct Canvas {
     /// stamp's y, and how many times its tip was put back over ink laid for real: for the
     /// measurement switch's stroke check, so a stroke that bands names where it was cut.
     stroke_cuts: Vec<(f32, f32)>,
+    /// How many pieces the last render cut its work into, and the budget it cut them by: for the
+    /// measurement switch, so a stroke that bands names what made the pieces.
+    stroke_pieces: u32,
+    stroke_piece_budget: u64,
     tip_restores: u32,
     tip_at_risk: u32,
     /// Where each tip restore's rect was, its two y: for the measurement switch's stroke check.
@@ -4068,6 +4072,8 @@ impl Canvas {
             relay_pieces: 0,
             stroke_lots: 0,
             stroke_cuts: Vec::new(),
+            stroke_pieces: 0,
+            stroke_piece_budget: 0,
             tip_restores: 0,
             tip_at_risk: 0,
             tip_rects: Vec::new(),
@@ -4599,6 +4605,8 @@ impl Canvas {
         self.prediction.clear();
         self.laid = Some(Vec::new());
         self.stroke_cuts.clear();
+        self.stroke_pieces = 0;
+        self.stroke_piece_budget = 0;
         self.tip_restores = 0;
         self.tip_at_risk = 0;
         self.tip_rects.clear();
@@ -5165,6 +5173,12 @@ impl Canvas {
 
     /// Where the last stroke was cut into pieces, each cut between two stamps: their two y, for
     /// the measurement switch's stroke check (a hole that sits on a cut was cut there).
+    /// The pieces the last render cut its work into, and the budget they were cut by: for the
+    /// measurement switch's stroke check.
+    pub fn stroke_pieces(&self) -> (u32, u64) {
+        (self.stroke_pieces, self.stroke_piece_budget)
+    }
+
     pub fn stroke_cuts(&self) -> &[(f32, f32)] {
         &self.stroke_cuts
     }
@@ -7401,6 +7415,9 @@ impl Canvas {
         let (ops, cuts) = in_pieces(ops, self.full(), (self.work_at_once, most, most.min(dry_most)), most_stamps);
         if self.active.is_some() {
             self.stroke_cuts.extend(cuts);
+            // (the measurement switch: what this render's work was cut into, and by what)
+            self.stroke_pieces = u32::try_from(ops.len()).unwrap_or(u32::MAX);
+            self.stroke_piece_budget = most.min(dry_most);
         }
         // (the pieces the stroke is laid in, a re-lay's or a live stroke's cut across frames: the
         // measurement switch's, so a stroke that bands names where it was cut)
