@@ -190,11 +190,7 @@ pub(crate) fn holes(view: &View<'_>, bounds: Bounds) -> Vec<Hole> {
         let above = bounds.y0.saturating_add(u32::try_from(from.saturating_sub(1)).unwrap_or(0));
         let below = bounds.y0.saturating_add(u32::try_from((to + 1).min(cut.len().saturating_sub(1))).unwrap_or(0));
         let width = gap_width(view, bounds.x0, bounds.x1, y, above, below);
-        out.push(Hole {
-            from: y,
-            to: bounds.y0.saturating_add(u32::try_from(to).unwrap_or(0)),
-            width,
-        });
+        out.push(Hole { from: y, to: bounds.y0.saturating_add(u32::try_from(to).unwrap_or(0)), width });
         i = to + 1;
     }
     out
@@ -207,7 +203,7 @@ const CELL: u32 = 32;
 
 /// How much ink a strip's row must carry for the strip to be read at all: half of it full. Under
 /// this it is the stroke's own edge, where every row of it is thin.
-const CELL_INKED: u64 = u64::from(CELL) * 255 / 2;
+const CELL_INKED: u64 = (CELL * 255 / 2) as u64;
 
 /// How many rows either side of one its ink is compared with: the nearest, so a stroke's own edge,
 /// thinning as it goes, is never a slit.
@@ -306,10 +302,7 @@ pub(crate) fn must_ink(stamps: &[Shape], bounds: Bounds) -> Vec<u32> {
 
 /// The rows of `must` that carry no ink in the drawing: what the stamps asked for and what came out.
 pub(crate) fn unlaid(view: &View<'_>, bounds: Bounds, must: &[u32]) -> Vec<u32> {
-    must.iter()
-        .copied()
-        .filter(|&y| view.row(y, bounds.x0, bounds.x1).is_some_and(|row| inked(row) == 0))
-        .collect()
+    must.iter().copied().filter(|&y| view.row(y, bounds.x0, bounds.x1).is_some_and(|row| inked(row) == 0)).collect()
 }
 
 /// The cuts a stroke was laid in that fall on a hole: within four rows of one. The cuts matter only

@@ -64,6 +64,9 @@ jobs:
             fi
           done
           ls -l android/app/build/robolectric
+      - name: The stroke check's own tests
+        # (the strips that name a slit a whole row hides, on canvases the test draws itself)
+        run: cargo test -p procraft-core stroke_check -- --nocapture
       - name: The checks
         working-directory: android
         run: >-
