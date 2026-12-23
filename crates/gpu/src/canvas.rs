@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError, mpsc};
 use procraft_engine::animation::{self, FrameLook};
 use procraft_engine::brush::{BRUSH_BEHIND, Brush, GRAIN_LINEAR_HEIGHT, GrainMode, Rendering, Source, run_out};
 use procraft_engine::document::{BlendMode, Document, Layer, LayerId, LayerKind};
-use procraft_engine::geom::{Affine, IRect};
+use procraft_engine::geom::{Affine, IRect, Vec2};
 use procraft_engine::stroke::{MOST_ROUNDNESS, PickUp, Stamp};
 use procraft_engine::textures::{self, GrayImage, TEXTURE_SIZE};
 
@@ -7421,6 +7421,27 @@ impl Canvas {
             (taken, held_back)
         };
 
+        // what this frame lays is composited this frame: the rect a stroke's stamps were queued
+        // under is composited when they are queued, before the ink exists, so a band laid after
+        // that frame waited for the stroke to end to be shown at all — a slit while drawing that
+        // healed at the commit. Nothing of the ink changes: the same pixels, composited sooner.
+        if self.active.is_some() {
+            let laid = ops.iter().fold(IRect::EMPTY, |rect, op| match op {
+                Op::Stamps { instances, .. } => instances.iter().fold(rect, |rect, s| {
+                    let radius = s.radius * std::f32::consts::SQRT_2;
+                    if s.center[0].is_finite() && s.center[1].is_finite() && radius.is_finite() {
+                        rect.union(IRect::around(Vec2::new(s.center[0], s.center[1]), radius))
+                    } else {
+                        rect
+                    }
+                }),
+                _ => rect,
+            });
+            self.dirty = self.dirty.union(laid);
+            if self.measuring && !laid.is_empty() {
+                log::info!("stroke preview: this frame lays {}x{} at {},{}", laid.width(), laid.height(), laid.x0, laid.y0);
+            }
+        }
         // this frame's stamps in one upload
         let mut instances: Vec<StampInstance> = Vec::new();
         for op in &ops {
