@@ -939,12 +939,12 @@ fn stamp_work(s: &StampInstance, full: IRect, in_place: bool) -> u64 {
     if in_place { pixels * IN_PLACE_PIXEL_WORK + IN_PLACE_STAMP_WORK } else { pixels + STAMP_WORK }
 }
 
-/// Where `stamps` reach (canvas pixels, as [`stamp_work`] counts them): where they show.
+/// Where `stamps` reach: where they show, which is as far as each one's quad is drawn
+/// ([`quad_reach`]), not only as far as its shape's bounds reach — a stamp writes a pixel past its
+/// shape, and ink laid outside the rectangle composited for it would stay unseen until the stroke
+/// ended.
 fn stamps_reach(stamps: &[StampInstance]) -> IRect {
-    stamps.iter().fold(IRect::EMPTY, |r, s| {
-        let at = procraft_engine::geom::Vec2::new(s.center[0], s.center[1]);
-        r.union(IRect::around(at, s.radius * s.roundness.max(1.0) * std::f32::consts::SQRT_2))
-    })
+    stamps.iter().fold(IRect::EMPTY, |r, s| r.union(quad_reach(s)))
 }
 
 /// A stamp's (alpha, transfer) as its instance takes them: a capped stroke keeps its transfer
@@ -8839,7 +8839,11 @@ impl Canvas {
             self.in_place_sent = Some((sent.clone(), started, in_place_laid));
         }
         if dry_laid > 0 && self.dry_sent.is_none() {
-            self.dry_sent = Some((sent.clone(), started, dry_laid));
+            // (timed from when it was sent, not from when the render began: the setup and the
+            // composite before it are no part of what the GPU takes over the stamps, and counting
+            // them made the GPU seem slower than it is, the next frame's share of its work smaller,
+            // and the pieces smaller again)
+            self.dry_sent = Some((sent.clone(), at, dry_laid));
         }
         if target_shown {
             self.dry_laid_most = self.dry_laid_most.max(dry_laid);
