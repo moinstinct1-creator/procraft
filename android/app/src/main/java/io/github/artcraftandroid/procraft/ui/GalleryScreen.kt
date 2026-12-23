@@ -427,12 +427,10 @@ fun GalleryScreen(vm: CanvasViewModel) {
                             val chosen = a.dir.name in selected
                             val view = LocalView.current
                             // the band at either side of the window that is the system's back gesture
+                            val gestures = WindowInsets.systemGestures
                             val backEdge = with(androidx.compose.ui.platform.LocalDensity.current) {
-                                maxOf(
-                                    WindowInsets.systemGestures.getLeft(this),
-                                    WindowInsets.systemGestures.getRight(this),
-                                    BackEdge.toPx().toInt(),
-                                ).toFloat()
+                                val across = androidx.compose.ui.platform.LocalLayoutDirection.current
+                                maxOf(gestures.getLeft(this, across), gestures.getRight(this, across), BackEdge.toPx().toInt()).toFloat()
                             }
                             // swiped open, it fades back and its actions grow in over it
                             val open = androidx.compose.animation.core.animateFloatAsState(
@@ -1524,12 +1522,10 @@ private fun StackCell(
     // where the cell is in the window, for where the drag picture is held
     val cellAt = remember { arrayOf(Offset.Zero) }
     // the band at either side of the window that is the system's back gesture
+    val gestures = WindowInsets.systemGestures
     val backEdge = with(androidx.compose.ui.platform.LocalDensity.current) {
-        maxOf(
-            WindowInsets.systemGestures.getLeft(this),
-            WindowInsets.systemGestures.getRight(this),
-            BackEdge.toPx().toInt(),
-        ).toFloat()
+        val across = androidx.compose.ui.platform.LocalLayoutDirection.current
+        maxOf(gestures.getLeft(this, across), gestures.getRight(this, across), BackEdge.toPx().toInt()).toFloat()
     }
     Column(
         modifier.height(cell.pitch).onGloballyPositioned {
