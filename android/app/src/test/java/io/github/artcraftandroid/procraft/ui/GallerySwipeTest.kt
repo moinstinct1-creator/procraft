@@ -41,6 +41,7 @@ class GallerySwipeTest {
     @Test
     fun severalPickedAreOnePdfNamedAfterTheirStack() {
         assertEquals("Holiday", galleryShareName("Holiday"))
-        assertEquals("Artworks", galleryShareName(null))
+        // (the name the app gives a group of artworks, in whatever language it is in)
+        assertEquals(io.github.artcraftandroid.procraft.canvas.CanvasViewModel.GROUP_NAME, galleryShareName(null))
     }
 }
