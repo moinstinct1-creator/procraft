@@ -4989,10 +4989,14 @@ impl Canvas {
             let radius = drawn_radius(&style, s.radius, s.taper);
             scale.map_or(radius, |k| scaled_radius(&style, radius, k))
         };
+        // as far as the quad the shader draws reaches (see `quad_reach`), not a pixel less: the rect
+        // a stamp is saved and put back over must cover every pixel it writes, or a tip leaves a rim
+        // of its own ink behind on each of its stamps — the bands a brush that shows its tip leaves
+        // as it draws, spaced as its stamps are, shorter towards the taper
         let reach = |s: &Stamp| {
             let radius = drawn_at(s);
             let tall = if s.roundness.is_finite() { s.roundness.clamp(1.0, MOST_ROUNDNESS) } else { 1.0 };
-            IRect::around(s.center, radius * tall * std::f32::consts::SQRT_2)
+            IRect::around(s.center, (radius.max(0.25) * tall + 1.0) * std::f32::consts::SQRT_2 + 1.0)
         };
         let drawn: Vec<&Stamp> =
             stamps.iter().filter(|s| s.center.is_finite() && s.radius.is_finite() && s.alpha.is_finite()).collect();
@@ -5221,6 +5225,18 @@ impl Canvas {
     pub fn tip_rects(&self) -> &[(f32, f32)] {
         &self.tip_rects
     }
+    /// Where the open stroke reaches, if one is open: the slit check's pictures are taken over it
+    /// (`last_stroke_bounds` is the one before it, set as it ends).
+    pub fn open_stroke_bounds(&self) -> Option<(i32, i32, i32, i32)> {
+        let rect = self.active.as_ref()?.bounds;
+        (rect.x1 > rect.x0 && rect.y1 > rect.y0).then_some((rect.x0, rect.y0, rect.x1, rect.y1))
+    }
+
+    /// Whether a stroke is open (the finger or pen still down).
+    pub fn stroke_open(&self) -> bool {
+        self.active.is_some()
+    }
+
     /// Where the tip drawn over the open stroke reaches, if one is drawn: the slit check's
     /// pictures name it.
     pub fn tip_rect(&self) -> Option<(i32, i32, i32, i32)> {

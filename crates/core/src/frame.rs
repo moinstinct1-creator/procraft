@@ -394,8 +394,14 @@ pub(crate) fn configure_with(
 
     // (a surface that presents no way at all can't be configured)
     caps.present_modes.first()?;
+    // the slit check reads the frame the screen showed, so its surface gives its pixels back —
+    // only while that switch is on, and only where the device lets it (else it is left as it was)
+    let mut usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
+    if crate::slit_capture::check_on() && caps.usages.contains(wgpu::TextureUsages::COPY_SRC) {
+        usage |= wgpu::TextureUsages::COPY_SRC;
+    }
     let mut config = wgpu::SurfaceConfiguration {
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        usage,
         format,
         width: size.0.max(1),
         height: size.1.max(1),

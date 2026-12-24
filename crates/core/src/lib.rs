@@ -3279,6 +3279,10 @@ impl CanvasSession {
             canvas.set_stroke_check(on);
         }
         st.stroke_check_wanted = on;
+        // the screen's surface gives its frame back only while the check is on (see
+        // `slit_capture`): configured again, so the switch takes from the next frame
+        crate::slit_capture::set_check_on(on);
+        st.reconfigure = true;
     }
 
     pub fn set_light_interface(&self, on: bool) {

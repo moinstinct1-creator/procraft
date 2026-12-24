@@ -25459,11 +25459,13 @@ fn a_dual_brush_s_stroke_comes_out_the_same_across_frames_as_in_one() {
 }
 
 /// A brush that draws without showing its tip lays the same ink as one that shows it: the same
-/// stamps reach the layer, so the picture left behind is the same pixel for pixel. The brush here
-/// is given a taper at both ends, so it shows a tip by itself, and the same stroke is drawn twice:
-/// once with the tip shown as it goes, once with the studio's «بدون معاينة الطرف» on.
+/// stamps reach the layer, so the layer it leaves is the same pixel for pixel. The brush here is
+/// given a taper at both ends, so it shows a tip by itself, and the same stroke is drawn twice: once
+/// with the tip shown as it goes, once with the studio's «بدون معاينة الطرف» on. The layer is
+/// compared, not the window: the window shows the tip over the stroke while it is drawn, and the
+/// layer is what the stroke leaves behind.
 #[test]
-fn a_brush_drawn_without_its_tip_lays_the_same_ink() {
+fn stroke_check_without_its_tip_lays_the_same_ink() {
     let side = 320;
     let Some(s) = session(side, side) else { return };
     s.set_tool(ToolKind::Paint);
@@ -25493,7 +25495,16 @@ fn a_brush_drawn_without_its_tip_lays_the_same_ink() {
         s.stroke_end(vec![at(60)]);
         picture(&s)
     };
+    // the layer the stroke is put into, as it is left: what the stroke leaves behind, not what the
+    // window showed while it was drawn
+    let layer = |s: &CanvasSession| {
+        let st = s.shared.lock();
+        let canvas = st.canvas.as_ref().expect("a canvas");
+        let gpu = st.gpu.as_ref().expect("a gpu");
+        canvas.read_layer(gpu, st.doc.current()).expect("the layer read back")
+    };
     let shown = draw();
+    let shown_layer = layer(&s);
     s.undo();
     picture(&s);
     // the same stroke, with the tip left out
@@ -25501,10 +25512,17 @@ fn a_brush_drawn_without_its_tip_lays_the_same_ink() {
     s.set_studio_setting("no_tip_preview".to_owned(), 1.0);
     s.studio_end(true);
     let direct = draw();
-    let differing = shown
+    let direct_layer = layer(&s);
+    let differing = shown_layer
         .chunks(4)
-        .zip(direct.chunks(4))
-        .filter(|(a, b)| a.iter().zip(b.iter()).any(|(u, v)| u.abs_diff(*v) > 2))
+        .zip(direct_layer.chunks(4))
+        .filter(|(a, b)| a != b)
         .count();
-    assert_eq!(differing, 0, "{differing} pixels differ between a stroke shown with its tip and one drawn without it");
+    assert_eq!(
+        differing, 0,
+        "{differing} pixels differ between the layer a stroke shown with its tip leaves and one drawn without it"
+    );
+    // and the window they leave agrees too
+    let window = shown.chunks(4).zip(direct.chunks(4)).filter(|(a, b)| a != b).count();
+    assert_eq!(window, 0, "{window} pixels differ between the two windows after the stroke ended");
 }
