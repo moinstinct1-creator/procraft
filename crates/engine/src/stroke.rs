@@ -492,14 +492,10 @@ struct Extras {
     touch_taper_tip: f32,
     /// How far a pen's pressure fades into its tapers, 0..1.
     taper_pressure: f32,
-    /// A pen's stroke shows its end tapered as it is drawn.
-    tip_animation: bool,
+    /// The stroke shows its end tapered as it is drawn (the brush's «طرف حي» switch).
+    live_tip: bool,
     /// The tapers are the classic kind, as the studio's switch shows (off unless the brush says).
     classic_taper: bool,
-    /// The brush draws without showing its tip (the studio's «بدون معاينة الطرف» switch): its
-    /// stamps are laid as they come, with no tip drawn over the stroke and put back — the save and
-    /// restore a brush that leaves slits is suspected of.
-    no_tip_preview: bool,
     /// The secondary colour mixed in per stamp and per stroke (jitter, 0..1), and by light
     /// pressure and by leaning (−1..1).
     stamp_secondary: f32,
@@ -601,9 +597,8 @@ impl Extras {
             pen_taper_tip: unit("pen_taper_tip"),
             touch_taper_tip: unit("touch_taper_tip"),
             taper_pressure: unit("pen_taper_pressure"),
-            tip_animation: b.setting("pen_tip_animation") >= 0.5,
+            live_tip: b.live_tip(),
             classic_taper: b.setting("classic_taper") >= 0.5,
-            no_tip_preview: b.setting("no_tip_preview") >= 0.5,
             stamp_secondary: unit("stamp_secondary"),
             stroke_secondary: unit("stroke_secondary"),
             pressure_secondary: both("pressure_secondary"),
@@ -1814,7 +1809,7 @@ impl StrokeBuilder {
     pub fn shows_tip(&self) -> bool {
         !self.is_outside()
             && !self.classic()
-            && !self.extras.no_tip_preview
+            && self.extras.live_tip
             && (self.taper().start > 0.0 || self.end_shows())
     }
 
@@ -2860,7 +2855,7 @@ impl StrokeBuilder {
         // the end taper shows as it is drawn, so the tip is the end the stroke will have: a brush
         // whose end tapers only when it runs on past the lift (the classic kind) has no end to show
         // before it does, and one with no end taper has none
-        !self.classic() && (self.taper().end > 0.0 || self.pressure_taper(1) > 0.0)
+        !self.classic() && (self.taper().end > 0.0 || self.pressure_taper(1) > 0.0) && self.extras.live_tip
     }
 
     /// How far back from the end the end taper starts (0: none): the classic one over the run-on
@@ -4087,7 +4082,7 @@ mod tests {
         let laid = |size: f32, animated: f32| {
             let mut brush = Brush { spacing: 0.5, ..plain() };
             brush.pen_taper = Taper { start: 0.5, end: 0.5, size, opacity: 1.0 - size };
-            brush.set_setting("pen_tip_animation", animated);
+            brush.set_setting("live_tip", animated);
             let mut stroke = StrokeBuilder::new(brush, 20.0, Pointer::Stylus);
             stroke.add_tipped(&line(100, 600.0));
             stroke.finish()
@@ -4338,7 +4333,7 @@ mod tests {
     #[test]
     fn a_pressure_s_fall_shows_as_the_stroke_is_drawn_and_its_end_lays_the_rest() {
         let mut brush = plain();
-        brush.set_setting("pen_tip_animation", 1.0);
+        brush.set_setting("live_tip", 1.0);
         let make = |brush: &Brush| {
             StrokeBuilder::new(brush.clone(), 10.0, Pointer::Finger)
                 .with_given_pressure()
@@ -4363,7 +4358,7 @@ mod tests {
         let rest = b.finish_after(laid).expect("laid as it was drawn");
         assert!(!rest.is_empty() && rest.last().unwrap().radius < 1.0);
         // off, the fall is laid once it ends: what was laid at full size is laid again
-        brush.set_setting("pen_tip_animation", 0.0);
+        brush.set_setting("live_tip", 0.0);
         let mut b = make(&brush);
         assert!(!b.shows_tip());
         let laid = b.add(&samples).len();
@@ -5057,15 +5052,20 @@ mod tests {
     }
 
     #[test]
-    fn a_taper_s_end_shows_as_it_is_drawn_only_with_the_tip_animation_on() {
+    fn a_taper_s_end_shows_as_it_is_drawn_unless_the_live_tip_is_turned_off() {
         let taper = Taper { start: 0.0, end: 0.5, size: 1.0, opacity: 0.0 };
-        let shows = |pointer: Pointer, animated: f32| {
+        let shows = |pointer: Pointer, live: Option<f32>| {
             let mut brush = Brush { touch_taper: taper.clone(), pen_taper: taper.clone(), ..plain() };
-            brush.set_setting("pen_tip_animation", animated);
+            if let Some(on) = live {
+                brush.set_setting("live_tip", on);
+            }
             StrokeBuilder::new(brush, 20.0, pointer).shows_tip()
         };
-        assert!(shows(Pointer::Finger, 1.0) && shows(Pointer::Stylus, 1.0));
-        assert!(!shows(Pointer::Finger, 0.0) && !shows(Pointer::Stylus, 0.0));
+        // a brush that never said otherwise shows its end tapered as it is drawn
+        assert!(shows(Pointer::Finger, None) && shows(Pointer::Stylus, None));
+        assert!(shows(Pointer::Finger, Some(1.0)) && shows(Pointer::Stylus, Some(1.0)));
+        // and turned off, the end is laid once it ends
+        assert!(!shows(Pointer::Finger, Some(0.0)) && !shows(Pointer::Stylus, Some(0.0)));
     }
 
     #[test]

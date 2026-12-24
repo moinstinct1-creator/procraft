@@ -492,7 +492,7 @@ impl StrokeStyle {
         let wet = brush.mixes_wet();
         StrokeStyle {
             tool,
-            no_tip: brush.setting("no_tip_preview") >= 0.5,
+            no_tip: !brush.live_tip(),
             color,
             opacity,
             hardness: brush.hardness,

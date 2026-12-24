@@ -878,6 +878,19 @@ impl Notches {
     }
 }
 
+
+impl Brush {
+    /// Whether the brush shows its end tapered as it is drawn (the studio's «طرف حي» switch): on
+    /// unless it says otherwise. A brush saved with the switch 1.0.63 kept (`no_tip_preview`, which
+    /// turned the preview off) is read as that switch had it.
+    pub fn live_tip(&self) -> bool {
+        match self.extra.get("live_tip") {
+            Some(on) => *on >= 0.5,
+            None => self.extra.get("no_tip_preview").is_none_or(|off| *off < 0.5),
+        }
+    }
+}
+
 impl Brush {
     /// A plain round inking pen: ProCraft's own starting brush until the library exists.
     pub fn round_pen() -> Brush {

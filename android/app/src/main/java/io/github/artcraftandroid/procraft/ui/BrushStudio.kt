@@ -221,13 +221,13 @@ private fun studioTabList(): List<StudioTab> = listOf(
             StudioSection(t("Pressure taper"), listOf(
                 StudioControl.TaperBar("pen_taper_start", "pen_taper_end", "pen_taper_link"),
                 slider("pen_taper_size", t("Size")), slider("pen_taper_opacity", t("Opacity")), slider("pen_taper_pressure", t("Pressure")),
-                slider("pen_taper_tip", t("Tip"), Shown.TIP), toggle("pen_tip_animation", t("Tip animation")),
+                slider("pen_taper_tip", t("Tip"), Shown.TIP),
             )),
             StudioSection(t("Touch taper"), listOf(
                 StudioControl.TaperBar("touch_taper_start", "touch_taper_end", "touch_taper_link"),
                 slider("touch_taper_size", t("Size")), slider("touch_taper_opacity", t("Opacity")), slider("touch_taper_tip", t("Tip"), Shown.TIP),
             )),
-            StudioSection(t("Taper properties"), listOf(toggle("classic_taper", t("Classic taper")), toggle("no_tip_preview", t("No tip preview")))),
+            StudioSection(t("Taper properties"), listOf(toggle("classic_taper", t("Classic taper")), toggle("live_tip", t("Live tip")))),
         )),
         StudioTab(t("Shape"), PcIcons.StudioShape, 45.dp, listOf(
             StudioSection(null, listOf(StudioControl.Source(t("Shape Source"), SourceKind.SHAPE))),

@@ -325,6 +325,13 @@ impl CanvasSession {
             st.studio = Some((at, st.brush(st.tool).clone()));
             st.studio_second = false;
         }
+        // the switch a brush that has never said otherwise shows: its end tapered as it is drawn
+        if let Some(brush) = st.studio_change()
+            && !brush.extra.contains_key("live_tip")
+        {
+            let on = brush.live_tip();
+            brush.set_setting("live_tip", if on { 1.0 } else { 0.0 });
+        }
         st.brush(st.tool).name.clone()
     }
 
