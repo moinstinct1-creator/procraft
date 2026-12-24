@@ -34,7 +34,7 @@ pub(crate) trait Screen {
 
     /// The texture `image` is, where the screen has one to read back: the slit check's picture of
     /// the frame the screen showed.
-    fn texture(&self, _image: &Self::Image) -> Option<&wgpu::Texture> {
+    fn texture<'a>(&self, _image: &'a Self::Image) -> Option<&'a wgpu::Texture> {
         None
     }
 
