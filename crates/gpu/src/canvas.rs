@@ -256,6 +256,10 @@ pub enum StrokeTool {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StrokeStyle {
     pub tool: StrokeTool,
+    /// The brush draws without showing its tip (its own studio switch): no tip is drawn over the
+    /// stroke, so no save of what is under it and no restore — the whole path that a brush that
+    /// leaves slits is suspected of.
+    pub no_tip: bool,
     /// sRGB, 0..1.
     pub color: [f32; 3],
     /// The stroke's opacity: its stamps build up to at most this.
@@ -426,6 +430,7 @@ impl StrokeStyle {
     pub fn new(tool: StrokeTool, color: [f32; 3], opacity: f32) -> StrokeStyle {
         StrokeStyle {
             tool,
+            no_tip: false,
             color,
             opacity,
             hardness: 1.0,
@@ -487,6 +492,7 @@ impl StrokeStyle {
         let wet = brush.mixes_wet();
         StrokeStyle {
             tool,
+            no_tip: brush.setting("no_tip_preview") >= 0.5,
             color,
             opacity,
             hardness: brush.hardness,
@@ -4898,7 +4904,8 @@ impl Canvas {
     /// stroke texture, not painted in place or onto an adjustment, nor a dual brush's: its second
     /// isn't there yet to cut it.
     pub fn shows_tip(&self) -> bool {
-        self.active.is_some_and(|a| !a.pencil && !a.style.in_place() && a.second.is_none())
+        self.active
+            .is_some_and(|a| !a.pencil && !a.style.in_place() && a.second.is_none() && !a.style.no_tip)
     }
 
     /// The open stroke's tip, drawn over it until the next stamps or tip: its last stamps as
