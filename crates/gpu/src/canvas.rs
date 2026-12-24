@@ -983,6 +983,11 @@ fn by_rule(rendering: Rendering) -> Option<u32> {
     }
 }
 
+/// How much further than its stamps' own bounds a tip's quads reach, in canvas pixels: a stamp's
+/// bounds are `r·√2`, its quad `(r + 1)·√2 + 1`, so a tip saved and put back over the bounds alone
+/// leaves a rim of its ink behind on each of its stamps.
+const TIP_MARGIN: i32 = 3;
+
 /// How far a stamp's quad reaches on the canvas: a pixel past the stamp, turned any way.
 fn quad_reach(s: &StampInstance) -> IRect {
     let at = procraft_engine::geom::Vec2::new(s.center[0], s.center[1]);
@@ -4931,8 +4936,15 @@ impl Canvas {
         if bounds.is_empty() || self.measuring {
             return;
         }
-        self.ops.insert(at, Op::SaveTip(bounds));
-        self.tip = Some(bounds);
+        // the rect the tip is saved under and put back over: every pixel its quads write. A quad
+        // reaches (r + 1)·√2 + 1 where a stamp's own bounds are r·√2 (see `quad_reach`), so a tip
+        // saved over its stamps' bounds alone leaves a rim of its ink behind on every stamp it drew
+        // — the bands a brush that shows its tip leaves as it draws, spaced as its stamps are and
+        // shorter towards the taper. The stroke's own bounds are left as they are: only what the tip
+        // writes and takes back is covered, not what the stroke composes.
+        let rect = IRect { x0: bounds.x0 - TIP_MARGIN, y0: bounds.y0 - TIP_MARGIN, x1: bounds.x1 + TIP_MARGIN, y1: bounds.y1 + TIP_MARGIN };
+        self.ops.insert(at, Op::SaveTip(rect));
+        self.tip = Some(rect);
     }
 
     /// Takes the tip off the open stroke.
@@ -4989,14 +5001,10 @@ impl Canvas {
             let radius = drawn_radius(&style, s.radius, s.taper);
             scale.map_or(radius, |k| scaled_radius(&style, radius, k))
         };
-        // as far as the quad the shader draws reaches (see `quad_reach`), not a pixel less: the rect
-        // a stamp is saved and put back over must cover every pixel it writes, or a tip leaves a rim
-        // of its own ink behind on each of its stamps — the bands a brush that shows its tip leaves
-        // as it draws, spaced as its stamps are, shorter towards the taper
         let reach = |s: &Stamp| {
             let radius = drawn_at(s);
             let tall = if s.roundness.is_finite() { s.roundness.clamp(1.0, MOST_ROUNDNESS) } else { 1.0 };
-            IRect::around(s.center, (radius.max(0.25) * tall + 1.0) * std::f32::consts::SQRT_2 + 1.0)
+            IRect::around(s.center, radius * tall * std::f32::consts::SQRT_2)
         };
         let drawn: Vec<&Stamp> =
             stamps.iter().filter(|s| s.center.is_finite() && s.radius.is_finite() && s.alpha.is_finite()).collect();
