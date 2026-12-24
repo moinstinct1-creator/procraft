@@ -496,6 +496,10 @@ struct Extras {
     tip_animation: bool,
     /// The tapers are the classic kind, as the studio's switch shows (off unless the brush says).
     classic_taper: bool,
+    /// The brush draws without showing its tip (the studio's «بدون معاينة الطرف» switch): its
+    /// stamps are laid as they come, with no tip drawn over the stroke and put back — the save and
+    /// restore a brush that leaves slits is suspected of.
+    no_tip_preview: bool,
     /// The secondary colour mixed in per stamp and per stroke (jitter, 0..1), and by light
     /// pressure and by leaning (−1..1).
     stamp_secondary: f32,
@@ -599,6 +603,7 @@ impl Extras {
             taper_pressure: unit("pen_taper_pressure"),
             tip_animation: b.setting("pen_tip_animation") >= 0.5,
             classic_taper: b.setting("classic_taper") >= 0.5,
+            no_tip_preview: b.setting("no_tip_preview") >= 0.5,
             stamp_secondary: unit("stamp_secondary"),
             stroke_secondary: unit("stroke_secondary"),
             pressure_secondary: both("pressure_secondary"),
@@ -1807,7 +1812,10 @@ impl StrokeBuilder {
     /// that lasts a time at its start (until that time has passed), and at its end with the tip
     /// animation on.
     pub fn shows_tip(&self) -> bool {
-        !self.is_outside() && !self.classic() && (self.taper().start > 0.0 || self.end_shows())
+        !self.is_outside()
+            && !self.classic()
+            && !self.extras.no_tip_preview
+            && (self.taper().start > 0.0 || self.end_shows())
     }
 
     /// Adds samples to a stroke shown with its tip (see [`StrokeBuilder::shows_tip`]): returns

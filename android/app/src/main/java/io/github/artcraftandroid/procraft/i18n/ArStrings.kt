@@ -1366,6 +1366,7 @@ internal object ArStrings {
         into["Tip"] = "الطرف"
         into["Tip Attachment"] = "ارتباط الطرف"
         into["Tip animation"] = "حركة الطرف"
+        into["No tip preview"] = "بدون معاينة الطرف"
         into["Toggle visibility"] = "تبديل الظهور"
         into["Tool Belt"] = "حزام الأدوات"
         into["Tools"] = "الأدوات"

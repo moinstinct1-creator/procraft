@@ -227,7 +227,7 @@ private fun studioTabList(): List<StudioTab> = listOf(
                 StudioControl.TaperBar("touch_taper_start", "touch_taper_end", "touch_taper_link"),
                 slider("touch_taper_size", t("Size")), slider("touch_taper_opacity", t("Opacity")), slider("touch_taper_tip", t("Tip"), Shown.TIP),
             )),
-            StudioSection(t("Taper properties"), listOf(toggle("classic_taper", t("Classic taper")))),
+            StudioSection(t("Taper properties"), listOf(toggle("classic_taper", t("Classic taper")), toggle("no_tip_preview", t("No tip preview")))),
         )),
         StudioTab(t("Shape"), PcIcons.StudioShape, 45.dp, listOf(
             StudioSection(null, listOf(StudioControl.Source(t("Shape Source"), SourceKind.SHAPE))),
