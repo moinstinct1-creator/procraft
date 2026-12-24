@@ -5214,6 +5214,19 @@ impl Canvas {
     pub fn tip_rects(&self) -> &[(f32, f32)] {
         &self.tip_rects
     }
+    /// Where the tip drawn over the open stroke reaches, if one is drawn: the slit check's
+    /// pictures name it.
+    pub fn tip_rect(&self) -> Option<(i32, i32, i32, i32)> {
+        let rect = self.tip?;
+        Some((rect.x0, rect.y0, rect.x1, rect.y1))
+    }
+
+    /// What the last frame drew into, if anything: the slit check's pictures name it.
+    pub fn dirty_rect(&self) -> Option<(i32, i32, i32, i32)> {
+        let rect = self.dirty;
+        (rect.x1 > rect.x0 && rect.y1 > rect.y0).then_some((rect.x0, rect.y0, rect.x1, rect.y1))
+    }
+
 
     /// Where the last stroke that ended reached, in canvas pixels (for the measurement switch's
     /// stroke check).

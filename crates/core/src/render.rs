@@ -162,6 +162,10 @@ impl crate::frame_loop::Screen for WindowScreen {
         image.texture.create_view(&wgpu::TextureViewDescriptor::default())
     }
 
+    fn texture(&self, image: &wgpu::SurfaceTexture) -> Option<&wgpu::Texture> {
+        Some(&image.texture)
+    }
+
     fn present(&mut self, image: wgpu::SurfaceTexture) {
         self.queue.present(image);
     }

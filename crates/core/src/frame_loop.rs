@@ -32,6 +32,12 @@ pub(crate) trait Screen {
     /// Shows `image`.
     fn present(&mut self, image: Self::Image);
 
+    /// The texture `image` is, where the screen has one to read back: the slit check's picture of
+    /// the frame the screen showed.
+    fn texture(&self, _image: &Self::Image) -> Option<&wgpu::Texture> {
+        None
+    }
+
     /// The screen's refreshes as last told, where the system tells them (see [`crate::pacing`]), fresh
     /// or not; `drawing`: frames are being drawn, so they are to be kept told.
     fn refreshes(&mut self, _drawing: bool) -> Option<Timeline> {
@@ -253,6 +259,11 @@ pub(crate) fn draw_loop<S: Screen>(shared: &Shared, screen: &mut S, mut presente
             // the pen input that came while the canvas was held goes in this frame
             shared.take_queued_input(st);
             st.draw_frame(&view, format, size, profile, started);
+            // the slit check's pictures of this very frame, while its switch is on
+            if let (Some(canvas), Some(gpu)) = (st.canvas.as_ref(), st.gpu.as_ref()) {
+                let number = canvas.strokes_ended().saturating_add(1);
+                crate::slit_capture::keep(canvas, gpu, screen.texture(&image), size, number);
+            }
             shared.lands_on.note(st);
             let now = Instant::now();
             if let Some(prev) = last_present {

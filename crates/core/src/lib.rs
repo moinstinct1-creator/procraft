@@ -124,6 +124,7 @@ mod stack_tests;
 mod stand_ins;
 mod stock_brushes;
 mod stock_library;
+mod slit_capture;
 mod stroke_check;
 mod storage;
 mod stroke_sound;

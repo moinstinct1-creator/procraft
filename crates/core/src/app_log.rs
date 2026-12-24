@@ -102,6 +102,11 @@ pub fn start_log_file(dir: String, header: String) {
     }
 }
 
+/// The folder the log's file is in, if it has one: where a picture kept beside it goes.
+pub(crate) fn files_dir() -> Option<std::path::PathBuf> {
+    kept().as_ref().and_then(|f| f.path.parent().map(std::path::Path::to_path_buf))
+}
+
 /// A line of the interface's log (`tag`: the part of the app it comes from), into the file only:
 /// the interface gives it to the system's log itself.
 #[uniffi::export]
