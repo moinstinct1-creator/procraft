@@ -4904,6 +4904,16 @@ impl Canvas {
     /// The open stroke's tip, drawn over it until the next stamps or tip: its last stamps as
     /// they'd be drawn were it to end now.
     pub fn set_tip(&mut self, stamps: &[Stamp]) {
+        // a tip queued and not laid yet is dropped before this one takes its place: only the
+        // newest shows, and the ones between would be laid into the stroke and put back for
+        // nothing (a frame with many input events queued one for each of them)
+        if let Some(rect) = self.tip
+            && let [.., Op::SaveTip(saved), Op::Stamps { .. }] = self.ops.as_slice()
+            && *saved == rect
+        {
+            self.ops.truncate(self.ops.len().saturating_sub(2));
+            self.tip = None;
+        }
         self.untip();
         if !self.shows_tip() || stamps.is_empty() {
             return;
