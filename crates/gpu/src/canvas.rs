@@ -945,12 +945,12 @@ fn stamp_work(s: &StampInstance, full: IRect, in_place: bool) -> u64 {
     if in_place { pixels * IN_PLACE_PIXEL_WORK + IN_PLACE_STAMP_WORK } else { pixels + STAMP_WORK }
 }
 
-/// Where `stamps` reach: where they show, which is as far as each one's quad is drawn
-/// ([`quad_reach`]), not only as far as its shape's bounds reach — a stamp writes a pixel past its
-/// shape, and ink laid outside the rectangle composited for it would stay unseen until the stroke
-/// ended.
+/// Where `stamps` reach (canvas pixels, as [`stamp_work`] counts them): where they show.
 fn stamps_reach(stamps: &[StampInstance]) -> IRect {
-    stamps.iter().fold(IRect::EMPTY, |r, s| r.union(quad_reach(s)))
+    stamps.iter().fold(IRect::EMPTY, |r, s| {
+        let at = procraft_engine::geom::Vec2::new(s.center[0], s.center[1]);
+        r.union(IRect::around(at, s.radius * s.roundness.max(1.0) * std::f32::consts::SQRT_2))
+    })
 }
 
 /// A stamp's (alpha, transfer) as its instance takes them: a capped stroke keeps its transfer
@@ -982,11 +982,6 @@ fn by_rule(rendering: Rendering) -> Option<u32> {
         Rendering::BuildUp | Rendering::Strongest => None,
     }
 }
-
-/// How much further than its stamps' own bounds a tip's quads reach, in canvas pixels: a stamp's
-/// bounds are `r·√2`, its quad `(r + 1)·√2 + 1`, so a tip saved and put back over the bounds alone
-/// leaves a rim of its ink behind on each of its stamps.
-const TIP_MARGIN: i32 = 3;
 
 /// How far a stamp's quad reaches on the canvas: a pixel past the stamp, turned any way.
 fn quad_reach(s: &StampInstance) -> IRect {
@@ -4936,15 +4931,8 @@ impl Canvas {
         if bounds.is_empty() || self.measuring {
             return;
         }
-        // the rect the tip is saved under and put back over: every pixel its quads write. A quad
-        // reaches (r + 1)·√2 + 1 where a stamp's own bounds are r·√2 (see `quad_reach`), so a tip
-        // saved over its stamps' bounds alone leaves a rim of its ink behind on every stamp it drew
-        // — the bands a brush that shows its tip leaves as it draws, spaced as its stamps are and
-        // shorter towards the taper. The stroke's own bounds are left as they are: only what the tip
-        // writes and takes back is covered, not what the stroke composes.
-        let rect = IRect { x0: bounds.x0 - TIP_MARGIN, y0: bounds.y0 - TIP_MARGIN, x1: bounds.x1 + TIP_MARGIN, y1: bounds.y1 + TIP_MARGIN };
-        self.ops.insert(at, Op::SaveTip(rect));
-        self.tip = Some(rect);
+        self.ops.insert(at, Op::SaveTip(bounds));
+        self.tip = Some(bounds);
     }
 
     /// Takes the tip off the open stroke.
