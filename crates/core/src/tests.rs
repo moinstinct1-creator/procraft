@@ -25457,3 +25457,54 @@ fn a_dual_brush_s_stroke_comes_out_the_same_across_frames_as_in_one() {
     assert_eq!(splits, 0, "a render split a dual brush's pair");
     assert_eq!(most, 0, "the stroke came out differently laid across frames");
 }
+
+/// A brush that draws without showing its tip lays the same ink as one that shows it: the same
+/// stamps reach the layer, so the picture left behind is the same pixel for pixel. The brush here
+/// is given a taper at both ends, so it shows a tip by itself, and the same stroke is drawn twice:
+/// once with the tip shown as it goes, once with the studio's «بدون معاينة الطرف» on.
+#[test]
+fn a_brush_drawn_without_its_tip_lays_the_same_ink() {
+    let side = 320;
+    let Some(s) = session(side, side) else { return };
+    s.set_tool(ToolKind::Paint);
+    s.set_color(0.1, 0.1, 0.1);
+    s.set_brush_size(0.4);
+    // a taper at both ends: the stroke is one that shows its tip
+    s.studio_begin();
+    for (key, value) in [
+        ("touch_taper_start", 0.3),
+        ("touch_taper_end", 0.3),
+        ("touch_taper_size", 0.5),
+        ("touch_taper_opacity", 0.5),
+        ("classic_taper", 0.0),
+    ] {
+        s.set_studio_setting(key.to_owned(), value);
+    }
+    s.studio_end(true);
+    let draw = || {
+        let at = |i: usize| sample(40.0 + i as f32 * 4.0, 160.0 + (i as f32 * 0.2).sin() * 40.0, i as f64 * 8.0);
+        s.stroke_begin(PointerKind::Finger, vec![at(0)]);
+        for i in 1..60 {
+            s.stroke_add(vec![at(i)]);
+            if i % 3 == 0 {
+                picture(&s);
+            }
+        }
+        s.stroke_end(vec![at(60)]);
+        picture(&s)
+    };
+    let shown = draw();
+    s.undo();
+    picture(&s);
+    // the same stroke, with the tip left out
+    s.studio_begin();
+    s.set_studio_setting("no_tip_preview".to_owned(), 1.0);
+    s.studio_end(true);
+    let direct = draw();
+    let differing = shown
+        .chunks(4)
+        .zip(direct.chunks(4))
+        .filter(|(a, b)| a.iter().zip(b.iter()).any(|(u, v)| u.abs_diff(*v) > 2))
+        .count();
+    assert_eq!(differing, 0, "{differing} pixels differ between a stroke shown with its tip and one drawn without it");
+}
