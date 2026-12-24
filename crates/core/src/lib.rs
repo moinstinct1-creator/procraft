@@ -1621,7 +1621,10 @@ fn draw_first(
         canvas.set_tip(&guide::mirrored(guide, &tip));
         return !kept.is_empty() || !tip.is_empty();
     }
-    let added = builder.add(samples);
+    // a stroke that shows no tip whose end taper changes what it laid: its end is held short and
+    // laid tapered once, as it ends — laying the whole stroke and then laying it whole again for
+    // its taper cost the whole stroke twice, and the tail is all the taper changes
+    let added = if builder.end_may_change_laid() { builder.add_short_of_end(samples) } else { builder.add(samples) };
     let stamps = guide::mirrored(guide, &added);
     if builder.take_turned() {
         // its first stamps turned to the way it goes: the few laid so far laid again as they are

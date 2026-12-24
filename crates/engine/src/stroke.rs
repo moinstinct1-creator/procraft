@@ -2857,7 +2857,10 @@ impl StrokeBuilder {
     /// Whether the end taper shows while the stroke is drawn: with the tip animation on, a
     /// finger's as a pen's (a classic taper's only as it ends, where it runs on).
     fn end_shows(&self) -> bool {
-        !self.classic() && (self.taper().end > 0.0 || self.pressure_taper(1) > 0.0) && self.extras.tip_animation
+        // the end taper shows as it is drawn, so the tip is the end the stroke will have: a brush
+        // whose end tapers only when it runs on past the lift (the classic kind) has no end to show
+        // before it does, and one with no end taper has none
+        !self.classic() && (self.taper().end > 0.0 || self.pressure_taper(1) > 0.0)
     }
 
     /// How far back from the end the end taper starts (0: none): the classic one over the run-on
