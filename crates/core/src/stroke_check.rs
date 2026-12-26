@@ -344,11 +344,7 @@ fn list(values: &[f32]) -> String {
     sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     let shown: Vec<String> = sorted.iter().take(MOST_Y).map(|v| format!("{v:.0}")).collect();
     let more = sorted.len().saturating_sub(shown.len());
-    if more > 0 {
-        format!("{} (+{more} more)", shown.join(","))
-    } else {
-        shown.join(",")
-    }
+    if more > 0 { format!("{} (+{more} more)", shown.join(",")) } else { shown.join(",") }
 }
 
 /// A list of weak strips as `x@from-to`, and how many more there were past [`MOST_Y`].
@@ -359,11 +355,7 @@ fn weak_list(weak: &[Weak]) -> String {
         .map(|w| if w.from == w.to { format!("{}@{}", w.x, w.from) } else { format!("{}@{}-{}", w.x, w.from, w.to) })
         .collect();
     let more = weak.len().saturating_sub(shown.len());
-    if more > 0 {
-        format!("{} (+{more} more)", shown.join(" "))
-    } else {
-        shown.join(" ")
-    }
+    if more > 0 { format!("{} (+{more} more)", shown.join(" ")) } else { shown.join(" ") }
 }
 
 /// A list of rows as runs: `a-b` for a run of them, `a` for one.
@@ -512,7 +504,9 @@ pub(crate) fn next_frame(canvas: &procraft_gpu::Canvas) {
     let Some(pending) = lock().take() else { return };
     let number = pending.number;
     if !canvas.stroke_check_on() {
-        log::info!("stroke check: nothing measured for stroke {number} - its switch was turned off before it was put into its layer");
+        log::info!(
+            "stroke check: nothing measured for stroke {number} - its switch was turned off before it was put into its layer"
+        );
         return;
     }
     let Some((x0, y0, x1, y1)) = canvas.last_stroke_bounds() else {
@@ -521,7 +515,9 @@ pub(crate) fn next_frame(canvas: &procraft_gpu::Canvas) {
     };
     let (width, height) = canvas.size();
     let Some(bounds) = Bounds::of(x0, y0, x1, y1, width, height) else {
-        log::info!("stroke check: nothing measured for stroke {number} - it reached {x0},{y0} to {x1},{y1}, which is empty on a {width}x{height} canvas");
+        log::info!(
+            "stroke check: nothing measured for stroke {number} - it reached {x0},{y0} to {x1},{y1}, which is empty on a {width}x{height} canvas"
+        );
         return;
     };
     let Ok(pixels) = canvas.read_composite_rect(bounds.x0 as i32, bounds.y0 as i32, bounds.x1 as i32, bounds.y1 as i32)
@@ -545,7 +541,10 @@ pub(crate) fn next_frame(canvas: &procraft_gpu::Canvas) {
     // what the stroke's last render cut its work into, and the budget it cut them by: a stroke that
     // bands names its pieces, and what made them
     let (pieces, budget) = canvas.stroke_pieces();
-    log::info!("stroke pieces: {pieces} in the stroke's last render, cut by a budget of {budget} (queued {})", facts.queued);
+    log::info!(
+        "stroke pieces: {pieces} in the stroke's last render, cut by a budget of {budget} (queued {})",
+        facts.queued
+    );
 }
 
 #[cfg(test)]

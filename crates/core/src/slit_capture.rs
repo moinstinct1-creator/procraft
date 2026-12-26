@@ -107,13 +107,9 @@ pub(crate) fn keep(canvas: &Canvas, gpu: &Gpu, surface: Option<&wgpu::Texture>, 
             for y in 0..down as usize {
                 let low = y.saturating_sub(NEIGHBOURS);
                 let high = (y + NEIGHBOURS + 1).min(down as usize);
-                let beside: Vec<f32> =
-                    (low..high).filter(|&k| k != y).map(|k| means[k]).collect();
-                let around = if beside.is_empty() {
-                    means[y]
-                } else {
-                    beside.iter().sum::<f32>() / beside.len() as f32
-                };
+                let beside: Vec<f32> = (low..high).filter(|&k| k != y).map(|k| means[k]).collect();
+                let around =
+                    if beside.is_empty() { means[y] } else { beside.iter().sum::<f32>() / beside.len() as f32 };
                 let band = if around > 0.0 && means[y] >= around * BAND { " band" } else { "" };
                 rows.push_str(&format!("{y:5} {} | {}{band}\n", line(composite, y), line(stroke, y)));
             }

@@ -4878,8 +4878,7 @@ impl Canvas {
     pub fn shows_tip(&self) -> bool {
         // (the brush's own «بدون معاينة الطرف» switch, kept as it was asked for: everything else
         // here is the stroke path of 1.0.27)
-        self.active
-            .is_some_and(|a| !a.pencil && !a.style.in_place() && a.second.is_none() && !a.style.no_tip)
+        self.active.is_some_and(|a| !a.pencil && !a.style.in_place() && a.second.is_none() && !a.style.no_tip)
     }
 
     /// The open stroke's tip, drawn over it until the next stamps or tip: its last stamps as
@@ -5195,7 +5194,6 @@ impl Canvas {
         let rect = self.dirty;
         (rect.x1 > rect.x0 && rect.y1 > rect.y0).then_some((rect.x0, rect.y0, rect.x1, rect.y1))
     }
-
 
     /// Where the last stroke that ended reached, in canvas pixels (for the measurement switch's
     /// stroke check).
@@ -15850,8 +15848,8 @@ fn start_reading_halves(gpu: &Gpu, texture: &wgpu::Texture, rect: IRect) -> Read
 /// 0..1.
 fn halves_to_pixels(halves: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(halves.len() / 2);
-    for pair in halves.chunks_exact(2) {
-        let bits = u16::from_le_bytes([pair[0], pair[1]]);
+    for pair in halves.as_chunks::<2>().0 {
+        let bits = u16::from_le_bytes(*pair);
         out.push((half_to_unit(bits) * 255.0 + 0.5).clamp(0.0, 255.0) as u8);
     }
     out

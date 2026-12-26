@@ -118,15 +118,15 @@ mod selection;
 mod sharp;
 mod side_bar;
 mod side_slider;
+mod slit_capture;
 mod sound_file;
 #[cfg(test)]
 mod stack_tests;
 mod stand_ins;
 mod stock_brushes;
 mod stock_library;
-mod slit_capture;
-mod stroke_check;
 mod storage;
+mod stroke_check;
 mod stroke_sound;
 mod studio;
 mod surround;
@@ -1837,7 +1837,11 @@ fn capture_stroke(canvas: &Canvas) {
     if paths.is_empty() {
         return;
     }
-    log::info!("stroke {number}: its ink saved to {} and its composite to {}", paths[0], paths.get(1).map_or("-", String::as_str));
+    log::info!(
+        "stroke {number}: its ink saved to {} and its composite to {}",
+        paths[0],
+        paths.get(1).map_or("-", String::as_str)
+    );
     *STROKE_CAPTURE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = paths;
 }
 

@@ -9,7 +9,8 @@ use procraft_gpu::{Backdrop, Gpu, SelectionLook, Stripes, Target, wgpu};
 
 use crate::selection::SelectionDisplay;
 use crate::{
-    BACKDROP_SIGMA_PT, CanvasSession, SELECTION_FILL, SELECTION_TINT, STRIPE_COVERAGE, STRIPE_PERIOD_PT, STRIPE_SPEED_PT, State,
+    BACKDROP_SIGMA_PT, CanvasSession, SELECTION_FILL, SELECTION_TINT, STRIPE_COVERAGE, STRIPE_PERIOD_PT,
+    STRIPE_SPEED_PT, State,
 };
 
 /// How the last stroke ended: its stamps, the frames it took from its first to its commit, and how

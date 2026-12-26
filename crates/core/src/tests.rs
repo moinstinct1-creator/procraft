@@ -25513,11 +25513,7 @@ fn stroke_check_without_its_tip_lays_the_same_ink() {
     s.studio_end(true);
     let direct = draw();
     let direct_layer = layer(&s);
-    let differing = shown_layer
-        .chunks(4)
-        .zip(direct_layer.chunks(4))
-        .filter(|(a, b)| a != b)
-        .count();
+    let differing = shown_layer.chunks(4).zip(direct_layer.chunks(4)).filter(|(a, b)| a != b).count();
     assert_eq!(
         differing, 0,
         "{differing} pixels differ between the layer a stroke shown with its tip leaves and one drawn without it"
