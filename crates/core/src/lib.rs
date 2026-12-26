@@ -1565,27 +1565,48 @@ fn draw_samples(
     // stamps turn to the way it goes, or (holding its start) once that is known, as the stroke's
     // own are: else its end found them changed and laid all of it again, a second or more after
     // a long stroke's lift on a tablet
-    //
-    // its stamps are queued after its first's, never before: a second is laid over the first's ink,
-    // and the render that lays one of the pair must lay the other in the same one (see the cut in
-    // `Canvas`'s render, which cannot fall between the two), or a threshold blend bakes the
-    // difference in as bands along the stroke
-    let second_later = second.map(|second| {
+    if let Some(second) = second {
         let added = second.add(samples);
         if second.take_turned() {
-            SecondLater::Replace(guide::mirrored(guide, &second.placed_stamps()).into_owned())
+            canvas.replace_second_stamps(&guide::mirrored(guide, &second.placed_stamps()));
         } else {
-            SecondLater::Add(guide::mirrored(guide, &added).into_owned())
-        }
-    });
-    let laid = draw_first(canvas, builder, samples, guide, ahead_later);
-    if let Some(later) = second_later {
-        match later {
-            SecondLater::Replace(stamps) => canvas.replace_second_stamps(&stamps),
-            SecondLater::Add(stamps) => canvas.add_second_stamps(&stamps),
+            canvas.add_second_stamps(&guide::mirrored(guide, &added));
         }
     }
-    laid
+    // a smudge shows no tip, and lays its stamps for good as they come, the paint under them
+    // moved: those its end taper may still reach wait until it no longer does, laid tapered if
+    // the stroke ends first
+    if smudge_holds_end(canvas, builder) {
+        let laid = builder.add_short_of_end(samples);
+        canvas.add_stamps(&guide::mirrored(guide, &laid));
+        return !laid.is_empty();
+    }
+    if canvas.shows_tip() && builder.shows_tip() {
+        let kept = builder.add_kept(samples);
+        canvas.add_stamps(&guide::mirrored(guide, &kept));
+        if ahead_later {
+            return true;
+        }
+        let tip = builder.tip_now();
+        canvas.set_tip(&guide::mirrored(guide, &tip));
+        return !kept.is_empty() || !tip.is_empty();
+    }
+    let added = builder.add(samples);
+    let stamps = guide::mirrored(guide, &added);
+    if builder.take_turned() {
+        // its first stamps turned to the way it goes: the few laid so far laid again as they are
+        canvas.replace_stamps(&guide::mirrored(guide, &builder.placed_stamps()));
+    } else {
+        canvas.add_stamps(&stamps);
+    }
+    // the stretch to the newest point waits for the point after it to curve by: shown meanwhile
+    // (as predicted input is, until the next)
+    if ahead_later {
+        return true;
+    }
+    show_ahead(canvas, builder, &[], guide);
+    // (holding its start, what it holds back shows in the tip)
+    !stamps.is_empty() || builder.holds_start()
 }
 
 /// What a dual brush's second queues once its first's stamps for the same samples are queued:
@@ -1738,20 +1759,14 @@ fn lay_stroke(
     let in_order = guide.copies(Vec2::ZERO).is_empty();
     // (where its end changes what was laid, it is laid again from the first changed, from a mark
     // before it, made only from there)
-    // (its second's final stamps are worked out now but laid after the first's: the second is laid
-    // over the first's ink and its threshold reads it, so the first's must be in the same render,
-    // and before it — laid first, the second's threshold read the first's ink from the frames
-    // before, and the stroke came out in bands where those fell)
-    let second_end = second.map(|mut second| {
+    if let Some(mut second) = second {
         let laid = canvas.laid_second_count().filter(|_| in_order);
         match laid.and_then(|n| Some((n, second.finish_changed(n)?))) {
-            Some((n, (from, rest))) if from == n => SecondEnd::Rest(rest),
-            Some((_, (from, rest))) => {
-                SecondEnd::After { from, rest, all: guide::mirrored(guide, &second.finish()).into_owned() }
-            }
-            None => SecondEnd::All(guide::mirrored(guide, &second.finish()).into_owned()),
+            Some((n, (from, rest))) if from == n => canvas.end_second_with(&rest),
+            Some((_, (from, rest))) if canvas.replace_second_stamps_after(from, &rest) => {}
+            _ => canvas.replace_second_stamps(&guide::mirrored(guide, &second.finish())),
         }
-    });
+    }
     // a smudge, or an adjustment painted on, has laid its stamps for good as they came (a smudge
     // whose end taper reaches back, those it no longer reaches: the rest are laid now, tapered,
     // their spacing walked again as the taper thins them)
@@ -1784,25 +1799,7 @@ fn lay_stroke(
             }
         }
     }
-    // the second's final stamps, after the first's: over the ink they are laid on
-    match second_end {
-        None => {}
-        Some(SecondEnd::Rest(rest)) => canvas.end_second_with(&rest),
-        Some(SecondEnd::After { from, rest, all }) => {
-            if !canvas.replace_second_stamps_after(from, &rest) {
-                canvas.replace_second_stamps(&all);
-            }
-        }
-        Some(SecondEnd::All(all)) => canvas.replace_second_stamps(&all),
-    }
-    // (the stroke ends first: it is its end that records where it reached, and the check reads that.
-    // The commit is only queued here, so the stroke's own ink is still there to be read.)
     canvas.end_stroke();
-    // the stroke check keeps what it needs of this stroke (no readback yet): it is read and written
-    // when the stroke is actually in its layer, a frame or two later, so the line measures the
-    // stroke whole and not one still being drawn. The diagnostic pictures are not taken: they put
-    // two files in the Gallery on every stroke.
-    stroke_check::record(canvas, &mut builder);
 }
 
 /// Where the last stroke's two pictures went, for the app to put in the Gallery (empty when the
@@ -2687,9 +2684,6 @@ impl CanvasSession {
         let mut guard = self.shared.lock();
         let st = &mut *guard;
         self.shared.forget_painted_turn();
-        // the measurement switch's end of a stroke starts counting here
-        st.stroke_frames_start = st.frames;
-        st.stroke_relay_frames = 0;
         // (input left waiting by a stroke that has gone is for no stroke now)
         self.shared.drop_queued_input();
         // pressed as plugins say, before anything takes them
@@ -3043,15 +3037,6 @@ impl CanvasSession {
         let mut guard = self.shared.lock();
         let st = &mut *guard;
         self.shared.forget_painted_turn();
-        // the measurement switch: what the finger left still to lay, and when it left
-        st.lift_at = Some(std::time::Instant::now());
-        st.unlaid_at_lift = st.canvas.as_ref().map_or(0, |canvas| canvas.stroke_unlaid());
-        st.queue_at_lift = st.canvas.as_ref().map_or(0, |canvas| canvas.queued_stamps());
-        // the stroke's own queued work is laid to its end before its commit shows, in a bounded few
-        // renders (see `Canvas::drain_stroke`): the line is whole when he lifts, not after it
-        if let Some(canvas) = st.canvas.as_mut() {
-            canvas.drain_stroke();
-        }
         // (the input waiting for the canvas came before)
         self.shared.take_queued_input(st);
         let mut samples = samples;

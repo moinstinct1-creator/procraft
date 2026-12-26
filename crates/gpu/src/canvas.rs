@@ -4488,7 +4488,6 @@ impl Canvas {
         }
         self.stroke = stroke.texture.clone();
         self.stroke_view = stroke.view.clone();
-        self.stroke_shared = true;
         self.bind_brush_images(&gpu.device);
         true
     }
@@ -4610,26 +4609,9 @@ impl Canvas {
         self.brush_across = None;
         self.prediction.clear();
         self.laid = Some(Vec::new());
-        self.stroke_cuts.clear();
-        self.stroke_pieces = 0;
-        self.stroke_piece_budget = 0;
-        self.tip_restores = 0;
-        self.tip_at_risk = 0;
-        self.tip_rects.clear();
         (self.laid_count, self.laid_second_count) = (0, 0);
         let within = self.lay_within;
         self.laid_second = None;
-        // (a re-lay left by a stroke that never reached its commit: this stroke's own to lay)
-        self.relay_swap = false;
-        self.stroke_stamps = 0;
-        self.stroke_laid = 0;
-        self.drain_frames_left = 0;
-        self.in_place_debt = 0;
-        self.last_swap = false;
-        self.relay_pieces = 0;
-        self.stroke_lots = 0;
-        self.split_pairs = 0;
-        self.lot_open = false;
         self.active = Some(ActiveStroke::new(layer, style, false, within));
     }
 
@@ -4783,7 +4765,6 @@ impl Canvas {
     /// Draws more of the open stroke.
     pub fn add_stamps(&mut self, stamps: &[Stamp]) {
         self.untip();
-        self.stroke_stamps = self.stroke_stamps.saturating_add(u32::try_from(stamps.len()).unwrap_or(u32::MAX));
         self.push_stamps(stamps, false);
         keep_laid(&mut self.laid, stamps);
         self.laid_count += stamps.len();
@@ -4864,15 +4845,6 @@ impl Canvas {
             return;
         }
         self.tip = None;
-        // laid whole again into the stroke's second, which the screen does not show, and swapped in
-        // when it is committed: cleared in the stroke itself, the stroke went out of view for as long
-        // as laying it again took. A dual brush's second and a pencil's mask are the stroke's own
-        // textures: those lay as they always have.
-        self.stroke_stamps = self.stroke_stamps.max(u32::try_from(stamps.len()).unwrap_or(u32::MAX));
-        // a stroke drawn in a texture other canvases share is laid again in a texture of its own
-        // and swapped in all the same: the shared one keeps showing the stroke until it is
-        // committed, and is given back cleared after (see `swap_relaid`)
-        self.relay_swap = self.pencil.is_none() && self.active.as_ref().is_none_or(|a| a.second.is_none());
         self.push_stamps(stamps, true);
         if self.laid.is_some() {
             self.laid = (stamps.len() <= LAID_KEPT_MOST).then(|| stamps.to_vec());
@@ -4904,6 +4876,8 @@ impl Canvas {
     /// stroke texture, not painted in place or onto an adjustment, nor a dual brush's: its second
     /// isn't there yet to cut it.
     pub fn shows_tip(&self) -> bool {
+        // (the brush's own «بدون معاينة الطرف» switch, kept as it was asked for: everything else
+        // here is the stroke path of 1.0.27)
         self.active
             .is_some_and(|a| !a.pencil && !a.style.in_place() && a.second.is_none() && !a.style.no_tip)
     }
@@ -4911,16 +4885,6 @@ impl Canvas {
     /// The open stroke's tip, drawn over it until the next stamps or tip: its last stamps as
     /// they'd be drawn were it to end now.
     pub fn set_tip(&mut self, stamps: &[Stamp]) {
-        // a tip queued and not laid yet is dropped before this one takes its place: only the
-        // newest shows, and the ones between would be laid into the stroke and put back for
-        // nothing (a frame with many input events queued one for each of them)
-        if let Some(rect) = self.tip
-            && let [.., Op::SaveTip(saved), Op::Stamps { .. }] = self.ops.as_slice()
-            && *saved == rect
-        {
-            self.ops.truncate(self.ops.len().saturating_sub(2));
-            self.tip = None;
-        }
         self.untip();
         if !self.shows_tip() || stamps.is_empty() {
             return;
@@ -4938,20 +4902,6 @@ impl Canvas {
     /// Takes the tip off the open stroke.
     fn untip(&mut self) {
         if let Some(rect) = self.tip.take() {
-            // (the stroke check: how often the tip went back, and whether it went back over ink
-            // laid for real — a stamp whose reach meets the rect is one the putting back covers)
-            self.tip_restores = self.tip_restores.saturating_add(1);
-            self.tip_rects.push((rect.y0 as f32, rect.y1 as f32));
-            if let Some(laid) = self.laid.as_ref() {
-                let met = laid.iter().filter(|s| {
-                    let at = procraft_engine::geom::Vec2::new(s.center.x, s.center.y);
-                    !IRect::around(at, s.radius * s.roundness.max(1.0) * std::f32::consts::SQRT_2)
-                        .intersect(rect)
-                        .is_empty()
-                });
-                self.tip_at_risk =
-                    self.tip_at_risk.saturating_add(u32::try_from(met.count()).unwrap_or(u32::MAX));
-            }
             self.dirty = self.dirty.union(rect);
             self.ops.push(Op::Untip(rect));
         }
@@ -5615,13 +5565,10 @@ impl Canvas {
                 self.in_place_sent = Some((index, sent, work));
             }
         }
-        let base = match self.in_place_rate {
+        match self.in_place_rate {
             Some(rate) if shown && self.in_place_paced => ((rate * IN_PLACE_FRAME_MS) as u64).max(IN_PLACE_LEAST),
             _ => u64::MAX,
-        };
-        // behind the finger, a frame lays what was left unlaid as well as its own share, up to as
-        // much again: the ink catches up in a frame or two instead of never
-        base.saturating_add(self.in_place_debt.min(base))
+        }
     }
 
     /// The work the stamps in `ops` are (see [`stamp_work`]), for telling a stroke laid again whole
@@ -7084,7 +7031,6 @@ impl Canvas {
         self.end_stroke();
         self.prediction.clear();
         (self.laid_count, self.laid_second_count) = (0, 0);
-        self.relay_swap = false;
         self.active = Some(ActiveStroke::new(layer, style, true, None));
     }
 
@@ -7450,65 +7396,26 @@ impl Canvas {
         // as it always is)
         let target_shown = target.is_some();
         let dry_most = self.dry_most(gpu, target_shown);
-        // a stroke laid again whole whose every stamp fits the work a frame lays is laid in that
-        // frame: the relay is for the strokes that cannot, not for every stroke
-        let relay_whole = relays && self.work_in(&ops) <= dry_most;
         let most = self.work_at_once.min(relay_most);
-        let (ops, cuts) = in_pieces(ops, self.full(), (self.work_at_once, most, most.min(dry_most)), most_stamps);
-        if self.active.is_some() {
-            self.stroke_cuts.extend(cuts);
-            // (the measurement switch: what this render's work was cut into, and by what)
-            self.stroke_pieces = u32::try_from(ops.len()).unwrap_or(u32::MAX);
-            self.stroke_piece_budget = most.min(dry_most);
-        }
-        // (the pieces the stroke is laid in, a re-lay's or a live stroke's cut across frames: the
-        // measurement switch's, so a stroke that bands names where it was cut)
-        if self.active.is_some() || self.relay_swap {
-            self.relay_pieces = self.relay_pieces.saturating_add(u32::try_from(ops.len()).unwrap_or(u32::MAX));
-        }
+        let ops = in_pieces(ops, self.full(), (self.work_at_once, most, most.min(dry_most)), most_stamps);
         let (ops, held_back) = {
             let (mut taken, mut count) = (Vec::with_capacity(ops.len()), 0u64);
             let mut ops = ops.into_iter();
             let mut held_back = false;
-            // (a first taken may not be held back from its second: the two are laid in one frame)
-            let mut last_first = false;
             while let Some(op) = ops.next() {
                 let n = if let Op::Stamps { instances, .. } = &op { instances.len() as u64 } else { 0 };
-                let second = matches!(&op, Op::Stamps { second: true, .. });
-                if count > 0 && count.saturating_add(n) > most_stamps && !(last_first && second) {
+                if count > 0 && count.saturating_add(n) > most_stamps {
                     let rest: Vec<Op> = std::iter::once(op).chain(ops.by_ref()).collect();
                     self.ops.splice(0..0, rest);
                     held_back = true;
                     break;
                 }
                 count = count.saturating_add(n);
-                last_first = matches!(&op, Op::Stamps { second: false, .. });
                 taken.push(op);
             }
             (taken, held_back)
         };
 
-        // what this frame lays is composited this frame: the rect a stroke's stamps were queued
-        // under is composited when they are queued, before the ink exists, so a band laid after
-        // that frame waited for the stroke to end to be shown at all — a slit while drawing that
-        // healed at the commit. Nothing of the ink changes: the same pixels, composited sooner.
-        if self.active.is_some() {
-            let laid = ops.iter().fold(IRect::EMPTY, |rect, op| match op {
-                Op::Stamps { instances, .. } => instances.iter().fold(rect, |rect, s| {
-                    let radius = s.radius * std::f32::consts::SQRT_2;
-                    if s.center[0].is_finite() && s.center[1].is_finite() && radius.is_finite() {
-                        rect.union(IRect::around(Vec2::new(s.center[0], s.center[1]), radius))
-                    } else {
-                        rect
-                    }
-                }),
-                _ => rect,
-            });
-            self.dirty = self.dirty.union(laid);
-            if self.measuring && !laid.is_empty() {
-                log::info!("stroke preview: this frame lays {}x{} at {},{}", laid.width(), laid.height(), laid.x0, laid.y0);
-            }
-        }
         // this frame's stamps in one upload
         let mut instances: Vec<StampInstance> = Vec::new();
         for op in &ops {
@@ -7586,12 +7493,9 @@ impl Canvas {
         let mut deferred = held_back;
         // stamps' work recorded and not sent yet
         let mut recorded = 0u64;
-        let mut relay_until = (relays && !relay_whole).then(|| started + self.relay_at_once);
+        let mut relay_until = relays.then(|| started + self.relay_at_once);
         let mut relaid = false;
         let mut relay_laid = 0u64;
-        // what a render that shows nothing has laid of the work queued, and its share (see
-        // `QUIET_SHARE`): a save's read is made beside the canvas, the lock let go between shares
-        let mut quiet_laid = 0u64;
         // when what was recorded was last sent, laying a stroke again (see `RELAY_SEND_EVERY`)
         let mut relay_sent_at = started;
         self.relaying = false;
@@ -7608,47 +7512,20 @@ impl Canvas {
         let dry_rate = self.dry_rate_set.or(self.dry_rate).filter(|_| target_shown && self.dry_paced);
         let mut spent_ms = 0.0f64;
         self.catching_up = false;
-        // (the queue over its mark: this render lays more than its share, see `QUEUE_DEEP_WORK`)
-        let deep = self.queue_work() > QUEUE_DEEP_WORK;
         let full = self.full();
-        let mut ops = ops.into_iter().peekable();
-        // (whether the op just laid was a dual brush's second, whose first comes straight after it:
-        // a cut between the two lays the second's ink a frame before the ink it belongs over, and a
-        // threshold blend then bakes the difference in)
-        let mut second_laid = false;
-        let mut first_laid = false;
+        let mut ops = ops.into_iter();
         while let Some(op) = ops.next() {
-            // (a cut may not fall inside a dual brush's pair, either way round: not before the
-            // second whose first was just laid, nor before the first whose second was)
-            let pair_open =
-                second_laid || matches!(ops.peek(), Some(Op::Stamps { second: true, .. }));
             // (what the paint's next stamps don't take with them is put together before other work)
             let joins = matches!(&op, Op::Stamps { second: false, pencil: false, clear: false, style, .. }
                 if style.in_place());
             if !joins {
                 self.synthesize_due(gpu, &mut encoder, &mut smudge_uniforms);
             }
-            if let Op::Stamps { instances, style, second, .. } = &op {
-                // a render that shows nothing (a save's, an export's read) lays no more than its
-                // share: the rest waits for the next, the canvas let go meanwhile
-                let work = stamps_work(instances, self.full(), false);
-                if !target_shown && quiet_laid > 0 && quiet_laid.saturating_add(work) > QUIET_SHARE && !pair_open {
-                    let rest: Vec<Op> = std::iter::once(op).chain(ops.by_ref()).collect();
-                    self.ops.splice(0..0, rest);
-                    break;
-                }
-                let _ = style;
-                let _ = second;
-                quiet_laid = quiet_laid.saturating_add(work);
-            }
             if let (Some(until), Op::Stamps { instances, style, second, .. }) = (relay_until, &op) {
                 // (paint laid in place keeps to its own pace, see `in_place_most`)
                 let dry = !style.in_place() || *second;
                 let work = if dry { stamps_work(instances, full, false) } else { 0 };
-                if relaid
-                    && !pair_open
-                    && (std::time::Instant::now() >= until || relay_laid.saturating_add(work) > relay_most)
-                {
+                if relaid && (std::time::Instant::now() >= until || relay_laid.saturating_add(work) > relay_most) {
                     let rest: Vec<Op> = std::iter::once(op).chain(ops.by_ref()).collect();
                     self.hold_or_catch_up(&rest, true);
                     self.ops.splice(0..0, rest);
@@ -7661,16 +7538,11 @@ impl Canvas {
             {
                 let work = stamps_work(instances, full, true);
                 let ms = in_place_rate.map_or(0.0, |rate| work as f64 / rate);
-                // (draining a stroke's end: no piece budget, only the frame's own time, doubled)
-                // (draining a stroke's end: no piece budget and no rate-based cut, so it lays to
-                // the commit whatever the GPU was measured at — 1.0.46's behaviour on purpose; and
-                // a queue over its mark lays more than its share until it is back under it)
-                let (own_most, frame_ms) = frame_share(self.drain_frames_left > 0, deep, in_place_most, IN_PLACE_FRAME_MS);
-                let past_own = in_place_laid > 0 && in_place_laid.saturating_add(work) > own_most;
-                let past_both = frame_ms.is_some_and(|frame_ms| {
-                    spent_ms > 0.0 && spent_ms + ms > frame_ms && in_place_laid.saturating_add(work) > IN_PLACE_LEAST
-                });
-                if may_cut(past_own, past_both, pair_open) {
+                let past_own = in_place_laid > 0 && in_place_laid.saturating_add(work) > in_place_most;
+                let past_both = spent_ms > 0.0
+                    && spent_ms + ms > IN_PLACE_FRAME_MS
+                    && in_place_laid.saturating_add(work) > IN_PLACE_LEAST;
+                if past_own || past_both {
                     let rest: Vec<Op> = std::iter::once(op).chain(ops.by_ref()).collect();
                     self.hold_or_catch_up(&rest, relay_until.is_some());
                     self.ops.splice(0..0, rest);
@@ -7684,12 +7556,10 @@ impl Canvas {
             {
                 let work = stamps_work(instances, full, false);
                 let ms = dry_rate.map_or(0.0, |rate| work as f64 / rate);
-                let (own_most, frame_ms) = frame_share(self.drain_frames_left > 0, deep, dry_most, IN_PLACE_FRAME_MS);
-                let past_own = dry_laid > 0 && dry_laid.saturating_add(work) > own_most;
-                let past_both = frame_ms.is_some_and(|frame_ms| {
-                    spent_ms > 0.0 && spent_ms + ms > frame_ms && dry_laid.saturating_add(work) > DRY_LEAST
-                });
-                if may_cut(past_own, past_both, pair_open) {
+                let past_own = dry_laid > 0 && dry_laid.saturating_add(work) > dry_most;
+                let past_both =
+                    spent_ms > 0.0 && spent_ms + ms > IN_PLACE_FRAME_MS && dry_laid.saturating_add(work) > DRY_LEAST;
+                if past_own || past_both {
                     let rest: Vec<Op> = std::iter::once(op).chain(ops.by_ref()).collect();
                     self.hold_or_catch_up(&rest, relay_until.is_some());
                     self.ops.splice(0..0, rest);
@@ -7699,17 +7569,8 @@ impl Canvas {
                 spent_ms += ms;
             }
             match &op {
-                Op::Stamps { second, .. } => {
-                    relaid = true;
-                    // (which of a pair was laid last: a cut either side of the two is a split)
-                    second_laid = *second;
-                    first_laid = !*second;
-                }
-                Op::Commit(_) | Op::Cancel => {
-                    relay_until = None;
-                    second_laid = false;
-                    first_laid = false;
-                }
+                Op::Stamps { .. } => relaid = true,
+                Op::Commit(_) | Op::Cancel => relay_until = None,
                 _ => {}
             }
             if live.as_ref().is_some_and(|live| !self.keeps_caches(&op, live)) {
@@ -7749,8 +7610,6 @@ impl Canvas {
             }
             if let Op::Commit(stroke) = &op {
                 committed.push(stroke.layer);
-                // (the measurement switch: the stroke is in its layer now, not merely queued)
-                self.strokes_committed = self.strokes_committed.saturating_add(1);
             }
             // the step a stroke put into its layer makes, noted for `step_of_stroke`
             let ending = match &op {
@@ -7808,17 +7667,8 @@ impl Canvas {
                 }
                 Op::Stamps { instances, wet, times, style, clear, pencil, second, carry, .. } => {
                     let count = u32::try_from(instances.len()).unwrap_or(u32::MAX);
-                    // (the measurement switch: what of the open stroke is in its texture already)
-                    if self.active.is_some() && !second {
-                        self.stroke_laid = self.stroke_laid.saturating_add(count);
-                    }
                     let first = next_instance;
                     next_instance = next_instance.saturating_add(count);
-                    // shown where they reach in this render's composite: held back from the render
-                    // that queued them (see `DRY_FRAME_MS`), they come after the composite there
-                    // was made again without them
-                    let reach = stamps_reach(&instances);
-                    self.dirty = self.dirty.union(reach.intersect(full));
                     let (grain, grain_scale, grain_depth) =
                         style.moving_grain().map_or((-1, 1.0, 0.0), |(g, s, d)| (g as i32, s, d));
                     let own_grain = self.full_grain_bind(device, &style);
@@ -7861,8 +7711,6 @@ impl Canvas {
                     let (texture, target) = match (&self.pencil, pencil) {
                         _ if second => self.second_stroke.get(gpu),
                         (Some(mask), true) => (&mask.texture, &mask.view),
-                        // a whole re-lay, while the stroke as it was is still what shows
-                        _ if self.relay_swap => self.second_stroke.get(gpu),
                         _ => (&self.stroke, &self.stroke_view),
                     };
                     let (texture, target) = (texture.clone(), target.clone());
@@ -7914,17 +7762,6 @@ impl Canvas {
                         let lots = match self.carried.get_mut(part).filter(|_| carry) {
                             Some(carried) => carried.lots(&instances, full, most, most_stamps),
                             None => all,
-                        };
-                        // a stroke laid again whole is one lot: begun again inside it, each piece's
-                        // sums began afresh and the stroke came out in bands (the re-lay is one
-                        // frame's work in any case, and the boundary is what bands it)
-                        // one lot for the whole stroke, whether it is being drawn or laid again: a
-                        // lot begun inside it made each piece's sums begin afresh, and the stroke
-                        // came out in bands (the lot ends with the stroke, see `Op::Commit`)
-                        let lots = if self.relay_swap || self.active.is_some() {
-                            lots.into_iter().map(|(run, _)| (run, false)).collect::<Vec<_>>()
-                        } else {
-                            lots
                         };
                         for (run, begins) in lots {
                             let from = first.saturating_add(u32::try_from(run.start).unwrap_or(u32::MAX));
@@ -8021,24 +7858,13 @@ impl Canvas {
                     }
                 }
                 Op::Commit(stroke) => {
-                    // the stroke's lot ends with it: the next stroke's stamps begin a lot of their
-                    // own, whatever pixels this one wrote
-                    self.end_lot();
-                    // the whole re-lay is done: what it was laid into is the stroke now, and what the
-                    // screen showed until this frame is let go
-                    self.swap_relaid(gpu);
                     self.commit(gpu, &mut encoder, &mut uniforms, *stroke);
-                    // and a texture other canvases share is given back, cleared, once the stroke is
-                    // in its layer: the frames after this one draw in it as they did before
-                    self.hand_back_shared(gpu, &mut encoder);
                     history_changed = true;
                 }
                 Op::Cancel if self.smudge.is_some() => {
                     self.finish_smudge(gpu, &mut encoder, IRect::EMPTY, true);
                 }
                 Op::Cancel => {
-                    self.relay_swap = false;
-                    self.end_lot();
                     drop(render_pass(
                         &mut encoder,
                         "cancel",
@@ -8898,11 +8724,7 @@ impl Canvas {
             self.in_place_sent = Some((sent.clone(), started, in_place_laid));
         }
         if dry_laid > 0 && self.dry_sent.is_none() {
-            // (timed from when it was sent, not from when the render began: the setup and the
-            // composite before it are no part of what the GPU takes over the stamps, and counting
-            // them made the GPU seem slower than it is, the next frame's share of its work smaller,
-            // and the pieces smaller again)
-            self.dry_sent = Some((sent.clone(), at, dry_laid));
+            self.dry_sent = Some((sent.clone(), started, dry_laid));
         }
         if target_shown {
             self.dry_laid_most = self.dry_laid_most.max(dry_laid);
@@ -8914,26 +8736,6 @@ impl Canvas {
         self.renders = self.renders.wrapping_add(1);
         self.park_extra(gpu, doc);
         self.pack_history(gpu);
-        // (a render that ended inside a dual brush's pair, either way round: a second laid with its
-        // first still to come, or a first laid with its second still queued — what a threshold blend
-        // bakes into bands, for the measurement switch)
-        let second_to_come = matches!(self.ops.first(), Some(Op::Stamps { second: true, .. }));
-        if (second_laid && !self.ops.is_empty()) || (first_laid && second_to_come) {
-            self.split_pairs = self.split_pairs.saturating_add(1);
-        }
-        // (a render spent on draining a stroke's end, and let go the moment nothing is left)
-        if self.ops.is_empty() {
-            self.drain_frames_left = 0;
-        } else {
-            self.drain_frames_left = self.drain_frames_left.saturating_sub(1);
-        }
-        // what the frames could not lay is laid by the ones after: the debt grows while it stays
-        // behind and is let go the moment nothing is left (see `in_place_most`)
-        if self.ops.is_empty() {
-            self.in_place_debt = 0;
-        } else {
-            self.in_place_debt = self.in_place_debt.saturating_add(IN_PLACE_LEAST / 4).min(IN_PLACE_LEAST);
-        }
         // the work held back, in a submission after this one's (a stroke being laid again goes on in
         // the next render that shows the canvas)
         if deferred && !self.relaying && !self.catching_up {
@@ -11166,10 +10968,6 @@ impl Canvas {
     ) {
         let pipelines = Arc::clone(&self.pipelines);
         let Some(compute) = pipelines.compute.as_ref() else { return };
-        if carry.is_some() && !self.lot_open {
-            self.lot_open = true;
-            self.stroke_lots = 1;
-        }
         let carry = carry.and_then(|(part, begins)| {
             let made = self.carried_made(gpu, part);
             let carried = self.carried.get_mut(part)?;
@@ -11178,7 +10976,6 @@ impl Canvas {
                 carried.forget();
             } else if begins {
                 carried.begin_lot();
-                self.stroke_lots = self.stroke_lots.saturating_add(1);
             }
             carried.used |= made;
             made.then_some(part)
@@ -14497,14 +14294,8 @@ fn stamps_work(stamps: &[StampInstance], full: IRect, in_place: bool) -> u64 {
 /// each other or kept strongest, or carried from lot to lot), or more than `most_stamps` of them,
 /// as several in a row of no more (a stamp is never cut in two): a stroke redrawn whole would
 /// otherwise reach the GPU as one piece.
-fn in_pieces(
-    ops: Vec<Op>,
-    full: IRect,
-    (in_place_most, most, cut_most): (u64, u64, u64),
-    most_stamps: u64,
-) -> (Vec<Op>, Vec<(f32, f32)>) {
+fn in_pieces(ops: Vec<Op>, full: IRect, (in_place_most, most, cut_most): (u64, u64, u64), most_stamps: u64) -> Vec<Op> {
     let mut pieces = Vec::with_capacity(ops.len());
-    let mut cuts: Vec<(f32, f32)> = Vec::new();
     for op in ops {
         let Op::Stamps { second, instances, wet, picks, times, style, clear, again, layer, pencil, carry } = op else {
             pieces.push(op);
@@ -14534,17 +14325,6 @@ fn in_pieces(
             continue;
         }
         counts.push(count);
-        // where the pieces are cut: the last stamp of one and the first of the next (the stroke
-        // check compares a hole's rows against these)
-        let mut at = 0usize;
-        for cut in counts.iter().take(counts.len().saturating_sub(1)) {
-            at = at.saturating_add(*cut);
-            let last = at.checked_sub(1).and_then(|i| instances.get(i)).map(|s| s.center[1]);
-            let next = instances.get(at).map(|s| s.center[1]);
-            if let (Some(last), Some(next)) = (last, next) {
-                cuts.push((last, next));
-            }
-        }
         let (mut instances, mut wet, mut times) = (instances.into_iter(), wet.into_iter(), times.into_iter());
         let mut picks = picks.into_iter();
         for (i, count) in counts.into_iter().enumerate() {
@@ -14564,7 +14344,7 @@ fn in_pieces(
             });
         }
     }
-    (pieces, cuts)
+    pieces
 }
 
 /// The rows of `rect` (on the picture) out of a picture `width` pixels wide (RGBA8).
