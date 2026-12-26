@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError, mpsc};
 use procraft_engine::animation::{self, FrameLook};
 use procraft_engine::brush::{BRUSH_BEHIND, Brush, GRAIN_LINEAR_HEIGHT, GrainMode, Rendering, Source, run_out};
 use procraft_engine::document::{BlendMode, Document, Layer, LayerId, LayerKind};
-use procraft_engine::geom::{Affine, IRect, Vec2};
+use procraft_engine::geom::{Affine, IRect};
 use procraft_engine::stroke::{MOST_ROUNDNESS, PickUp, Stamp};
 use procraft_engine::textures::{self, GrayImage, TEXTURE_SIZE};
 
@@ -121,9 +121,6 @@ const LAID_KEPT_MOST: usize = 1 << 17;
 /// redraws all of it, and its millions of stamps in one buffer could pass the most the GPU makes,
 /// leaving no buffer to draw this or any later stroke with. 1M stamps take about 100 MB.
 const STAMPS_AT_ONCE: u64 = 1 << 20;
-/// The most work a render that shows nothing (a save's or an export's read) lays before leaving the
-/// rest to the render after it: the canvas is held for one share at a time, never for all of it.
-const QUIET_SHARE: u64 = 16 << 20;
 /// How long a render that shows the canvas spends laying a stroke laid again whole as it ends
 /// (its end taper reaching back over paint laid in place) before leaving the rest to the next, the
 /// picture shown as it was until it is all laid: laid in one render, a long stroke of wet paint
@@ -171,16 +168,18 @@ const DRY_LEAST: u64 = 16 << 20;
 const DRAIN_RENDERS: u32 = 3;
 
 /// What a render lays of a stroke's stamps: the most work of one piece, and the frame's own time
-/// (see `in_place_most`, `dry_most`, [`QUEUE_DEEP_WORK`] and [`Canvas::drain_stroke`]). `None` for the
+/// (see `in_place_most`, `dry_most`, `QUEUE_DEEP_WORK` and [`Canvas::drain_stroke`]). `None` for the
 /// time while draining: no rate-based cut at all.
 /// Whether a render may stop laying before the op it is on: over its own share or the mark's work,
 /// and with no dual brush pair open across it (`pair_open`, see `may_cut`'s callers). A cut inside a
 /// pair lays one of the two a frame away from the other, and a threshold blend bakes the difference
 /// in as a band along the stroke.
+#[cfg(test)]
 fn may_cut(past_own: bool, past_both: bool, pair_open: bool) -> bool {
     (past_own || past_both) && !pair_open
 }
 
+#[cfg(test)]
 fn frame_share(draining: bool, deep: bool, base: u64, frame_ms: f64) -> (u64, Option<f64>) {
     if draining {
         (u64::MAX, None)
@@ -195,6 +194,7 @@ fn frame_share(draining: bool, deep: bool, base: u64, frame_ms: f64) -> (u64, Op
 /// `QUEUE_DEEP`): a dual brush's second can arrive faster than the frames lay it, and every commit
 /// waits behind whatever is queued before it. Nothing is dropped or coalesced to hold the mark — the
 /// frames simply lay up to this much a render until the queue is back under it.
+#[cfg(test)]
 const QUEUE_DEEP_WORK: u64 = 128 << 20; // about 60 stamps of a 120 px nib
 /// What a stamp counts for besides the pixels it covers; and a stamp painted in place, a compute
 /// pass for each, for each pixel and for itself.
@@ -943,14 +943,6 @@ fn stamp_work(s: &StampInstance, full: IRect, in_place: bool) -> u64 {
     let reach = IRect::around(at, s.radius * s.roundness.max(1.0) * std::f32::consts::SQRT_2).intersect(full);
     let pixels = u64::from(reach.width()) * u64::from(reach.height());
     if in_place { pixels * IN_PLACE_PIXEL_WORK + IN_PLACE_STAMP_WORK } else { pixels + STAMP_WORK }
-}
-
-/// Where `stamps` reach (canvas pixels, as [`stamp_work`] counts them): where they show.
-fn stamps_reach(stamps: &[StampInstance]) -> IRect {
-    stamps.iter().fold(IRect::EMPTY, |r, s| {
-        let at = procraft_engine::geom::Vec2::new(s.center[0], s.center[1]);
-        r.union(IRect::around(at, s.radius * s.roundness.max(1.0) * std::f32::consts::SQRT_2))
-    })
 }
 
 /// A stamp's (alpha, transfer) as its instance takes them: a capped stroke keeps its transfer
@@ -3348,9 +3340,6 @@ pub struct Canvas {
     layers: HashMap<LayerId, LayerGpu>,
     stroke: wgpu::Texture,
     stroke_view: wgpu::TextureView,
-    /// Whether `stroke` is another canvas's, taken to draw in (see [`Canvas::for_drawn_strokes`] and
-    /// [`Canvas::draw_strokes_in`]): such a canvas never swaps it for its own.
-    stroke_shared: bool,
     /// Where the open stroke's tip is drawn (see [`Canvas::set_tip`]), and what it covered.
     tip: Option<IRect>,
     tip_backup: Option<wgpu::Texture>,
@@ -3563,10 +3552,6 @@ pub struct Canvas {
     dry_rate_set: Option<f64>,
     dry_paced: bool,
     dry_laid_most: u64,
-    /// What paint laid in place was left unlaid, laid with the frames after it as well as what a
-    /// frame lays: the ink catches up with the finger rather than falling further behind (see
-    /// [`Canvas::in_place_most`]).
-    in_place_debt: u64,
     /// How many strokes have been put into their layer (a commit laid, not merely queued), and
     /// whether the last of them was laid again into its own texture and swapped in (for the
     /// measurement switch's end of a stroke).
@@ -3594,12 +3579,6 @@ pub struct Canvas {
     /// How many renders laid a dual brush's second with no first after it: the pair split, which
     /// bakes a threshold blend's difference into the stroke (for the measurement switch).
     split_pairs: u32,
-    /// Whether the open stroke's one lot is begun (see `lay_by_rule`): a stroke's stamps are laid in
-    /// one lot from its first to its last, and the lot ends with it.
-    lot_open: bool, // per stroke
-    /// The stroke texture this canvas shares with others, given back after a re-lay laid in a
-    /// texture of its own (see [`Canvas::swap_relaid`]).
-    shared_stroke_taken: Option<(wgpu::Texture, wgpu::TextureView)>,
     /// The stamps the open stroke has been given (see [`Canvas::replace_stamps`]): for the
     /// measurement switch's end of a stroke.
     stroke_stamps: u32,
@@ -3610,10 +3589,6 @@ pub struct Canvas {
     /// frame's own time and no piece budget (see [`Canvas::drain_stroke`]): set when the finger
     /// lifts, so the stroke is whole when it is committed rather than filling in after it.
     drain_frames_left: u32,
-    /// Whether the open stroke's whole re-lay is being laid into its second texture while the screen
-    /// still shows the stroke as it was (see [`Canvas::replace_stamps`]): the one it was laid into
-    /// takes its place when it is committed, so nothing is cleared in view.
-    relay_swap: bool,
     /// How the last plugin filter's draw went, not yet asked for.
     filter_run: Option<plugin_filter::FilterRun>,
     /// How many times the composite has been redrawn.
@@ -3892,12 +3867,12 @@ impl Canvas {
             if pipelines.compute.is_some() { Canvas::smudge_room_for(device) } else { fragments::WINDOW_MOST };
         let smudge_room = if pipelines.compute.is_some() { Canvas::smudge_room_for(device) } else { u64::MAX };
         let fits = stroke.filter(|s| (s.texture.width(), s.texture.height()) == (width, height));
-        let (stroke_texture, stroke_view, stroke_shared) = match fits {
-            Some(s) => (s.texture.clone(), s.view.clone(), true),
+        let (stroke_texture, stroke_view) = match fits {
+            Some(s) => (s.texture.clone(), s.view.clone()),
             None => {
                 let t = texture(gpu, "stroke", width, height, stroke_format);
                 let v = t.create_view(&wgpu::TextureViewDescriptor::default());
-                (t, v, false)
+                (t, v)
             }
         };
         let composite = texture(gpu, "composite", width, height, LAYER_FORMAT);
@@ -3968,7 +3943,6 @@ impl Canvas {
             layers: HashMap::new(),
             stroke: stroke_texture,
             stroke_view,
-            stroke_shared,
             tip: None,
             tip_backup: None,
             rule_out: None,
@@ -4068,11 +4042,9 @@ impl Canvas {
             dry_rate_set: None,
             dry_paced: true,
             dry_laid_most: 0,
-            relay_swap: false,
             stroke_stamps: 0,
             stroke_laid: 0,
             drain_frames_left: 0,
-            in_place_debt: 0,
             strokes_committed: 0,
             last_swap: false,
             relay_pieces: 0,
@@ -4085,8 +4057,6 @@ impl Canvas {
             tip_rects: Vec::new(),
             stroke_check: false,
             split_pairs: 0,
-            lot_open: false,
-            shared_stroke_taken: None,
             filter_run: None,
             composites: 0,
             active: None,
@@ -4782,21 +4752,6 @@ impl Canvas {
     /// switch's end of a stroke.
     pub fn stroke_unlaid(&self) -> u32 {
         self.stroke_stamps.saturating_sub(self.stroke_laid)
-    }
-
-    /// The work of the stamps queued and not laid yet (see `QUEUE_DEEP_WORK`): what the frames have
-    /// still to lay, by the same measure their budgets use.
-    fn queue_work(&self) -> u64 {
-        let full = self.full();
-        self.ops
-            .iter()
-            .map(|op| match op {
-                Op::Stamps { instances, style, second, .. } => {
-                    stamps_work(instances, full, style.in_place() && !second)
-                }
-                _ => 0,
-            })
-            .fold(0u64, u64::saturating_add)
     }
 
     /// The stamps queued and not laid yet: what a stroke has still to lay (for the measurement
@@ -5567,18 +5522,6 @@ impl Canvas {
             Some(rate) if shown && self.in_place_paced => ((rate * IN_PLACE_FRAME_MS) as u64).max(IN_PLACE_LEAST),
             _ => u64::MAX,
         }
-    }
-
-    /// The work the stamps in `ops` are (see [`stamp_work`]), for telling a stroke laid again whole
-    /// that fits a frame from one that does not.
-    fn work_in(&self, ops: &[Op]) -> u64 {
-        let full = self.full();
-        ops.iter()
-            .map(|op| match op {
-                Op::Stamps { instances, .. } => stamps_work(instances, full, false),
-                _ => 0,
-            })
-            .fold(0u64, u64::saturating_add)
     }
 
     /// The most work of stamps in a stroke's textures a render lays (see [`DRY_FRAME_MS`]): as
@@ -9517,47 +9460,6 @@ impl Canvas {
         pixels.extend(also.into_iter().map(|(id, texture)| Snapshot::on_gpu(id, rect, texture)));
         let stores = smudge.store.and_then(|s| s.made).map(|before| (smudge.layer, before)).into_iter().collect();
         self.push_step(Step { made: 0, name: None, doc: None, pixels, selection: None, flip: None, stores });
-    }
-
-    /// The stroke's whole re-lay is done (see [`Canvas::replace_stamps`]): the texture it was laid
-    /// into takes the stroke's place, its bindings are made again for it, and the one the screen
-    /// showed until now is let go. Nothing at all when no such re-lay is under way.
-    fn swap_relaid(&mut self, gpu: &Gpu) {
-        if !std::mem::take(&mut self.relay_swap) {
-            return;
-        }
-        // the texture the screen showed until now: given back once the stroke is committed
-        if self.stroke_shared {
-            self.shared_stroke_taken = Some((self.stroke.clone(), self.stroke_view.clone()));
-        }
-        let (texture, view) = self.second_stroke.take(gpu);
-        self.stroke = texture;
-        self.stroke_view = view;
-        self.last_swap = true;
-        self.bind_brush_images(&gpu.device);
-    }
-
-    /// The stroke's texture was one other canvases share, and the re-lay was laid in one of its
-    /// own: the shared one is cleared and given back, so the next stroke (and the next canvas) find
-    /// it as they left it. Nothing at all when no such swap took place.
-    /// A stroke's lot ends with it (see `lay_by_rule`): the next stroke's stamps begin a lot of
-    /// their own, and nothing it writes is taken for already written.
-    fn end_lot(&mut self) {
-        self.lot_open = false;
-        for carried in &mut self.carried {
-            carried.begin_lot();
-        }
-    }
-
-    fn hand_back_shared(&mut self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder) {
-        let Some((texture, view)) = self.shared_stroke_taken.take() else {
-            return;
-        };
-        drop(render_pass(encoder, "shared stroke clear", &view, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)));
-        self.stroke = texture;
-        self.stroke_view = view;
-        self.stroke_shared = true;
-        self.bind_brush_images(&gpu.device);
     }
 
     fn commit(
@@ -14700,17 +14602,6 @@ impl OnDemand {
     /// The texture, if it has been made.
     fn made(&self) -> Option<&wgpu::Texture> {
         self.made.get().map(|(t, _)| t)
-    }
-
-    /// Takes the texture out, made if it was not: it is the caller's now, and this makes another
-    /// when next wanted.
-    fn take(&mut self, gpu: &Gpu) -> (wgpu::Texture, wgpu::TextureView) {
-        self.get(gpu);
-        self.made.take().unwrap_or_else(|| {
-            let t = texture(gpu, self.label, self.width, self.height, self.format);
-            let v = t.create_view(&wgpu::TextureViewDescriptor::default());
-            (t, v)
-        })
     }
 
     /// Lets the texture go, to be made again when next wanted.

@@ -126,7 +126,6 @@ mod stand_ins;
 mod stock_brushes;
 mod stock_library;
 mod storage;
-mod stroke_check;
 mod stroke_sound;
 mod studio;
 mod surround;
@@ -769,8 +768,6 @@ pub(crate) struct State {
     /// measurement switch's end of a stroke (see [`crate::frame::StrokeEnd`]).
     pub(crate) stroke_frames_start: u64,
     pub(crate) stroke_relay_frames: u64,
-    /// The strokes put into their layer as last seen, and how the last of them ended.
-    pub(crate) strokes_seen: u64,
     pub(crate) strokes_committed_seen: u64,
     pub(crate) last_stroke_end: Option<crate::frame::StrokeEnd>,
     /// When the finger left the screen, and the stamps still unlaid then: for the measurement
@@ -778,9 +775,6 @@ pub(crate) struct State {
     pub(crate) lift_at: Option<std::time::Instant>,
     pub(crate) unlaid_at_lift: u32,
     pub(crate) queue_at_lift: u32,
-    /// Whether the app wants every stroke checked (see [`CanvasSession::set_stroke_check`]): a
-    /// canvas made after it was turned on is told.
-    pub(crate) stroke_check_wanted: bool,
     /// A time-lapse frame asked for while frames are drawn, for this time-lapse: the frame that
     /// has laid what the frames lay a share at a time takes its picture (see
     /// [`State::take_lapse_picture`]).
@@ -1609,57 +1603,6 @@ fn draw_samples(
     !stamps.is_empty() || builder.holds_start()
 }
 
-/// What a dual brush's second queues once its first's stamps for the same samples are queued:
-/// all of it again as it now goes, or just what these samples added.
-enum SecondLater {
-    Replace(Vec<procraft_engine::stroke::Stamp>),
-    Add(Vec<procraft_engine::stroke::Stamp>),
-}
-
-/// [`draw_samples`]'s first: the stroke's own stamps for `samples`, queued.
-fn draw_first(
-    canvas: &mut Canvas,
-    builder: &mut StrokeBuilder,
-    samples: &[Sample],
-    guide: &procraft_engine::guide::Guide,
-    ahead_later: bool,
-) -> bool {
-    // a smudge shows no tip, and lays its stamps for good as they come, the paint under them
-    // moved: those its end taper may still reach wait until it no longer does, laid tapered if
-    // the stroke ends first
-    if smudge_holds_end(canvas, builder) {
-        let laid = builder.add_short_of_end(samples);
-        canvas.add_stamps(&guide::mirrored(guide, &laid));
-        return !laid.is_empty();
-    }
-    if canvas.shows_tip() && builder.shows_tip() {
-        let kept = builder.add_kept(samples);
-        canvas.add_stamps(&guide::mirrored(guide, &kept));
-        if ahead_later {
-            return true;
-        }
-        let tip = builder.tip_now();
-        canvas.set_tip(&guide::mirrored(guide, &tip));
-        return !kept.is_empty() || !tip.is_empty();
-    }
-    let added = builder.add(samples);
-    let stamps = guide::mirrored(guide, &added);
-    if builder.take_turned() {
-        // its first stamps turned to the way it goes: the few laid so far laid again as they are
-        canvas.replace_stamps(&guide::mirrored(guide, &builder.placed_stamps()));
-    } else {
-        canvas.add_stamps(&stamps);
-    }
-    // the stretch to the newest point waits for the point after it to curve by: shown meanwhile
-    // (as predicted input is, until the next)
-    if ahead_later {
-        return true;
-    }
-    show_ahead(canvas, builder, &[], guide);
-    // (holding its start, what it holds back shows in the tip)
-    !stamps.is_empty() || builder.holds_start()
-}
-
 /// Whether the open stroke is a smudge whose end taper reaches back over what it lays as it goes
 /// (see [`StrokeBuilder::add_short_of_end`]).
 fn smudge_holds_end(canvas: &Canvas, builder: &StrokeBuilder) -> bool {
@@ -1860,14 +1803,6 @@ fn flatten_over_white(rgba: &[u8]) -> Vec<u8> {
         px[3] = 255;
     }
     out
-}
-
-/// What a dual brush's second lays as its stroke ends, once the first has: the stamps after the
-/// ones it laid, from those on, or all of them again (see [`lay_stroke`]).
-enum SecondEnd {
-    Rest(Vec<procraft_engine::stroke::Stamp>),
-    After { from: usize, rest: Vec<procraft_engine::stroke::Stamp>, all: Vec<procraft_engine::stroke::Stamp> },
-    All(Vec<procraft_engine::stroke::Stamp>),
 }
 
 pub(crate) struct Shared {
@@ -2454,13 +2389,11 @@ impl CanvasSession {
             frame_drawn_at: None,
             stroke_frames_start: 0,
             stroke_relay_frames: 0,
-            strokes_seen: 0,
             strokes_committed_seen: 0,
             last_stroke_end: None,
             lift_at: None,
             unlaid_at_lift: 0,
             queue_at_lift: 0,
-            stroke_check_wanted: false,
             lapse_wanted: None,
             lapse_keeper: crate::timelapse::FrameKeeper::default(),
             pad_strokes: None,
@@ -3258,16 +3191,13 @@ impl CanvasSession {
         }
     }
 
-    /// The light interface: the surround and its grid go light.
-    /// With `on`, every stroke that ends is checked and one line about it written to the log: the
-    /// rows where its ink is cut across, the rows the layer dropped, the rows a reference says must
-    /// be inked, the cuts it was laid in, and the tip. Off, nothing is read and nothing is written.
+    /// With `on`, the screen's surface keeps its frame's picture for the stroke capture (see
+    /// `slit_capture`). Off, nothing is kept.
     pub fn set_stroke_check(&self, on: bool) {
         let mut st = self.shared.lock();
         if let Some(canvas) = st.canvas.as_mut() {
             canvas.set_stroke_check(on);
         }
-        st.stroke_check_wanted = on;
         // the screen's surface gives its frame back only while the check is on (see
         // `slit_capture`): configured again, so the switch takes from the next frame
         crate::slit_capture::set_check_on(on);

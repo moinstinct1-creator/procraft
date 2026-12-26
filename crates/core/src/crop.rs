@@ -142,8 +142,11 @@ fn cropped(
     budget: u64,
     across: Across,
 ) -> Result<Box<Canvas>, procraft_gpu::GpuError> {
+    #[cfg(test)]
     let started = std::time::Instant::now();
+    #[cfg(test)]
     let mut on_the_gpu = 0usize;
+    #[cfg(test)]
     let mut on_the_cpu = 0usize;
     let mut canvas = Box::new(Canvas::unfilled(gpu, doc)?);
     canvas.set_resident_budget(budget);
@@ -156,9 +159,15 @@ fn cropped(
                 None => canvas.resample_layer_from(gpu, old, id, [m.a, m.b, m.c, m.d, m.e, m.f]),
             };
         if on_gpu {
-            on_the_gpu += 1;
+            #[cfg(test)]
+            {
+                on_the_gpu += 1;
+            }
         } else {
-            on_the_cpu += 1;
+            #[cfg(test)]
+            {
+                on_the_cpu += 1;
+            }
             let pixels = resample(&old.read_layer(gpu, id)?, sw, sh, c);
             // past what fits, kept compressed until needed
             if room {
