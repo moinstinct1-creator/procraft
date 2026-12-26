@@ -1,0 +1,106 @@
+name: Release APK
+
+# ProCraft 1.0.27, the code of tag v1.0.27 as it was (b28cb021), with nothing added or taken
+# away: this workflow file is the only thing in the tree that the tag did not have, and it builds
+# and publishes nothing on its own. By hand only.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_VERSION: "1.99.0"
+  NDK_VERSION: "29.0.14206865"
+
+jobs:
+  apk:
+    name: ProCraft 1.0.27 arm64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo-ndk
+        run: cargo install cargo-ndk --version "^4" --locked
+      - name: NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: The release key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PROCRAFT_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::PROCRAFT_KEYSTORE_BASE64 is missing; refusing to build an unsigned APK"
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          echo "PROCRAFT_KEYSTORE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+      - name: Build
+        working-directory: android
+        env:
+          PROCRAFT_KEYSTORE_PASSWORD: ${{ secrets.PROCRAFT_KEYSTORE_PASSWORD }}
+          PROCRAFT_KEY_ALIAS: ${{ secrets.PROCRAFT_KEY_ALIAS }}
+          PROCRAFT_KEY_PASSWORD: ${{ secrets.PROCRAFT_KEY_PASSWORD }}
+        run: >-
+          ./gradlew --no-daemon :app:assembleRelease
+          -Pprocraft.abis=arm64-v8a
+          -Pprocraft.deflateNativeLibs=true
+      - name: Read the package back out of the file
+        run: |
+          set -euo pipefail
+          apk="$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)"
+          echo "apk: $apk"
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$tools/aapt2" dump badging "$apk" | grep -E "^package|sdkVersion|targetSdkVersion|native-code" > "$RUNNER_TEMP/badging.txt" || true
+          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/certs.txt" || true
+          cat "$RUNNER_TEMP/badging.txt" "$RUNNER_TEMP/certs.txt"
+          if grep -q "CN=Android Debug" "$RUNNER_TEMP/certs.txt"; then
+            echo "::error::the APK is signed with the debug key"
+            exit 1
+          fi
+          python3 - "$apk" > "$RUNNER_TEMP/inside.txt" <<'PY'
+          import sys, zipfile, collections
+          apk = zipfile.ZipFile(sys.argv[1])
+          dex = b"".join(apk.read(n) for n in apk.namelist() if n.endswith(".dex"))
+          for sym in [b"swallowOpeningGesture", b"deliberateTap", b"tapIsDeliberate", b"TrashScreen", b"Empty the Trash"]:
+              print(f"{sym.decode()}: {dex.count(sym)}")
+          libs = [i for i in apk.infolist() if i.filename.startswith("lib/")]
+          print("abis:", sorted({i.filename.split("/")[1] for i in libs}))
+          for i in libs:
+              print(f"  {i.filename} raw {i.file_size} stored {i.compress_size} method {i.compress_type}")
+          by = collections.Counter()
+          for i in apk.infolist():
+              n = i.filename
+              k = ("lib" if n.startswith("lib/") else "dex" if n.endswith(".dex") else
+                   "assets" if n.startswith("assets/") else "res" if n.startswith("res/") else
+                   "arsc" if n == "resources.arsc" else "other")
+              by[k] += i.compress_size
+          print("total:", sum(by.values()), dict(sorted(by.items())))
+          PY
+          cat "$RUNNER_TEMP/inside.txt"
+          mkdir -p dist
+          cp "$apk" "dist/procraft-1.0.27-arm64.apk"
+          sha256sum dist/*.apk > dist/SHA256SUMS.txt
+          cat "$RUNNER_TEMP/badging.txt" "$RUNNER_TEMP/certs.txt" "$RUNNER_TEMP/inside.txt" > dist/readback.txt
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: procraft-1.0.27-arm64
+          path: dist/*
+          if-no-files-found: error
+      - name: Remove the release key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.p12"
