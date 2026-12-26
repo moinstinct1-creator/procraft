@@ -403,7 +403,6 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
                 writeLatency()
                 latencyOn = vm.touchLatencyOn()
                 // the stroke check's own switch, told to the canvas before the stroke begins
-                runCatching { s.setStrokeCheck(vm.strokeCheckOn()) }
                 if (latencyOn) {
                     latencyDownMs = e.eventTime
                     latencyGotMs = SystemClock.uptimeMillis()
