@@ -8898,11 +8898,11 @@ impl Canvas {
             self.in_place_sent = Some((sent.clone(), started, in_place_laid));
         }
         if dry_laid > 0 && self.dry_sent.is_none() {
-            // (timed from when it was sent, not from when the render began: the setup and the
-            // composite before it are no part of what the GPU takes over the stamps, and counting
-            // them made the GPU seem slower than it is, the next frame's share of its work smaller,
-            // and the pieces smaller again)
-            self.dry_sent = Some((sent.clone(), at, dry_laid));
+            // (timed from when the render began, as the stamps laid in place are: timed from the
+            // send, the setup and the composite before it are no part of what the GPU takes, the
+            // GPU seems faster than it is, the next frame's share of its work bigger — and a bigger
+            // brush's whole queue laid in one frame, the frames long and the input waiting on them)
+            self.dry_sent = Some((sent.clone(), started, dry_laid));
         }
         if target_shown {
             self.dry_laid_most = self.dry_laid_most.max(dry_laid);
