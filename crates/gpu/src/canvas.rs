@@ -4897,8 +4897,17 @@ impl Canvas {
         if bounds.is_empty() || self.measuring {
             return;
         }
-        self.ops.insert(at, Op::SaveTip(bounds));
-        self.tip = Some(bounds);
+        // the tip saved and put back over where its quads reach, not only where its shapes do: a
+        // rim of each stamp's ink would stay behind otherwise (see [`TIP_MARGIN`])
+        let grown = IRect::new(
+            bounds.x0.saturating_sub(TIP_MARGIN),
+            bounds.y0.saturating_sub(TIP_MARGIN),
+            bounds.x1.saturating_add(TIP_MARGIN),
+            bounds.y1.saturating_add(TIP_MARGIN),
+        );
+        let rect = grown.intersect(self.full());
+        self.ops.insert(at, Op::SaveTip(rect));
+        self.tip = Some(rect);
     }
 
     /// Takes the tip off the open stroke.
@@ -15574,16 +15583,26 @@ fn stamp_buffer(device: &wgpu::Device, capacity: u64) -> wgpu::Buffer {
     })
 }
 
-/// The pixels the stamps' quads can reach, all of them together: each a disc of its radius each
-/// way (its roundness across), a pixel past that for the anti-aliasing and two more for the turn
-/// (a turned quad reaches at most its radius times √2 from its middle). What a pass scissored to it
-/// can't touch is what no stamp in it would have painted.
-fn stamp_box(stamps: impl Iterator<Item = (procraft_engine::geom::Vec2, f32, f32)>) -> IRect {
-    stamps.fold(IRect::EMPTY, |r, (at, radius, roundness)| {
-        let b = IRect::around(at, radius * roundness.max(1.0) * std::f32::consts::SQRT_2);
-        r.union(IRect::new(b.x0 - 2, b.y0 - 2, b.x1 + 2, b.y1 + 2))
-    })
+/// The pixels one stamp's quad can paint: its radius each way (its roundness across), a pixel past
+/// that for the anti-aliasing, and the turn's √2 (a turned quad reaches at most that far from its
+/// middle). The quad is `stamp.wgsl`'s `vs_stamp`: `(r, r × roundness)` each way, one pixel past,
+/// turned.
+fn quad_box(at: procraft_engine::geom::Vec2, radius: f32, roundness: f32) -> IRect {
+    let r = radius.max(0.25) * roundness.max(1.0);
+    IRect::around(at, (r + 1.0) * std::f32::consts::SQRT_2 + 1.0)
 }
+
+/// The pixels the stamps' quads can reach, all of them together: what a pass scissored to it can't
+/// touch is what no stamp in it would have painted.
+fn stamp_box(stamps: impl Iterator<Item = (procraft_engine::geom::Vec2, f32, f32)>) -> IRect {
+    stamps.fold(IRect::EMPTY, |r, (at, radius, roundness)| r.union(quad_box(at, radius, roundness)))
+}
+
+/// How much further than its stamps' own bounds a tip's quads reach, in canvas pixels: a stamp's
+/// bounds are `r·√2` (`Canvas::push_stamps_to`'s `reach`), its quad `(r + 1)·√2 + 1` (see
+/// [`quad_box`]), so a tip saved and put back over the bounds alone leaves a rim of its ink behind
+/// on each of its stamps: a comb along the stroke.
+const TIP_MARGIN: i32 = 3;
 
 fn render_pass<'e>(
     encoder: &'e mut wgpu::CommandEncoder,
@@ -17355,6 +17374,32 @@ mod tests {
         assert!(b.x0 <= 4 && b.y0 <= 4 && b.x1 >= 908 && b.y1 >= 708, "{b:?}");
         // no stamps, no box
         assert!(stamp_box(std::iter::empty()).is_empty());
+    }
+
+    /// A tip's rectangle — its stamps' own bounds, grown by [`TIP_MARGIN`] — holds the whole of what
+    /// their quads paint, whatever the stamp's size and roundness: the margin is what keeps a rim of
+    /// its ink from staying behind (see [`quad_box`]).
+    #[test]
+    fn a_tips_rectangle_holds_its_stamps_quads() {
+        use procraft_engine::geom::Vec2;
+        let at = Vec2::new(300.4, 190.7);
+        for radius in [0.5f32, 3.0, 12.5, 60.0, 240.0] {
+            for roundness in [0.05f32, 0.5, 1.0] {
+                // the bounds `Canvas::push_stamps_to` keeps: the stamp's shape, not its quad
+                let bounds = IRect::around(at, radius * roundness.max(1.0) * std::f32::consts::SQRT_2);
+                let rect = IRect::new(
+                    bounds.x0 - TIP_MARGIN,
+                    bounds.y0 - TIP_MARGIN,
+                    bounds.x1 + TIP_MARGIN,
+                    bounds.y1 + TIP_MARGIN,
+                );
+                let quad = quad_box(at, radius, roundness);
+                assert!(
+                    quad.x0 >= rect.x0 && quad.y0 >= rect.y0 && quad.x1 <= rect.x1 && quad.y1 <= rect.y1,
+                    "{radius} at {roundness}: {quad:?} outside {rect:?}"
+                );
+            }
+        }
     }
 
     /// The levels a canvas's composite gets: the whole chain, each level half the one above it
