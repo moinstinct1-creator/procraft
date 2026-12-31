@@ -3,6 +3,10 @@ name: CI
 # Run for pull requests and by hand (Actions > CI > Run workflow), not on every push to main. A
 # private copy pays for each minute, so there even a pull request's run skips every job.
 # contributors' pull requests, and by hand (Actions > CI > Run workflow); not every push to main
+#
+# The order inside a job is the build first, the clippy checks last: a clippy complaint used to stop
+# the run before the app was built or a single test ran, so a red check said nothing about whether
+# the change works. Nothing here is skipped by the move, only ordered.
 on:
   pull_request:
   workflow_dispatch:
@@ -33,6 +37,8 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
+      # the GPU tests skip themselves: the runner has no GPU
+      - run: cargo test --workspace
       - run: cargo clippy --workspace --all-targets -- -D warnings
       # the code only Apple's systems build (the Mac's pen, Finder, video, PDF and fonts; the iPad
       # app's layer and render thread), checked without linking: no Mac needed
@@ -40,8 +46,6 @@ jobs:
         run: |
           cargo clippy --target aarch64-apple-darwin -p procraft-desktop -- -D warnings
           cargo clippy --target aarch64-apple-ios -p procraft-core --lib -- -D warnings
-      # the GPU tests skip themselves: the runner has no GPU
-      - run: cargo test --workspace
 
   android:
     name: Android (clippy, lint, unit tests, release APK)
@@ -65,9 +69,6 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
-      # the code only Android builds (the surface and the render thread)
-      - name: Clippy for Android
-        run: cargo ndk -t arm64-v8a --platform 26 clippy -p procraft-core --lib -- -D warnings
       - uses: gradle/actions/setup-gradle@v4
       - name: Stable release signing key
         env:
@@ -107,6 +108,9 @@ jobs:
           done
           echo "every library's segments are aligned to 16 KB"
 
+      # the code only Android builds (the surface and the render thread)
+      - name: Clippy for Android
+        run: cargo ndk -t arm64-v8a --platform 26 clippy -p procraft-core --lib -- -D warnings
       - name: Remove the release key
         if: always()
         run: rm -f "$RUNNER_TEMP/release.p12"
