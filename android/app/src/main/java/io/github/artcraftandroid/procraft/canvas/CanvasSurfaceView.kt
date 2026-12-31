@@ -142,7 +142,12 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
         display?.let { d ->
             val size = d.mode
             val fastest = d.supportedModes.filter { it.physicalWidth == size.physicalWidth && it.physicalHeight == size.physicalHeight }.maxOfOrNull { it.refreshRate }
-            vm.session?.setRefreshRate(fastest ?: d.refreshRate)
+            val rate = fastest ?: d.refreshRate
+            vm.session?.setRefreshRate(rate)
+            // asked of the system as well: read alone, the fastest rate only says how often the app
+            // may draw, the panel left at the rate it was on (60 on one set to adapt, raised only
+            // once an app asks for more), and every frame waits for that refresh
+            askFor(rate)
         }
         vm.screenCentre = Offset(width / 2f, height / 2f)
         windowWidth = width
@@ -150,6 +155,20 @@ class CanvasSurfaceView(context: Context, private val vm: CanvasViewModel) : Sur
         vm.windowSize = Offset(width.toFloat(), height.toFloat())
         vm.screenDensity = resources.displayMetrics.density
         windowRotation = rotation
+    }
+
+    /**
+     * Asks the screen for `rate` frames a second, the system keeping its own where it can't or won't
+     * (below Android 11 there is no asking): a panel that adapts stays at 60 until something asks
+     * for more, however often the app draws.
+     */
+    private fun askFor(rate: Float) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return
+        try {
+            holder.surface?.setFrameRate(rate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
+        } catch (e: IllegalArgumentException) {
+            AppLog.w(TAG, "no $rate frames a second", e)
+        }
     }
 
     /**

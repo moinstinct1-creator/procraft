@@ -2800,14 +2800,14 @@ fn tile_rects(words: &[u32], across: u32, tile: u32, side: u32) -> Vec<IRect> {
 
 /// What makes an albedo's smaller levels: a copy into the first, then each level the average of
 /// the four texels under each of its own.
-struct Mipper {
-    copy: wgpu::RenderPipeline,
-    halve: wgpu::RenderPipeline,
+pub(crate) struct Mipper {
+    pub(crate) copy: wgpu::RenderPipeline,
+    pub(crate) halve: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
 }
 
 impl Mipper {
-    fn new(gpu: &Gpu) -> Mipper {
+    pub(crate) fn new(gpu: &Gpu) -> Mipper {
         let device = &gpu.device;
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("albedo levels"),
@@ -2861,7 +2861,7 @@ impl Mipper {
         Mipper { copy: pipeline("fs_copy"), halve: pipeline("fs_halve"), layout }
     }
 
-    fn bind(&self, gpu: &Gpu, source: &wgpu::TextureView) -> wgpu::BindGroup {
+    pub(crate) fn bind(&self, gpu: &Gpu, source: &wgpu::TextureView) -> wgpu::BindGroup {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("albedo level"),
             layout: &self.layout,
