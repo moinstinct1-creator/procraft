@@ -7405,6 +7405,21 @@ impl Canvas {
             (taken, held_back)
         };
 
+        // where this frame's stamps reach, as the composite is made again there: a stroke laid
+        // again over several renders paints where the composite of a render before it was made, and
+        // a composite left as it was shows the stroke's own ink only where it was
+        if self.active.is_some() {
+            let mut laid = IRect::EMPTY;
+            for op in &ops {
+                if let Op::Stamps { instances, .. } = op {
+                    laid = laid.union(laid_reach(instances.iter().map(|s| {
+                        (procraft_engine::geom::Vec2::new(s.center[0], s.center[1]), s.radius)
+                    })));
+                }
+            }
+            self.dirty = self.dirty.union(laid);
+        }
+
         // this frame's stamps in one upload
         let mut instances: Vec<StampInstance> = Vec::new();
         for op in &ops {
@@ -15585,6 +15600,18 @@ fn stamp_box(stamps: impl Iterator<Item = (procraft_engine::geom::Vec2, f32, f32
     })
 }
 
+/// Where the stamps a render lays reach, each a disc of its radius times √2 (a stamp's own
+/// bounds, its quad drawn a pixel past its shape): what the composite must be made again over.
+fn laid_reach(stamps: impl Iterator<Item = (procraft_engine::geom::Vec2, f32)>) -> IRect {
+    stamps.fold(IRect::EMPTY, |r, (at, radius)| {
+        if at.is_finite() && radius.is_finite() {
+            r.union(IRect::around(at, radius * std::f32::consts::SQRT_2))
+        } else {
+            r
+        }
+    })
+}
+
 fn render_pass<'e>(
     encoder: &'e mut wgpu::CommandEncoder,
     label: &str,
@@ -17355,6 +17382,26 @@ mod tests {
         assert!(b.x0 <= 4 && b.y0 <= 4 && b.x1 >= 908 && b.y1 >= 708, "{b:?}");
         // no stamps, no box
         assert!(stamp_box(std::iter::empty()).is_empty());
+    }
+
+    /// Where a render's stamps reach, as the composite is made again over it: each a disc of its
+    /// radius times √2, and nothing at all where there are no stamps or no numbers.
+    #[test]
+    fn laid_stamps_reach_their_whole_quad() {
+        use procraft_engine::geom::Vec2;
+        let (at, radius) = (Vec2::new(100.0, 50.0), 10.0f32);
+        let reach = radius * std::f32::consts::SQRT_2;
+        let one = laid_reach(std::iter::once((at, radius)));
+        assert!(f64::from(one.x0) <= f64::from(at.x - reach), "left: {one:?}");
+        assert!(f64::from(one.x1) >= f64::from(at.x + reach), "right: {one:?}");
+        assert!(f64::from(one.y0) <= f64::from(at.y - reach), "top: {one:?}");
+        assert!(f64::from(one.y1) >= f64::from(at.y + reach), "bottom: {one:?}");
+        // two far apart: both, and what lies between them
+        let two = laid_reach([(Vec2::new(10.0, 10.0), 3.0), (Vec2::new(500.0, 400.0), 4.0)].into_iter());
+        assert!(two.x0 <= 6 && two.y0 <= 6 && two.x1 >= 506 && two.y1 >= 405, "{two:?}");
+        // a stamp whose numbers are none reaches nowhere, and no stamps reach nothing
+        assert!(laid_reach(std::iter::once((Vec2::new(f32::NAN, 0.0), 5.0))).is_empty());
+        assert!(laid_reach(std::iter::empty()).is_empty());
     }
 
     /// The levels a canvas's composite gets: the whole chain, each level half the one above it
