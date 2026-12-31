@@ -3371,7 +3371,17 @@ pub struct Canvas {
     /// The finished composite, and the other half of its ping-pong pair: where a layer of a
     /// blend mode other than Normal goes, made the first time one does.
     composite: wgpu::Texture,
+    /// The composite's first level alone: what every pass draws into (a pass's target is one
+    /// level).
     composite_view: wgpu::TextureView,
+    /// Each level of the composite on its own, the first among them.
+    composite_levels: Vec<wgpu::TextureView>,
+    /// What makes the levels under the composite's first.
+    mipper: OnceLock<crate::scene::Mipper>,
+    /// The composite's number as it was last made, and the number its levels were last made from:
+    /// the same until the picture moves on.
+    composite_made: AtomicU64,
+    composite_levels_of: AtomicU64,
     composite_second: OnDemand,
     /// Where a group's layers are composited before the group goes onto the stack below: a pair
     /// for each depth of group (made when first needed).
@@ -3875,8 +3885,39 @@ impl Canvas {
                 (t, v)
             }
         };
-        let composite = texture(gpu, "composite", width, height, LAYER_FORMAT);
-        let composite_view = composite.create_view(&wgpu::TextureViewDescriptor::default());
+        let composite = gpu.texture(&wgpu::TextureDescriptor {
+            label: Some("composite"),
+            size: extent(width, height),
+            mip_level_count: mip_levels(width, height),
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: LAYER_FORMAT,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::COPY_SRC
+                | wgpu::TextureUsages::COPY_DST
+                // where the GPU's block compression loses parts of a picture redrawn a part at a
+                // time (Mali), as the canvas's other Rgba8Unorm textures are kept uncompressed
+                | if crate::textures_uncompressed() {
+                    wgpu::TextureUsages::STORAGE_BINDING
+                } else {
+                    wgpu::TextureUsages::empty()
+                },
+            view_formats: &[],
+        });
+        // drawn into as its first level alone, and read as all of them
+        let composite_view =
+            composite.create_view(&wgpu::TextureViewDescriptor { mip_level_count: Some(1), ..Default::default() });
+        let composite_levels: Vec<wgpu::TextureView> = (0..mip_levels(width, height))
+            .map(|level| {
+                composite.create_view(&wgpu::TextureViewDescriptor {
+                    base_mip_level: level,
+                    mip_level_count: Some(1),
+                    ..Default::default()
+                })
+            })
+            .collect();
+        let composite_all = composite.create_view(&wgpu::TextureViewDescriptor::default());
         let (shape_images, grain_images) =
             if images { (textures::shapes(), textures::grains()) } else { (Vec::new(), Vec::new()) };
         let (shapes, grains) = if images {
@@ -3917,9 +3958,12 @@ impl Canvas {
             label: Some("linear"),
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
+            // zoomed out, the levels under the composite's first: a pixel a screen pixel, not the
+            // shimmer of a big picture read once
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
             ..Default::default()
         });
-        let display_bind = sampled_bind(device, &pipelines.sampled_layout, &composite_view, &sampler);
+        let display_bind = sampled_bind(device, &pipelines.sampled_layout, &composite_all, &sampler);
         let crisp_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("crisp"),
             mag_filter: wgpu::FilterMode::Nearest,
@@ -3957,6 +4001,10 @@ impl Canvas {
             fragments: fragments::Fragments::default(),
             composite,
             composite_view,
+            composite_levels,
+            mipper: OnceLock::new(),
+            composite_made: AtomicU64::new(0),
+            composite_levels_of: AtomicU64::new(u64::MAX),
             composite_second: OnDemand::new("composite 2", width, height, LAYER_FORMAT),
             groups: Vec::new(),
             clip_group: OnDemand::new("clip group", width, height, LAYER_FORMAT),
@@ -10491,6 +10539,29 @@ impl Canvas {
         }
     }
 
+    /// The composite's smaller levels made from its first, where they are out of date: each level
+    /// the average of the four texels under each of its own (see `shaders/mips.wgsl`).
+    fn make_composite_levels(&self, encoder: &mut wgpu::CommandEncoder) {
+        let made = self.composite_made.load(Ordering::Relaxed);
+        if self.composite_levels_of.load(Ordering::Relaxed) == made {
+            return;
+        }
+        let mipper = self.mipper.get_or_init(|| crate::scene::Mipper::new(&self.gpu));
+        for level in 1..self.composite_levels.len() {
+            let (Some(source), Some(target)) = (self.composite_levels.get(level - 1), self.composite_levels.get(level))
+            else {
+                break;
+            };
+            let bind = mipper.bind(&self.gpu, source);
+            let mut pass =
+                render_pass(encoder, "composite level", target, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT));
+            pass.set_pipeline(&mipper.halve);
+            pass.set_bind_group(0, &bind, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        self.composite_levels_of.store(made, Ordering::Relaxed);
+    }
+
     /// The composite made again within `rect`, as it shows there if nothing reaches into it from
     /// outside.
     fn composite_within(
@@ -10501,6 +10572,7 @@ impl Canvas {
         uniforms: &mut UniformData,
         rect: IRect,
     ) {
+        self.composite_made.fetch_add(1, Ordering::Relaxed);
         {
             let offset = uniforms.push(&self.background_uniform(doc));
             let mut pass = render_pass(encoder, "background", &self.composite_view, wgpu::LoadOp::Load);
@@ -11792,6 +11864,11 @@ impl Canvas {
         glass: Option<(Backdrop<'_>, f32)>,
     ) {
         let srgb = target.format.is_srgb();
+        // a canvas zoomed out is read through the composite's smaller levels, made here when the
+        // picture has moved on since they were last made
+        if target.to_screen.scale_factor() < 1.0 {
+            self.make_composite_levels(encoder);
+        }
         let Pipelines {
             display_module,
             display_pipeline_layout,
@@ -14290,6 +14367,12 @@ pub(crate) fn buffer_init(
     }
     buffer.unmap();
     buffer
+}
+
+/// The levels a texture `width` × `height` has: the whole chain, each level half the one above it
+/// rounded down (as wgpu's `mip_level_size` has it, a shift), down to a single pixel.
+fn mip_levels(width: u32, height: u32) -> u32 {
+    32 - width.max(height).max(1).leading_zeros()
 }
 
 fn texture(gpu: &Gpu, label: &str, width: u32, height: u32, format: wgpu::TextureFormat) -> wgpu::Texture {
@@ -17272,5 +17355,28 @@ mod tests {
         assert!(b.x0 <= 4 && b.y0 <= 4 && b.x1 >= 908 && b.y1 >= 708, "{b:?}");
         // no stamps, no box
         assert!(stamp_box(std::iter::empty()).is_empty());
+    }
+
+    /// The levels a canvas's composite gets: the whole chain, each level half the one above it
+    /// rounded down (as wgpu's `mip_level_size` has it), down to a single pixel.
+    #[test]
+    fn a_composites_levels_halve_down_to_one_pixel() {
+        use super::mip_levels;
+        // the canvas on the phone: 2080 x 1280, twelve levels
+        let (w, h) = (2080u32, 1280u32);
+        let levels = mip_levels(w, h);
+        assert_eq!(levels, 12);
+        let sizes: Vec<(u32, u32)> = (0..levels).map(|l| ((w >> l).max(1), (h >> l).max(1))).collect();
+        assert_eq!(sizes[0], (2080, 1280));
+        assert_eq!(sizes[5], (65, 40));
+        // rounded down: 2080 >> 6 is 32, not 33
+        assert_eq!(sizes[6], (32, 20));
+        assert_eq!(sizes.last().copied(), Some((1, 1)));
+        // each level half the one above, rounding down, never nothing
+        assert!(sizes.windows(2).all(|p| p[1].0 == (p[0].0 / 2).max(1) && p[1].1 == (p[0].1 / 2).max(1)));
+        // a square, a single pixel, and none at all
+        assert_eq!(mip_levels(256, 256), 9);
+        assert_eq!(mip_levels(1, 1), 1);
+        assert_eq!(mip_levels(0, 0), 1);
     }
 }
