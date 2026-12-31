@@ -2529,9 +2529,6 @@ fn select_action(action: GalleryAction) -> SelectAction {
         GalleryAction::Share => SelectAction::Share,
         GalleryAction::Duplicate => SelectAction::Duplicate,
         GalleryAction::Delete => SelectAction::Delete,
-        // the desktop keeps no trash yet: its button opens More, which is where the actions it has
-        // are listed (the phone's trash screen has no counterpart here)
-        GalleryAction::Trash => SelectAction::More,
         GalleryAction::Select | GalleryAction::Import | GalleryAction::Photo | GalleryAction::More => {
             SelectAction::More
         }
@@ -2549,7 +2546,6 @@ fn action_label(action: GalleryAction) -> &'static str {
         GalleryAction::Share => "Share",
         GalleryAction::Duplicate => "Duplicate",
         GalleryAction::Delete => "Delete",
-        GalleryAction::Trash => "Trash",
         GalleryAction::More => "More",
     }
 }
