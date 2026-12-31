@@ -8681,7 +8681,12 @@ impl Canvas {
                 self.composites = self.composites.wrapping_add(1);
                 self.frost_stale = self.frost_stale.union(dirty);
             }
-            self.dirty = IRect::EMPTY;
+            // a render that leaves work for the next leaves its stamps unlaid: the region stays
+            // marked, so the composite is made again over it once they are laid (nothing of theirs
+            // is in it before), rather than showing the stroke's ink only where it was
+            if self.ops.is_empty() {
+                self.dirty = IRect::EMPTY;
+            }
             // and what the screen shows of it while traced
             let was = self.trace.as_ref().and_then(|t| t.shows);
             self.draw_trace(gpu, doc, &mut encoder, &mut uniforms, dirty);
