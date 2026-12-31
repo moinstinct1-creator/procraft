@@ -7717,7 +7717,18 @@ impl Canvas {
                             );
                         }
                     } else {
+                        // the stamps' own box, and no further: a pass that clears takes the whole
+                        // texture (a load op isn't held to a box), but one that only loads and
+                        // stores needn't touch the canvas's worth of half floats around the paint
+                        let painted = (!clear && count > 0).then(|| {
+                            stamp_box(instances.iter().map(|s| {
+                                (procraft_engine::geom::Vec2::new(s.center[0], s.center[1]), s.radius, s.roundness)
+                            }))
+                        });
                         let mut pass = render_pass(&mut encoder, "stamps", &target, load);
+                        if let Some(paint) = painted.map(|b| b.intersect(self.full())).filter(|b| !b.is_empty()) {
+                            scissor(&mut pass, paint);
+                        }
                         if count > 0 {
                             pass.set_pipeline(match style.rendering {
                                 Rendering::Strongest => &self.pipelines.stamp_max,
@@ -15480,6 +15491,17 @@ fn stamp_buffer(device: &wgpu::Device, capacity: u64) -> wgpu::Buffer {
     })
 }
 
+/// The pixels the stamps' quads can reach, all of them together: each a disc of its radius each
+/// way (its roundness across), a pixel past that for the anti-aliasing and two more for the turn
+/// (a turned quad reaches at most its radius times √2 from its middle). What a pass scissored to it
+/// can't touch is what no stamp in it would have painted.
+fn stamp_box(stamps: impl Iterator<Item = (procraft_engine::geom::Vec2, f32, f32)>) -> IRect {
+    stamps.fold(IRect::EMPTY, |r, (at, radius, roundness)| {
+        let b = IRect::around(at, radius * roundness.max(1.0) * std::f32::consts::SQRT_2);
+        r.union(IRect::new(b.x0 - 2, b.y0 - 2, b.x1 + 2, b.y1 + 2))
+    })
+}
+
 fn render_pass<'e>(
     encoder: &'e mut wgpu::CommandEncoder,
     label: &str,
@@ -17222,5 +17244,33 @@ mod tests {
         assert!(preview.windows(2).all(|w| w[0] != w[1]));
         // the next frame's input, the next pass
         assert_ne!(wet_pass(15.0, false), wet_pass(18.0, false));
+    }
+
+    /// A stamp's quad, as `stamp.wgsl` builds it: its radius one way and its roundness across, a
+    /// pixel past both, turned. The box a pass is scissored to holds every one of them, whatever
+    /// the turn: a pixel it left out would be a stamp's edge cut off.
+    #[test]
+    fn a_stamps_box_holds_its_whole_turned_quad() {
+        use procraft_engine::geom::Vec2;
+        for roundness in [0.05f32, 0.5, 1.0] {
+            for angle in [0.0f32, 0.3, 0.7, 1.2, std::f32::consts::FRAC_PI_4, 2.9] {
+                let (radius, center) = (12.5f32, Vec2::new(300.4, 190.7));
+                let (c, s) = (angle.cos(), angle.sin());
+                // the quad's own reach each way, one pixel past the stamp, turned
+                let (along, across) = (radius + 1.0, radius * roundness + 1.0);
+                let reach_x = (along * c).abs() + (across * s).abs();
+                let reach_y = (along * s).abs() + (across * c).abs();
+                let b = stamp_box(std::iter::once((center, radius, roundness)));
+                assert!(f64::from(b.x0) <= f64::from(center.x - reach_x), "{roundness} at {angle}: left");
+                assert!(f64::from(b.y0) <= f64::from(center.y - reach_y), "{roundness} at {angle}: top");
+                assert!(f64::from(b.x1) >= f64::from(center.x + reach_x), "{roundness} at {angle}: right");
+                assert!(f64::from(b.y1) >= f64::from(center.y + reach_y), "{roundness} at {angle}: bottom");
+            }
+        }
+        // two stamps far apart: the box holds both, and nothing between them left out
+        let b = stamp_box([(Vec2::new(10.0, 10.0), 4.0, 1.0), (Vec2::new(900.0, 700.0), 6.0, 1.0)].into_iter());
+        assert!(b.x0 <= 4 && b.y0 <= 4 && b.x1 >= 908 && b.y1 >= 708, "{b:?}");
+        // no stamps, no box
+        assert!(stamp_box(std::iter::empty()).is_empty());
     }
 }
